@@ -2,9 +2,7 @@ package com.gregochr.goldenhour.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import com.gregochr.goldenhour.util.Rewind;
 import org.junit.jupiter.api.AfterEach;
@@ -262,7 +260,7 @@ class BriefingServiceServedMemoTest {
             return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 28, 9, 0), "h",
                     List.of(new com.gregochr.goldenhour.model.BriefingDay(
                             java.time.LocalDate.of(2026, 10, 28), List.of(sunset))),
-                    null, null, false, List.of(), List.of());
+                    null, null, false, List.of());
         });
         assemblies.set(0); // re-stubbing above ran the previous stub's answer once
         LitePickShaper litePickShaper = mock(LitePickShaper.class);
@@ -405,7 +403,7 @@ class BriefingServiceServedMemoTest {
 
     private static DailyBriefingResponse briefing(String headline) {
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 28, 9, 0), headline, List.of(), null, null, false,
-        List.of(), List.of());
+        List.of());
     }
 
     private BriefingService newService() {
@@ -414,11 +412,11 @@ class BriefingServiceServedMemoTest {
                 mock(JobRunService.class), mock(DailyBriefingCacheRepository.class),
                 new ObjectMapper().findAndRegisterModules(),
                 mock(BriefingHeadlineGenerator.class),
-                mock(BriefingGlossService.class), mock(BluebellGlossService.class),
+                mock(BriefingGlossService.class),
                 mock(BriefingAuroraSummaryBuilder.class), mock(BriefingHierarchyBuilder.class),
                 mock(BriefingSlotBuilder.class), mock(ApplicationEventPublisher.class),
                 mock(HotTopicAggregator.class), mock(EvaluationViewService.class),
-                mock(SeasonalWindow.class), mock(NlcClarityService.class),
+                mock(NlcClarityService.class),
                 mock(MeteorClarityService.class), mock(SurgeCurveService.class), clock,
                 mock(MarineWaveRefreshService.class), mock(BriefingRegionSnapshotService.class),
                 assembler, mock(BriefingRegionEvaluationRollup.class), mock(EclipseSightAssembler.class),

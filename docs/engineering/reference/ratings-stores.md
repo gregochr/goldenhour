@@ -17,7 +17,7 @@ not pruned by that job.
 | store | per-run history | written by | read by |
 |---|---|---|---|
 | `cached_evaluation` (briefing evaluation cache) | **no** — overwritten each run, ⚠️ **on the basis of SUBMISSION order, never arrival order** (round 12) — see below | `BriefingEvaluationService.writeFromBatch`, from the batch pipeline | `BriefingRegionEvaluationRollup.enrichSlot` — **this is the rating the UI displays**, keyed by location *name* — ⚠️ since the tide gate lift (2026-09-18, `docs/engineering/tide-window-plan.md` §6 Q1) each entry's `results_json` also carries `skyRating` (`BriefingEvaluationResult.skyRating` → `BriefingSlot.skyRating`, no migration): the sky visitor's own component alone, with no tide averaged in, next to the combined `rating` every other reader already used. Null on a row written before the field existed. A result served from a `forecast_evaluation` row when that row wins the precedence now carries the row's `sky_rating` too (`EvaluationViewService.toEnrichmentResult`), so the two sources agree on it; a rated row with none (pre-V164, the synchronous engine) serves null |
-| `forecast_score` (V108) | **no** — `uq_forecast_score_component` is UNIQUE on (forecast_type, location, date, event); latest evaluation wins, deliberately matching `cached_evaluation` semantics — ⚠️ since round 13's "gap 2", "latest" means latest by `pipeline_run_id` ordering, never by arrival order: `ForecastScoreWriter#upsert` rejects an incoming write whose `pipelineRunId` is strictly smaller than the stored row's, see the round-13 bullet below | the Pass-2 dual write in `ForecastResultHandler` | **`ForecastDtoMapper`** (the API DTO's Claude BLUEBELL rating) and **`SlotSignalReader`** (hot-topic components INVERSION, BLUEBELL and, since V186, MIST — Claude's valley mist band on the row's `summary`, read only through `SlotSignals.effectiveMistPotential()` as the stand-in for a slot whose calculator reading was never written; read by all seven slot-signal strategies and by the "Coming up" panel's dust, inversion and mist conditions) — ⚠️ *not* a proving surface any more, whatever the older comments said. ⚠️ **The two readers now apply DIFFERENT rules, on purpose (owner decision, 2026-09-29 — the two-question rule; see the "Hot topics are recomputed LIVE" bullet above).** `ForecastDtoMapper` serves this component as a RATING (the DTO's bluebell score), so it keeps the retraction rule: a component here is evidence exactly like a rating, and a nightly Gate 4 stability skip retracts it the same way, dropping (never serving) a component whose own `evaluated_at` predates the slot's most recent stability skip, via `EvaluationViewService.isRetractedByStabilitySkip` against a `loadStabilitySkips` map it loads once per `toDtoList` call and once per single-row `toDto`. `SlotSignalReader` applies **no retraction of any kind** — it briefly did, for one day (commit c6e14cc8, reverted the next day by the owner decision above), and now returns every INVERSION/BLUEBELL component exactly as stored, whatever a later stability skip or triage stand-down has since decided about the RATING for the same slot. `slot_atmosphere` readings (dust, surge, snow, since V158 cloud inversion likelihood and since V185 valley mist likelihood, `mist_score`/`mist_scored`) were never retracted on either path — measured/forecast atmospheric INPUT, never Claude's opinion. A stale `forecast_score` row hidden behind a newer TRIAGE row is therefore not a gap on the hot-topic path — nothing there is retracted by design — and remains, as before, unaddressed on the `ForecastDtoMapper`/rating side (no fresh row is ever written for a triage stand-down the way `forecast_evaluation` always gets one) |
+| `forecast_score` (V108) | **no** — `uq_forecast_score_component` is UNIQUE on (forecast_type, location, date, event); latest evaluation wins, deliberately matching `cached_evaluation` semantics — ⚠️ since round 13's "gap 2", "latest" means latest by `pipeline_run_id` ordering, never by arrival order: `ForecastScoreWriter#upsert` rejects an incoming write whose `pipelineRunId` is strictly smaller than the stored row's, see the round-13 bullet below | the Pass-2 dual write in `ForecastResultHandler` | **`ForecastDtoMapper`** (the API DTO's components) and **`SlotSignalReader`** (hot-topic components INVERSION and, since V186, MIST — Claude's valley mist band on the row's `summary`, read only through `SlotSignals.effectiveMistPotential()` as the stand-in for a slot whose calculator reading was never written; read by all seven slot-signal strategies and by the "Coming up" panel's dust, inversion and mist conditions) — ⚠️ *not* a proving surface any more, whatever the older comments said. ⚠️ **The two readers now apply DIFFERENT rules, on purpose (owner decision, 2026-09-29 — the two-question rule; see the "Hot topics are recomputed LIVE" bullet above).** `ForecastDtoMapper` serves this component as a RATING (the DTO's bluebell score), so it keeps the retraction rule: a component here is evidence exactly like a rating, and a nightly Gate 4 stability skip retracts it the same way, dropping (never serving) a component whose own `evaluated_at` predates the slot's most recent stability skip, via `EvaluationViewService.isRetractedByStabilitySkip` against a `loadStabilitySkips` map it loads once per `toDtoList` call and once per single-row `toDto`. `SlotSignalReader` applies **no retraction of any kind** — it briefly did, for one day (commit c6e14cc8, reverted the next day by the owner decision above), and now returns every INVERSION component exactly as stored, whatever a later stability skip or triage stand-down has since decided about the RATING for the same slot. `slot_atmosphere` readings (dust, surge, snow, since V158 cloud inversion likelihood and since V185 valley mist likelihood, `mist_score`/`mist_scored`) were never retracted on either path — measured/forecast atmospheric INPUT, never Claude's opinion. A stale `forecast_score` row hidden behind a newer TRIAGE row is therefore not a gap on the hot-topic path — nothing there is retracted by design — and remains, as before, unaddressed on the `ForecastDtoMapper`/rating side (no fresh row is ever written for a triage stand-down the way `forecast_evaluation` always gets one) |
 | `forecast_evaluation` | **yes**, insert-only and never pruned — ⚠️ **one exception: `HOURLY` rows** (the wildlife comfort table) are *replaced* per place and date by `WildlifeComfortRefreshJob` twice a day, never accumulated; no scored `SUNRISE`/`SUNSET` row is ever deleted | the batch path (`ForecastService.persistPendingEvaluation` inserts the `PENDING` row, `ForecastResultHandler` scores it in place) and the triage stand-down rows `ForecastService.fetchWeatherAndTriage` writes, and (HOURLY comfort rows only) `WildlifeComfortRefreshJob`; the synchronous engine that used to add rows on admin runs was deleted in 2026-10 | `GET /api/forecast` (the map's primary endpoint), `EvaluationViewService`, `ForecastCalibrationService`; since V186 the row also carries Claude's `mist_potential` echo (a flagged site only), served as `ForecastEvaluationDto.mistPotential` for the map badge and nothing else |
 
 ⚠️ **A second reader of the stored runs: the forecast history** (`ForecastHistoryService`, `GET /api/forecast/history`,
@@ -28,12 +28,21 @@ dispositions as gaps, and adds **no precedence rule**: what the card shows comes
 (the cache is overwritten). It gives no history for canopy places, whose star no table keeps.
 
 ⚠️ **Two diagnostic additions to `forecast_evaluation` (V164).** `forecast_evaluation.sky_rating` is Claude's own sky
-component before the tide score is averaged in (`rating` stays the combined star); ⚠️ a good sky is needed always: the tide only lifts the combined star when the sky is already 4★ and the tide is good on a spring or king date (score 5; good is `TideContext.tideGood`: aligned, or a water level at the event in the best 25% of the past year for what the place wants, `tide-water-level-plan.md`), giving 5★ (sky 3 + tide 5 stays 3★, sky 2 + tide 5 stays 2★), and a tide that is not good drags it down by at most one star below the sky (sky 5 + tide 1 is 4★; `RatingCombiner.clampTideEffect`, 2026-11-27, `docs/engineering/tide-lift-plan.md`, replacing the 2026-10-30 one-star lift cap; the clamp applies only to a sky + tide pair, never to bluebell peers); it is written only by the batch result
+component before the tide score is averaged in (`rating` stays the combined star); ⚠️ a good sky is needed always: the tide only lifts the combined star when the sky is already 4★ and the tide is good on a spring or king date (score 5; good is `TideContext.tideGood`: aligned, or a water level at the event in the best 25% of the past year for what the place wants, `tide-water-level-plan.md`), giving 5★ (sky 3 + tide 5 stays 3★, sky 2 + tide 5 stays 2★), and a tide that is not good drags it down by at most one star below the sky (sky 5 + tide 1 is 4★; `RatingCombiner.clampTideEffect`, 2026-11-27, `docs/engineering/tide-lift-plan.md`, replacing the 2026-10-30 one-star lift cap; the clamp applies only to a sky + tide pair); it is written only by the batch result
 handler, and is null for the sky-not-forecast substitution, triage rows, rows scored earlier, and
 is never served on a DTO. `forecast_evaluation_prompt` (side table, keyed by `evaluation_id`, `ON DELETE CASCADE`) holds the
 exact user message each batch SKY request sent, stored by `ForecastPromptStore` from the one build in
-`BatchRequestFactory.buildForecastRequestAndPrompt` (woodland and bluebell store nothing), for 30 days
+`BatchRequestFactory.buildForecastRequestAndPrompt` (woodland stores nothing), for 30 days
 (`photocast.forecast-prompt.retention-days`) so a production prompt can be replayed; it is never serialised to an API response.
+
+⚠️ **The weak-scores cap (V252; `docs/engineering/weak-scores-cap-plan.md`).** When Claude's sky rating is 4 or 5 and
+`fiery_sky` and `golden_hour` are both present and both under 55 (the client's Weak, `scoreWord`), `WeakScoresCap` cuts it
+to 3 in `ForecastResultHandler.buildResult`, before the combine, so all three stores get the same star (a spring tide cannot
+lift it back) and the headline is dropped; the summary and scores stay. Not capped: `slot_atmosphere.inversion_score` of 7
+or more, or a sunrise at a `mist_prone` place with `mist_potential` LIKELY (the calculators' values, never Claude's echo); no
+row means no exemption, and a failed read leaves the star alone. `forecast_evaluation.sky_rating_uncapped` keeps Claude's
+own 4 or 5 on a capped row (null otherwise, rewritten on every result) and is never served. A result with no evaluation row
+is capped but not recorded. Woodland results are not touched. Switch: `photocast.weak-scores-cap.enabled` (default true).
 
 ⚠️ **Two additions from the outcome-rating series (V177, V178; `docs/engineering/outcome-rating-plan.md`).**
 `outcome_rating` is not a fourth store of FORECAST ratings: it is a reader's record of how a past sunrise or sunset looked
@@ -74,7 +83,7 @@ distinct hash, best-effort and never failing the submission) from `BatchRequestF
 ⚠️ **It deliberately does NOT hash the user message**: that embeds the slot's own weather, so its hash would differ on every row
 and group nothing; the system prompt changes only when someone edits it. The limit, stated: an edit to the USER-message
 wording in `PromptBuilder.buildUserMessage` leaves `prompt_hash` unchanged and shows up in `app_build` only. NULL for
-a triage row, a comfort row, a woodland or bluebell request and every row before V182. The two stamps can
+a triage row, a comfort row, a woodland request and every row before V182. The two stamps can
 come from different builds for one row (a batch lands up to 24 h after it was built and a deploy can fall between) — the
 hash describes what was SENT, the build what SCORED it.
 
@@ -95,28 +104,16 @@ already-existing `ForecastBatchEntity.pipelineRunId` — **no schema migration n
 columns already existed), or that batch's own `submittedAt` for an ad-hoc submission outside any
 cycle; for a synchronous/admin result, the instant the evaluation call started. `BatchResultProcessor
 .resolveSubmissionInstant` does the lookup once per batch and threads it through the (also new)
-`ResultContext.submissionInstant`, down to `ForecastResultHandler`'s three `buildXxx` methods.
-`BriefingEvaluationService.mergeFromBatch`, `mergeWoodlandFromBatch` and `recombineBluebell` (via
-`mergeBluebellFromBatch`) each compare the incoming result's `submittedAt` against the currently-
+`ResultContext.submissionInstant`, down to `ForecastResultHandler`'s `buildXxx` methods.
+`BriefingEvaluationService.mergeFromBatch` and `mergeWoodlandFromBatch` each compare the incoming result's `submittedAt` against the currently-
 stored result's for that location before writing: an incoming result strictly OLDER is rejected as
 stale (logged once at INFO, nothing written); `null` on either side (a legacy row, or a result with
 no instant to report) is never stale — unknown reads as safe, exactly like `forced`'s own convention.
-⚠️ **The cycle's shared `triggerTime`, not the individual batch's own `submittedAt`, is the key
-insight that makes OPEN_FELL recombination work at all.** Sky and bluebell are submitted as
-genuinely SEPARATE Anthropic batches (`ScheduledBatchEvaluationService.submitBuckets` calls
-`BatchSubmissionService.submit` once per lane), so their own `ForecastBatchEntity.submittedAt`
-values almost never coincide even within one cycle — comparing those directly would make same-cycle
-recombination fail almost every time. Stamping every result with the shared cycle instant instead
-means a genuine same-cycle pair's two sides carry an EQUAL `submittedAt` by construction, so
-`recombineBluebell` requires that equality (not merely "not stale") before averaging; a bluebell
-that is newer than a stored sky entry but from a DIFFERENT cycle is written (not stale) but stands
-alone rather than being wrongly blended, the same "sky hasn't arrived yet this cycle" race the class
-already tolerated. `BriefingEvaluationResult.withForcedFromCombination`/`withSubmittedAtFromCombination`
-both took a SECOND argument in this round (they used to read only the "newly-arrived" side, reasoning
-that a same-cycle pair's two tasks always agree by construction — true in production, but a
-synthetic test with the two flags genuinely differing exposed that the method itself never enforced
-it); both are now a plain, explicit two-argument combination with no arrival-order reasoning left at
-all. **Scope**: this fix covers `cached_evaluation` only. `forecast_score` and `slot_atmosphere`
+⚠️ **Results are stamped with the cycle's shared `triggerTime`, not the individual batch's own
+`submittedAt`.** The lanes of one cycle are submitted as separate Anthropic batches, whose own
+`ForecastBatchEntity.submittedAt` values almost never coincide. (This first mattered for the retired
+bluebell lane, whose OPEN_FELL sky + bluebell recombination required the two sides to carry an equal
+instant; `docs/engineering/place-highlights-plan.md` S1 removed it with its helpers.) **Scope**: this fix covers `cached_evaluation` only. `forecast_score` and `slot_atmosphere`
 upsert unconditionally on their natural key with no ordering check of any kind — the identical
 weakness, unaddressed, named here as a follow-up rather than fixed in this round, since neither
 column set is "trivial and safe" to extend without its own review. The `PENDING` `forecast_evaluation`
@@ -151,8 +148,8 @@ nothing, leaving the slot unrated where the stale-but-real prior rating should h
 
 **Gap 1, corrected (`SupersedingDispositionService`, round 14)** — a new, standalone service both
 `BriefingEvaluationService.supersededByLaterRun` (the merge-level bulk check, called from
-`mergeFromBatch`, `mergeWoodlandFromBatch` and `mergeBluebellFromBatch`) and
-`ForecastResultHandler`'s three `forecast_score` write sites (correction 3, below) delegate to. The
+`mergeFromBatch` and `mergeWoodlandFromBatch`) and
+`ForecastResultHandler`'s `forecast_score` write sites (correction 3, below) delegate to. The
 rule needs no `forecast_batch` row at all: **a disposition supersedes a result when the
 disposition's `created_at` is at or after the trigger time of the FIRST `pipeline_run` triggered
 after the result's own `submittedAt`** — `PipelineRunRepository#findTriggerTimesAfter` answers this
@@ -186,7 +183,7 @@ MAX comparison regardless of when an older cycle's Claude result happens to arri
 
 ⚠️ **Correction 3: `forecast_score` was still reachable by a superseded response until round 14,
 because it writes per-response, before the merge-level check ever runs.** `ForecastResultHandler`
-writes `forecast_score` inside `buildResult`/`buildWoodlandResult`/`buildBluebellResult`, which run
+writes `forecast_score` inside `buildResult`/`buildWoodlandResult`, which run
 once PER ANTHROPIC RESPONSE as `BatchResultProcessor`'s `ForecastBatchPass` consumes the Batch API's streaming result
 reader — and that reader only learns a batch's location set as it streams, so there is no point
 "before any result of the batch is parsed" at which every location it will touch is already known.
@@ -253,10 +250,9 @@ Two consequences worth stating plainly:
   triage reason (`hasSomethingToSay`, the same rule `cachedWins` already applied) UNLESS a skip is
   recorded against that exact slot (see the ⚠️ below), and the intraday cycle's
   `SKIPPED_NO_REFRESH_NEEDED` ("a later look is already guaranteed") — none of these is a decision
-  against the rating. No migration; no new column. **A `forecast_score` component (INVERSION/
-  BLUEBELL) is retracted by the identical skip, via the identical low-level primitive — see the
-  `forecast_score` row of the table above for why its own version of the rule is simpler than this
-  one, and its one known, narrower, unaddressed gap.**
+  against the rating. No migration; no new column. **A `forecast_score` component read as a rating would be retracted by the identical skip, via the identical
+  low-level primitive — see the `forecast_score` row of the table above; today nothing reads one that way (the last
+  was the retired bluebell rating).**
   ⚠️ **Retraction is a property of the SLOT, decided once — not of whether the evidence a caller
   happened to see individually looked stale.** The first cut checked each source's own staleness
   independently (`isRetractedByStabilitySkip` against the cache, and separately against the forecast
@@ -281,11 +277,9 @@ Two consequences worth stating plainly:
   served with a null rating) when a skip stands against it and nothing else is live, agreeing with
   `mergeToView`'s `Source.NONE`. An ordinary, never-skipped unscored row (the overwhelming majority of
   `forecast_evaluation`'s null-rating rows) is entirely unaffected — `isSlotRetracted` returns false
-  immediately whenever no skip is recorded. Canopy (woodland) and bluebell slots are not exempted and
-  need no carve-out: `ForecastTaskCollector` runs the Gate 4 eligibility decision for every candidate
-  before it branches on `woodlandTask`/`bluebellWoodInSeason`, so a canopy or bluebell slot can carry
-  a `SKIPPED_STABILITY` disposition exactly like a sky slot, and both mini-batches write their
-  ratings into `cached_evaluation` via `mergeWoodlandFromBatch`/`mergeBluebellFromBatch` — the same
+  immediately whenever no skip is recorded. Canopy (woodland) slots are not exempted and need no carve-out: `ForecastTaskCollector` runs the Gate 4 eligibility decision for every candidate
+  before it branches on `woodlandTask`, so a canopy slot can carry
+  a `SKIPPED_STABILITY` disposition exactly like a sky slot, and the woodland mini-batch writes its ratings into `cached_evaluation` via `mergeWoodlandFromBatch` — the same
   store the resolver already reads.
   ⚠️ **The Plan payload needed a second piece, because it starts from a persisted tree rather than
   building one fresh.** A `BriefingSlot` read out of `daily_briefing_cache` already carries whatever

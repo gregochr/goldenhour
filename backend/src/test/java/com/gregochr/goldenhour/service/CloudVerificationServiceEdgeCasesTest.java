@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -209,6 +210,77 @@ class CloudVerificationServiceEdgeCasesTest {
         return buckets.stream().filter(b -> key.equals(b.key())).findFirst()
                 .orElseThrow(() -> new AssertionError("no bucket " + key + " in "
                         + buckets.stream().map(CloudVerificationBucket::key).toList()));
+    }
+
+    @Test
+    @DisplayName("a rescued row is left out of today's-forecast figures and counted on its own line")
+    void report_rescuedRowsAreCountedApart() {
+        CloudVerificationPair today = pair(30, 80, 60, 40, true, 70, 240, 25, 30);
+        CloudVerificationPair rescued = blendPair(40, 95, true, 85);
+        CloudVerificationPair wouldHave = blendPair(85, 90, true, 85);
+        when(repository.findVerifiedPairs(FROM, TO)).thenReturn(List.of(today, rescued, wouldHave));
+        when(repository.countVerifiedInWindow(FROM, TO)).thenReturn(3L);
+
+        CloudVerificationReport report = service.report(FROM, TO);
+
+        assertThat(report.verifiedCount()).isEqualTo(3L);
+        assertThat(report.overall().sampleCount()).isEqualTo(2);
+        assertThat(report.vetoFired().sampleCount()).isEqualTo(2);
+        assertThat(report.byWindSunAngle()).extracting(CloudVerificationBucket::sampleCount)
+                .containsExactly(2, 0, 0);
+        assertThat(report.blendUsed().key()).isEqualTo("BLEND_USED");
+        assertThat(report.blendUsed().sampleCount()).isEqualTo(1);
+        assertThat(report.blendUsed().meanForecastGapLow()).isEqualTo(40.0);
+        assertThat(report.blendUsed().meanObservedGapLow()).isEqualTo(95.0);
+    }
+
+    /** A verified pair whose row recorded the blend, with today's figure {@code met}. */
+    private static CloudVerificationPair blendPair(int forecastGapLow, int observedGapLow, boolean rescue,
+            int met) {
+        return new CloudVerificationPair("Durham UK", DATE, TargetType.SUNSET, 0, 2, forecastGapLow,
+                observedGapLow, 60, 40, 55, 40, true, 70, 120, 240, 250, 25, null, null, 30, null, null, null,
+                rescue, met, null);
+    }
+
+    /** A blended pair {@code daysAhead} out: veto fired when building, capped at 200 km, no rescue flag. */
+    private static CloudVerificationPair swappedPair(Integer daysAhead, boolean fired, int upwindKm) {
+        return new CloudVerificationPair("Durham UK", DATE, TargetType.SUNSET, daysAhead, 2, 40, 95, 60, 40, 55,
+                40, fired, 70, upwindKm, 240, 250, 25, null, null, 30, null, null, null, null, 40, true);
+    }
+
+    @Test
+    @DisplayName("blended rows are cut by days ahead, by the veto and the cap, and are in no other figure")
+    void report_blendedRowsByDaysAhead() {
+        CloudVerificationPair today = pair(30, 80, 60, 40, true, 70, 240, 25, 30);
+        when(repository.findVerifiedPairs(FROM, TO)).thenReturn(List.of(today, swappedPair(3, false, 120),
+                swappedPair(2, true, 120), swappedPair(2, true, 200), swappedPair(2, false, 120),
+                swappedPair(null, false, 120)));
+        when(repository.countVerifiedInWindow(FROM, TO)).thenReturn(6L);
+
+        CloudVerificationReport report = service.report(FROM, TO);
+
+        assertThat(report.overall().sampleCount()).isEqualTo(1);
+        assertThat(report.vetoFired().sampleCount()).isEqualTo(1);
+        assertThat(report.blendUsed().sampleCount()).isEqualTo(5);
+        assertThat(report.blendUsedByDaysAhead()).extracting(CloudVerificationReport.BlendDay::daysAhead)
+                .containsExactly(2, 3);
+        CloudVerificationReport.BlendDay two = report.blendUsedByDaysAhead().get(0);
+        assertThat(List.of(two.overall(), two.vetoFired(), two.vetoNotFired(), two.vetoUncapped(),
+                two.vetoCapped())).extracting(CloudVerificationBucket::key, CloudVerificationBucket::sampleCount)
+                .containsExactly(tuple("ALL", 3), tuple("VETO_FIRED", 2), tuple("VETO_NOT_FIRED", 1),
+                        tuple("VETO_UNCAPPED", 1), tuple("VETO_CAPPED", 1));
+        CloudVerificationReport.BlendDay three = report.blendUsedByDaysAhead().get(1);
+        assertThat(three.overall().sampleCount()).isEqualTo(1);
+        assertThat(three.vetoFired().sampleCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("with no blended rows the per-day breakdown is empty")
+    void report_noBlendedRows_noDays() {
+        when(repository.findVerifiedPairs(FROM, TO)).thenReturn(List.of(pair(30, 80, 60, 40, true, 70, 240, 25, 30)));
+        when(repository.countVerifiedInWindow(FROM, TO)).thenReturn(1L);
+
+        assertThat(service.report(FROM, TO).blendUsedByDaysAhead()).isEmpty();
     }
 
     @Test

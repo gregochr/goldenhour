@@ -8,7 +8,7 @@ const group = (value, label, tabs) => ({
 /** The Operations tabs, grouped, in the order every layout shows them. */
 export const GROUPS = [
   group('runs', 'Runs', { runs: 'Runs', models: 'Model Config', scheduler: 'Scheduler', traveldays: 'Travel Days' }),
-  group('places', 'Places', { locations: 'Locations', regions: 'Regions', areas: 'Areas', tides: 'Tides' }),
+  group('places', 'Places', { locations: 'Locations', regions: 'Regions', areas: 'Areas', seasons: 'Seasons', tides: 'Tides' }),
   group('people', 'People', { users: 'Users', waitlist: 'Waitlist' }),
   group('testing', 'Testing', { skyeval: 'Sky Eval', hottopics: 'Hot Topics', warnings: 'Warnings', rewind: 'Rewind' }),
 ];

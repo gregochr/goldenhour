@@ -141,19 +141,6 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
     List<LocationEntity> findByBortleClassIsNotNullAndEnabledTrue();
 
     /**
-     * Returns all enabled locations that have the {@code BLUEBELL} location type.
-     *
-     * <p>Used by the bluebell hot topic detector to find candidate locations
-     * during bluebell season.
-     *
-     * @return enabled bluebell locations
-     */
-    @Query("SELECT l FROM LocationEntity l JOIN l.locationType lt"
-            + " WHERE lt = com.gregochr.goldenhour.entity.LocationType.BLUEBELL"
-            + " AND l.enabled = true")
-    List<LocationEntity> findBluebellLocations();
-
-    /**
      * Returns all enabled locations that have at least one tide type preference.
      *
      * <p>A non-empty {@code tideType} set indicates a coastal location where
@@ -230,6 +217,18 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
             + "l.drivePointWalkMinutes = :walk WHERE l.id = :id")
     int updateDrivePoint(@Param("id") Long id, @Param("name") String name, @Param("lat") Double lat,
             @Param("lon") Double lon, @Param("walk") Integer walk);
+
+    /**
+     * Writes what a location is known for and nothing else.
+     *
+     * @param id       the location's primary key
+     * @param knownFor the words, or null to clear
+     * @return rows updated (0 or 1)
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE LocationEntity l SET l.knownFor = :knownFor WHERE l.id = :id")
+    int updateKnownFor(@Param("id") Long id, @Param("knownFor") String knownFor);
 
     /**
      * Records one counted failed scheduled cycle against an enabled location: sets the consecutive

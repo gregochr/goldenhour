@@ -40,6 +40,9 @@ const lastFitHolds = (spot) => {
   return spot.lat >= south && spot.lat <= north && spot.lng >= west && spot.lng <= east;
 };
 
+/** A points door's pins: two, since a single one is framed by the area instead (`usePlanDoor` `doorCamera`). */
+const twoPins = () => heatProp().spots.slice(0, 2).map((s) => [s.lat, s.lng]);
+
 describe('a region door reads the render it arrived in', () => {
   it('frames a region whose places arrive with it', async () => {
     const target = outside();
@@ -76,10 +79,8 @@ describe('a points or warning door after a jump outside the area', () => {
   };
   /** A door with no region and no place, as a multi-region window or a warning lane sends. */
   const door = (extra) => ({ source: 'plan', nonce: 3, date: TODAY, eventType: 'SUNSET', ...extra });
-  const points = () => [[heatProp().spots[0].lat, heatProp().spots[0].lng]];
-
   it.each([
-    ['a points door', () => door({ focusPoints: points() })],
+    ['a points door', () => door({ focusPoints: twoPins() })],
     ['a warning door', () => door({ warnFilter: { warningId: 'w1' } })],
   ])('%s puts the scope back, so the next jump returns to My area', async (_name, make) => {
     const target = outside();
@@ -99,7 +100,7 @@ describe('a points or warning door after a jump outside the area', () => {
     fireEvent.click(screen.getByTestId('wf-filters-scope-all'));
     jumpTo(outside().regionName);
 
-    await view.again({ heat: heatProp(), planHandoff: door({ focusPoints: points() }) });
+    await view.again({ heat: heatProp(), planHandoff: door({ focusPoints: twoPins() }) });
 
     fireEvent.click(screen.getByTestId('wf-filters-chip'));
     expect(screen.getByTestId('wf-filters-scope-all').getAttribute('aria-pressed')).toBe('true');
@@ -133,7 +134,7 @@ describe('the camera when such a door drops the jump', () => {
   it.each([['outside', jumpOutside], ['inside', jumpInside]])(
     'a points door after a jump %s the area: its pins are the only fit',
     async (_name, jump) => {
-      const pins = [[heatProp().spots[0].lat, heatProp().spots[0].lng]];
+      const pins = twoPins();
       const fits = await fitsFor(jump, door({ focusPoints: pins }));
       expect(fits).toEqual([expect.objectContaining({ points: pins })]);
     },
@@ -193,8 +194,7 @@ describe('drive times landing after a door has framed or kept its places', () =>
   });
 
   it('leaves the camera on a points door\'s pins', async () => {
-    const points = [[heatProp().spots[0].lat, heatProp().spots[0].lng]];
-    expect(await fitsAfterDriveTimes(door({ focusPoints: points }))).toEqual([]);
+    expect(await fitsAfterDriveTimes(door({ focusPoints: twoPins() }))).toEqual([]);
   });
 
   it('holds for a second warning door on the same map', async () => {
@@ -229,7 +229,7 @@ describe('drive times landing after a door has framed or kept its places', () =>
 
   it('holds nothing for the reader\'s own "Show on map" on places already in view', async () => {
     const view = await renderMap({ heat: heatProp(), planHandoff: null });
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     await act(async () => { fireEvent.click(screen.getByTestId('map-warning-where-toggle')); });
     mapViewState.fits.length = 0;
 

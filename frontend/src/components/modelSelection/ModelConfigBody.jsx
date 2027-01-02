@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import ErrorBanner from '../shared/ErrorBanner.jsx';
 import BatchInfoPanel from './BatchInfoPanel.jsx';
 import CostTable from './CostTable.jsx';
+import LowCloudBlendCard from './LowCloudBlendCard.jsx';
 import ModelCard from './ModelCard.jsx';
 import { AboutModelConfig, AskModelNote, AuroraThinkingNote } from './ModelNotes.jsx';
 import ModelTabs from './ModelTabs.jsx';
@@ -12,11 +13,14 @@ import { CONFIG_TABS, isAskTab, isBatchTab } from './modelConfig.js';
  *
  * @param {object} props
  * @param {object} props.config - what {@code useModelConfig} returns
+ * @param {object} props.blend - what {@code useLowCloudBlend} returns
  * @param {string} props.activeTab - the active run type key
  * @param {boolean} props.isAdmin - whether the admin-only run types show
  * @param {Function} props.onSelectTab - selects a run type in the hash
  */
-export default function ModelConfigBody({ config, activeTab, isAdmin, onSelectTab }) {
+export default function ModelConfigBody({
+  config, blend, activeTab, isAdmin, onSelectTab,
+}) {
   const {
     availableModels, configs, costProfiles, allowedByRunType, tokenRates, gbpPerUsd,
     error, success, switching, held, handleModelSwitch,
@@ -47,6 +51,13 @@ export default function ModelConfigBody({ config, activeTab, isAdmin, onSelectTa
 
       <ErrorBanner message={error} />
 
+      {/* A low-cloud save that failed: the batch tabs say it on their card, every other tab here */}
+      {!isBatchTab(activeTab) && blend.error && (
+        <div role="alert">
+          <ErrorBanner message={blend.error} data-testid="low-cloud-blend-error" />
+        </div>
+      )}
+
       {success && (
         <div className="bg-ok/15 border border-ok/50 text-ok px-4 py-3 rounded-lg text-sm">
           {success}
@@ -69,6 +80,9 @@ export default function ModelConfigBody({ config, activeTab, isAdmin, onSelectTa
           />
         ))}
       </div>
+
+      {/* Batch: the low-cloud blend checkboxes */}
+      {isBatchTab(activeTab) && <LowCloudBlendCard activeTab={activeTab} blend={blend} />}
 
       {/* Ask: why the list is short, and that there is no thinking switch */}
       {isAskTab(activeTab) && <AskModelNote models={modelsForTab} />}
@@ -107,6 +121,7 @@ ModelConfigBody.propTypes = {
     held: PropTypes.arrayOf(PropTypes.string).isRequired,
     handleModelSwitch: PropTypes.func.isRequired,
   }).isRequired,
+  blend: PropTypes.object.isRequired,
   activeTab: PropTypes.string.isRequired,
   isAdmin: PropTypes.bool.isRequired,
   onSelectTab: PropTypes.func.isRequired,

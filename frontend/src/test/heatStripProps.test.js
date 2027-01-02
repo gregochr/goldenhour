@@ -20,6 +20,7 @@ describe('withStripDefaults', () => {
       openableKeys: null,
       forecastDates: null,
       quietOpen: NO_QUIET_OPEN,
+      lanesOpen: NO_QUIET_OPEN,
       light: null,
     });
     expect(resolved.quietOpen).toBe(NO_QUIET_OPEN);
@@ -27,7 +28,7 @@ describe('withStripDefaults', () => {
 
   it('leaves the handlers undefined when they are not given', () => {
     const resolved = withStripDefaults(REQUIRED);
-    ['onLaneEntryIds', 'onShowOnMap', 'onOpenLaneOnMap', 'onOpenWatched', 'onQuietToggle', 'onOpenWindow',
+    ['onShowOnMap', 'onOpenLaneOnMap', 'onOpenWatched', 'onQuietToggle', 'onOpenWindow',
       'onSearchRegion'].forEach((name) => expect(resolved[name]).toBeUndefined());
   });
 

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import {
+  act, render, screen, fireEvent, within,
+} from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
 import useRatingLens from '../hooks/useRatingLens.js';
 import useReachLens from '../hooks/useReachLens.js';
@@ -34,8 +36,8 @@ function Lens({
 }) {
   const lens = useReachLens(todayStr, locked);
   const ratingLens = useRatingLens();
-  // The shell owns the phone's popover state; the test holds it the same way.
-  const [popover, setPopover] = useState(null);
+  // The shell owns the phone's sheet state; the test holds it the same way.
+  const [sheetOpen, setSheetOpen] = useState(false);
   return (
     <>
       <button type="button" data-testid="outside">outside</button>
@@ -44,8 +46,8 @@ function Lens({
         ratingLens={ratingLens}
         originBase={originBase}
         verdict={verdict}
-        popover={popover}
-        onPopoverChange={setPopover}
+        sheetOpen={sheetOpen}
+        onSheetOpenChange={setSheetOpen}
       />
     </>
   );
@@ -76,14 +78,9 @@ describe('WindowFirstLensBar — the control', () => {
     expect(tiers().map((b) => b.textContent)).toEqual(['45 min', '1h 30min', '2h 30min', 'Any']);
   });
 
-  it('starts on the weekday default with exactly one tier pressed', () => {
-    render(<Lens todayStr={TUESDAY} />);
-    expect(pressed()).toEqual(['45 min']);
-  });
-
-  it('starts on the weekend default at the weekend', () => {
-    render(<Lens todayStr={SATURDAY} />);
-    expect(pressed()).toEqual(['2h 30min']);
+  it.each([['a weekday', TUESDAY], ['a weekend', SATURDAY]])('starts on Any on %s, with exactly one tier pressed', (_, day) => {
+    render(<Lens todayStr={day} />);
+    expect(pressed()).toEqual(['Any']);
   });
 
   it('moves the pressed state when a tier is chosen', () => {
@@ -146,28 +143,32 @@ describe('WindowFirstLensBar — marking a temporary override', () => {
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
   });
 
-  it('marks a chosen tier as today only and offers a named way back', () => {
+  it('hands focus to the pressed tier of the wide bar when a rotation takes its button away', () => {
+    const viewport = installViewport(390);
+    render(<Lens />);
+    filters().focus();
+    openSheet();
+
+    act(() => viewport.resize(1280));
+
+    expect(screen.queryByTestId('window-first-lens-filters')).toBeNull();
+    expect(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' })).toHaveFocus();
+  });
+
+  it('marks a chosen tier as today only and offers "Back to Any"', () => {
     render(<Lens todayStr={TUESDAY} />);
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
+    fireEvent.click(screen.getByRole('button', { name: '45 min' }));
 
     expect(screen.getByTestId('window-first-lens-temporary')).toHaveTextContent('today only');
-    // Named for the tier it returns to, not "Reset": the user has to know what they are going back
-    // to before pressing it.
-    expect(screen.getByRole('button', { name: 'Back to 45 min' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to Any' })).toBeInTheDocument();
   });
 
-  it('names the weekend default on the reset when the weekend derived it', () => {
-    render(<Lens todayStr={SATURDAY} />);
-    fireEvent.click(screen.getByRole('button', { name: '45 min' }));
-    expect(screen.getByRole('button', { name: 'Back to 2h 30min' })).toBeInTheDocument();
-  });
-
-  it('returns to the default and clears both marks', () => {
+  it('returns to Any and clears both marks', () => {
     render(<Lens todayStr={TUESDAY} />);
     fireEvent.click(screen.getByRole('button', { name: '2h 30min' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to 45 min' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Any' }));
 
-    expect(pressed()).toEqual(['45 min']);
+    expect(pressed()).toEqual(['Any']);
     expect(screen.queryByTestId('window-first-lens-temporary')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
   });
@@ -225,15 +226,16 @@ describe('WindowFirstLensBar — the LITE treatment', () => {
   });
 
   it('pins to Any, so the greyed control withholds a tool and never a spot', () => {
-    // "Breadcrumbs not paywalls". A tier a LITE user cannot widen would hide forecast content —
-    // on a weekday, every spot past 45 minutes, with no route to it.
+    // "Breadcrumbs not paywalls". A stored narrower choice would hide forecast content with no route to it.
+    localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: '45', reachDay: TUESDAY }));
     render(<Lens locked todayStr={TUESDAY} />);
     expect(pressed()).toEqual(['Any']);
   });
 
-  it('claims no override, however far Any sits from today\'s default', () => {
+  it('claims no override, even with a narrower choice stored', () => {
     // "today only" and the reset both mark a choice the user made. A locked user has made none,
     // so a bar that showed them would offer a way back from something they never did.
+    localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: '45', reachDay: TUESDAY }));
     render(<Lens locked todayStr={TUESDAY} />);
     expect(screen.queryByTestId('window-first-lens-temporary')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
@@ -364,141 +366,164 @@ describe('WindowFirstLensBar — the readout is the verdict only', () => {
   });
 });
 
+const filters = () => screen.getByTestId('window-first-lens-filters');
+const sheet = () => screen.queryByRole('dialog', { name: 'Drive and rating' });
+const openSheet = () => fireEvent.click(filters());
+const inSheet = (testId) => within(screen.getByTestId(testId));
+
 describe('WindowFirstLensBar — the phone branch', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${TUESDAY}T12:00:00Z`));
+  });
+  afterEach(() => vi.useRealTimers());
   // `stubGlobal` is restored globally rather than inline, so an assertion that throws first cannot
   // leave every later file in this run believing it is on a phone.
   afterEach(() => resetViewport());
 
-  it('draws Drive and Rating as two disclosure buttons carrying their values, and no segmented group until opened', () => {
-    // The phone's two chip rows became one row (Fell F5d): a one-of-N that does not fit is a disclosure button.
+  it('draws one button with both values in words and no segmented group until it is opened', () => {
     asPhone();
     render(<Lens />);
 
-    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
-    const rating = screen.getByTestId('window-first-lens-floors-trigger');
-    expect(drive).toHaveTextContent('Drive');
-    expect(drive).toHaveAttribute('aria-expanded', 'false');
-    expect(rating).toHaveTextContent('Any');
-    expect(rating).toHaveAttribute('aria-expanded', 'false');
-    // "Rated" stays beside its button; at home the Drive caption is inside its button.
-    expect(screen.getByText('Rated')).toBeInTheDocument();
+    expect(filters()).toHaveTextContent('Any drive ·, Any rating');
+    expect(filters()).toHaveAccessibleName('Any drive, Any rating');
+    expect(filters()).toHaveAttribute('aria-expanded', 'false');
+    expect(sheet()).toBeNull();
     expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
   });
 
-  it('names the origin beside the Drive button when away, and keeps the phone base name', () => {
+  it.each([
+    ['any', 'Any drive'], ['45', '45 min drive'], ['90', '1h 30min drive'], ['150', '2h 30min drive'],
+  ])('says tier %s as "%s", with each rating floor in its own words', (tierId, driveWords) => {
+    localStorage.setItem(PLAN_REACH_KEY, JSON.stringify({ reach: tierId, reachDay: TUESDAY }));
+    asPhone();
+    const words = [['any', 'Any rating'], ['3', 'Maybe and up'], ['4', 'Worth it only']];
+    words.forEach(([floor, ratingWords]) => {
+      localStorage.setItem(PLAN_RATING_KEY, JSON.stringify({ rating: floor }));
+      const { unmount } = render(<Lens />);
+      const todayOnly = tierId === 'any' ? '' : ', today only';
+      expect(filters()).toHaveAccessibleName(`${driveWords}, ${ratingWords}${todayOnly}`);
+      unmount();
+    });
+  });
+
+  it('names the origin after the visible words when away, never before them (WCAG 2.5.3)', () => {
     asPhone();
     render(<Lens originBase="Keswick" />);
 
-    expect(screen.getByText('From Keswick')).toBeInTheDocument();
-    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
-    // Visible words are in the name (WCAG 2.5.3): the caption, then the button's own text.
-    expect(drive).toHaveAccessibleName(/^From Keswick .+/);
-    fireEvent.click(drive);
-    expect(screen.getByRole('group', { name: 'From Keswick' })).toBeInTheDocument();
+    expect(filters()).toHaveAccessibleName('Any drive, Any rating, Drive from Keswick');
+    openSheet();
+    expect(screen.getByRole('group', { name: 'Drive from Keswick' })).toBeInTheDocument();
   });
 
-  it('opens the group in a non-modal popover, and a pick sets the value, closes it and returns focus to the button', () => {
+  it('opens a modal sheet holding both groups, applies a choice at once and stays open', () => {
     asPhone();
     render(<Lens />);
-    const rating = screen.getByTestId('window-first-lens-floors-trigger');
+    openSheet();
 
-    fireEvent.click(rating);
-    expect(rating).toHaveAttribute('aria-expanded', 'true');
-    const group = screen.getByTestId('window-first-lens-floors');
-    expect(group).toHaveAttribute('role', 'group');
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Any', 'Maybe and up', 'Worth it']);
+    expect(sheet()).toHaveAttribute('aria-modal', 'true');
+    expect(filters()).toHaveAttribute('aria-expanded', 'true');
+    expect(pressed()).toEqual(['Any']);
     expect(flooredOn()).toEqual(['Any']);
 
-    fireEvent.click(within(group).getByRole('button', { name: 'Maybe and up' }));
-    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
-    expect(rating).toHaveAttribute('aria-expanded', 'false');
-    expect(rating).toHaveTextContent('Maybe and up');
-    expect(rating).toHaveFocus();
+    fireEvent.click(inSheet('window-first-lens-floors').getByRole('button', { name: 'Maybe and up' }));
+    fireEvent.click(inSheet('window-first-lens-tiers').getByRole('button', { name: '2h 30min' }));
+
+    expect(sheet()).not.toBeNull();
+    expect(flooredOn()).toEqual(['Maybe and up']);
+    expect(filters()).toHaveAccessibleName('2h 30min drive, Maybe and up, today only');
     expect(localStorage.getItem(PLAN_RATING_KEY)).toContain('3');
   });
 
-  it('picks a drive tier the same way, through the same state', () => {
+  it('is mounted beside the bar, never inside it', () => {
     asPhone();
     render(<Lens />);
-    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
-    fireEvent.click(drive);
-    fireEvent.click(screen.getByRole('button', { name: '2h 30min' }));
-    expect(drive).toHaveTextContent('Drive 2h 30min');
-    expect(drive).toHaveFocus();
-    expect(screen.getByTestId('window-first-lens-temporary')).toBeInTheDocument();
+    openSheet();
+
+    expect(screen.getByTestId('window-first-lens')).not.toContainElement(sheet());
   });
 
-  it('closes on Escape and on an outside press, each returning focus to its button, and never both open', () => {
+  it('closes on Escape, on the scrim and on its close button, returning focus to the lens button', () => {
     asPhone();
     render(<Lens />);
-    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
-    const rating = screen.getByTestId('window-first-lens-floors-trigger');
-
-    fireEvent.click(drive);
-    expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByTestId('window-first-lens-tiers'), { key: 'Escape' });
-    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
-    expect(drive).toHaveFocus();
-
-    fireEvent.click(rating);
-    fireEvent.click(drive);
-    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
-    expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('window-first-lens-tiers-catcher'));
-    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
-    // An outside press returns focus to the button too (the MastheadToday precedent).
-    expect(drive).toHaveFocus();
+    const dismissals = [
+      () => fireEvent.keyDown(document, { key: 'Escape' }),
+      () => fireEvent.click(screen.getByTestId('bottom-sheet-overlay')),
+      () => fireEvent.click(screen.getByTestId('bottom-sheet-close')),
+    ];
+    dismissals.forEach((dismiss) => {
+      filters().focus();
+      openSheet();
+      act(() => { vi.advanceTimersByTime(20); });
+      dismiss();
+      expect(sheet()).toBeNull();
+      expect(filters()).toHaveFocus();
+    });
   });
 
-  it('names each group once: the segmented group carries the name, its popover wrapper none', () => {
-    asPhone();
-    render(<Lens originBase="Keswick" />);
-    fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-    expect(screen.getAllByRole('group', { name: 'From Keswick' })).toHaveLength(1);
-    expect(screen.getByTestId('window-first-lens-tiers-pop')).not.toHaveAttribute('role');
-  });
-
-  it('closes when focus leaves it (Tab out), without stealing focus back', () => {
+  it('marks a chosen tier as today only, and "Back to Any" works from the sheet with focus on the tier it returns to', () => {
     asPhone();
     render(<Lens />);
-    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
-    fireEvent.click(drive);
-    const outside = screen.getByTestId('outside');
-    outside.focus();
-    fireEvent.blur(drive, { relatedTarget: outside });
-    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
-    expect(outside).toHaveFocus();
+    openSheet();
+    expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
+    fireEvent.click(inSheet('window-first-lens-tiers').getByRole('button', { name: '45 min' }));
+    expect(screen.getByTestId('window-first-lens-temporary')).toHaveTextContent('today only');
+    expect(inSheet('window-first-lens-sheet').getByText('today only')).toBeInTheDocument();
+
+    const back = screen.getByRole('button', { name: 'Back to Any' });
+    back.focus();
+    fireEvent.click(back);
+
+    expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
+    expect(screen.queryByTestId('window-first-lens-temporary')).toBeNull();
+    expect(inSheet('window-first-lens-tiers').getByRole('button', { name: 'Any' })).toHaveFocus();
+    expect(sheet()).not.toBeNull();
   });
 
-  it('on a Lite phone the Drive button carries the Pro pill and opens the worded upsell, never a link or a greyed group', () => {
+  it('keeps the override marks off the bar itself', () => {
+    asPhone();
+    render(<Lens />);
+    openSheet();
+    fireEvent.click(inSheet('window-first-lens-tiers').getByRole('button', { name: '45 min' }));
+
+    expect(screen.getByTestId('window-first-lens')).not.toContainElement(screen.getByTestId('window-first-lens-reset'));
+  });
+
+  it('on a Lite phone the button carries the Pro pill and the sheet the pill and worded upsell, never a link or a second dialog', () => {
     asPhone();
     render(<Lens locked />);
-    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
-    expect(within(drive).getByTestId('window-first-lens-upsell')).toHaveTextContent('Pro');
-    expect(drive).toBeEnabled();
-    // The pill is inside the button, not a second one beside the row.
-    expect(screen.getAllByTestId('window-first-lens-upsell')).toHaveLength(1);
-    fireEvent.click(drive);
-    expect(screen.getByTestId('window-first-lens-upsell-body')).toHaveTextContent('Pro filters every window');
+    expect(within(filters()).getByTestId('window-first-lens-upsell')).toHaveTextContent('Pro');
+    openSheet();
+
+    const drive = screen.getByTestId('window-first-lens-controls');
+    expect(drive).toHaveTextContent('Pro filters every window');
+    expect(within(drive).getByText('Pro')).toHaveClass('wf-lens-pro');
     expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
-    expect(screen.getByTestId('window-first-lens-tiers-pop').querySelector('a')).toBeNull();
+    expect(sheet().querySelector('a')).toBeNull();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    // The rating group is never gated.
+    expect(floors()).toHaveLength(3);
+  });
+
+  it('closes the sheet as its guide door opens, handing focus back to the lens button', () => {
+    asPhone();
+    render(<Lens locked />);
+    openSheet();
+
     fireEvent.click(screen.getByTestId('guide-why'));
+
+    expect(sheet()).toBeNull();
     expect(mockOpenGuide).toHaveBeenCalledWith('planning', 'lens', expect.any(Object));
-    // The popover closes on focus-out, so the guide hands focus back to the button, which outlives it.
     const { returnFocus } = mockOpenGuide.mock.calls.at(-1)[2];
-    expect(returnFocus()).toBe(drive);
-    // The Rating control is never gated.
-    expect(screen.getByTestId('window-first-lens-floors-trigger')).toBeEnabled();
+    expect(returnFocus()).toBe(filters());
   });
 
   it('keeps the desktop and tablet segmented controls when the viewport is not a phone', () => {
-    // The negative half: nothing of the disclosure is drawn at 640px and up.
+    // The negative half: nothing of the phone arm is drawn at 640px and up.
     render(<Lens />);
-    expect(screen.queryByTestId('window-first-lens-tiers-trigger')).toBeNull();
-    expect(screen.queryByTestId('window-first-lens-floors-trigger')).toBeNull();
+    expect(screen.queryByTestId('window-first-lens-filters')).toBeNull();
     expect(tiers()).toHaveLength(4);
     expect(floors()).toHaveLength(3);
   });
@@ -514,22 +539,12 @@ describe('WindowFirstLensBar — the phone branch', () => {
     expect(readout).toHaveClass('wf-lens-count');
   });
 
-  it('puts the override marks after the two chip rows on a phone, and between the two controls on a desktop', () => {
-    asPhone();
-    const { unmount } = render(<Lens />);
-    fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
-    const floorsGroup = screen.getByTestId('window-first-lens-rating');
-    const pill = screen.getByTestId('window-first-lens-temporary');
-    expect(floorsGroup.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    unmount();
-    resetViewport();
-
+  it('puts the override marks between the two controls on a desktop', () => {
     render(<Lens />);
-    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: 'Any' }));
-    const desktopFloors = screen.getByTestId('window-first-lens-rating');
-    const desktopPill = screen.getByTestId('window-first-lens-temporary');
-    expect(desktopFloors.compareDocumentPosition(desktopPill) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getByRole('button', { name: '45 min' }));
+    const floors = screen.getByTestId('window-first-lens-rating');
+    const pill = screen.getByTestId('window-first-lens-temporary');
+    expect(floors.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('draws the verdict in the desktop readout box when the viewport is not a phone', () => {
@@ -567,11 +582,11 @@ describe('WindowFirstLensBar — guide doors (G3)', () => {
     expect(mockOpenGuide).toHaveBeenCalledWith('planning', 'lens', expect.any(Object));
   });
 
-  it('on a phone the ? ends the Rated row, inside its group, with no readout to carry it', () => {
+  it('on a phone the ? sits beside the button, the large size', () => {
     asPhone();
     render(<Lens />);
-    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
-    expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
+    const link = within(screen.getByTestId('window-first-lens')).getByTestId('guide-link');
+    expect(link).toHaveClass('wf-guide-link--large');
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
     resetViewport();
   });

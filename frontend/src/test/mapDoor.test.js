@@ -75,15 +75,16 @@ describe('resolveDoor', () => {
     expect(ov.handoff.locationName).toBeUndefined();
   });
 
-  it('event trigger with a single rated region behaves like a region trigger', () => {
+  // The owner's rule (2026-12-31): a sunrise or sunset press names no place, so one region opens none either.
+  it('event trigger with a single rated region fits its pins and opens no spot', () => {
     const locations = [
       loc('A', 'Only Region', 4),
       loc('B', 'Only Region', 2),
     ];
     const ov = resolveDoor({ kind: 'event', date: DATE, eventType: 'SUNSET' }, ctx(locations));
-    expect(ov.focus).toBeNull();
-    expect(ov.handoff.locationName).toBe('A');
-    expect(ov.title).toBe('Only Region');
+    expect(ov.focus.points).toHaveLength(2);
+    expect(ov.handoff.locationName).toBeUndefined();
+    expect(ov.handoff.region).toBeUndefined();
   });
 
   it('location trigger → lands on that location', () => {
@@ -358,22 +359,21 @@ describe('doorFromTrigger (the overlay\'s seven triggers as one structured door)
     expect(plain).not.toHaveProperty('topicType');
   });
 
-  it('a window door\'s frame rides the event trigger and lands on the door only when a single place resolved', () => {
+  it('a door\'s frame lands on the door only when a single place resolved', () => {
+    // An event door names no place, so its handoff takes no frame.
     expect(normalizeMapTrigger({ kind: 'event', date: DATE, eventType: 'SUNSET', frame: 'home-and-place' }))
-      .toMatchObject({ frame: 'home-and-place' });
-    expect(normalizeMapTrigger(DATE, 'SUNSET')).not.toHaveProperty('frame');
+      .not.toHaveProperty('frame');
     const one = doorFromTrigger(
-      { kind: 'event', date: DATE, eventType: 'SUNSET', frame: 'home-and-place' },
+      { kind: 'region', region: 'Tyne and Wear', date: DATE, eventType: 'SUNSET', frame: 'home-and-place' },
       ctx([loc('Top', 'Tyne and Wear', 4)]),
     );
     expect(one).toMatchObject({ locationName: 'Top', frame: 'home-and-place' });
-    // Several regions fit their pins and name no place, so there is nothing to frame home with.
-    const many = doorFromTrigger(
-      { kind: 'event', date: DATE, eventType: 'SUNSET', frame: 'home-and-place' },
-      ctx([loc('A', 'Tyne and Wear', 4), loc('B', 'Lake District', 3)]),
+    // A sunrise or sunset names no place, even where its pins cover one region.
+    const bare = doorFromTrigger(
+      { kind: 'event', date: DATE, eventType: 'SUNSET' },
+      ctx([loc('Top', 'Tyne and Wear', 4)]),
     );
-    expect(many.locationName).toBeNull();
-    expect(many).not.toHaveProperty('frame');
+    expect(bare.locationName).toBeNull();
     // A place door that asked for none stays unframed.
     const place = doorFromTrigger(
       { kind: 'location', locationName: 'Top', date: DATE, eventType: 'SUNSET' },
@@ -389,7 +389,7 @@ describe('doorFromTrigger (the overlay\'s seven triggers as one structured door)
       targetType: 'AURORA',
       region: null,
       locationName: null,
-      night: { kind: 'aurora', date: DATE },
+      night: { date: DATE, layer: 'AURORA' },
     });
     expect(door).not.toHaveProperty('focusNames');
     expect(door).not.toHaveProperty('focusPoints');
@@ -546,10 +546,9 @@ describe('resolveDoor - a neighbour outlier is never the NAMED spot (neighbour g
     expect(door.region).toBe('Tyne and Wear');
   });
 
-  it('an event trigger over one region never falls back to an outlier\'s name in the title', () => {
+  it('an event trigger over one region names no spot, marked or not', () => {
     const locations = [loc('Outlier', 'Tyne and Wear', 5), loc('Low', 'Tyne and Wear', 2)];
     const ov = resolveDoor({ kind: 'event', date: DATE, eventType: 'SUNSET' }, withKeys(locations, 'Outlier'));
-    expect(ov.title).toBe('Tyne and Wear');
     expect(ov.handoff.locationName).toBeUndefined();
   });
 
@@ -604,15 +603,6 @@ describe('resolveDoor - a neighbour outlier is never the NAMED spot (neighbour g
   it('a lone unrated candidate that is not marked is still named (unchanged)', () => {
     const locations = [loc('Unrated', 'Tyne and Wear', null)];
     expect(resolveDoor(trigger, withKeys(locations)).handoff.locationName).toBe('Unrated');
-  });
-
-  it('an event trigger titles a withheld door by the best spot\'s region, not by a spot name', () => {
-    // Two regions would be a multi-region fit, so use one region but a title that would read as the
-    // OUTLIER'S NAME if the fallback used the (null) named spot.
-    const locations = [loc('Outlier', 'Tyne and Wear', 5), loc('Low', 'Tyne and Wear', 1)];
-    const ov = resolveDoor({ kind: 'event', date: DATE, eventType: 'SUNSET' }, withKeys(locations, 'Outlier'));
-    expect(ov.title).toBe('Tyne and Wear');
-    expect(ov.title).not.toBe('On the map');
   });
 
   it('feeds outlierKeysOf\'s OUTPUT (not hand-built keys) into the door', () => {
@@ -692,7 +682,7 @@ describe('the astro night door (a `#map/<date>/night` address reopens the night)
   it('becomes a door that names its night, as the aurora door does', () => {
     const door = doorFromTrigger({ kind: 'astro', date: DATE }, ctx([]));
     expect(door).toEqual({
-      date: DATE, targetType: 'ASTRO', region: null, locationName: null, night: { kind: 'astro', date: DATE },
+      date: DATE, targetType: 'ASTRO', region: null, locationName: null, night: { date: DATE, layer: 'ASTRO' },
     });
   });
 });

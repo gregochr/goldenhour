@@ -5,6 +5,8 @@ import com.gregochr.goldenhour.model.AtmosphericData;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 
@@ -36,6 +38,21 @@ class InversionScoreCalculatorTest {
 
     /** A well-defined reversal, so the lapse gate does not cap the surface-term tests. */
     private static final double STRONG_REVERSAL_C = 3.0;
+
+    @ParameterizedTest(name = "elevation {0}, overlooks water {1} -> {2}")
+    @CsvSource(value = {
+            "199, true, false",
+            "200, true, true",
+            "201, true, true",
+            "200, false, false",
+            "900, false, false",
+            "null, true, false",
+            "null, false, false"
+    }, nullValues = "null")
+    @DisplayName("Eligibility needs a known elevation of at least 200 m and a view over water")
+    void isEligible_boundaries(Integer elevationMetres, boolean overlooksWater, boolean expected) {
+        assertThat(InversionScoreCalculator.isEligible(elevationMetres, overlooksWater)).isEqualTo(expected);
+    }
 
     /** Runs the calculator at {@link #ELEVATION_M}. */
     private static Double score(AtmosphericData data) {
@@ -109,7 +126,7 @@ class InversionScoreCalculatorTest {
     void calculate_nullWeather_returnsNull() {
         AtmosphericData data = new AtmosphericData(
                 "Test", null, null, new com.gregochr.goldenhour.model.CloudData(10, 50, 30),
-                null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null);
         assertThat(score(data)).isNull();
     }
@@ -123,7 +140,7 @@ class InversionScoreCalculatorTest {
                         25000, new BigDecimal("3.50"), 225,
                         BigDecimal.ZERO, 62, 3,
                         new BigDecimal("180.00"), null, 1013.25, null, null, null, null, null, null),
-                null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null);
         assertThat(score(data)).isNull();
     }

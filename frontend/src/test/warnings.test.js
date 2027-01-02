@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   compareWarnings, instantMs, joinWords, levelWord, orderWarnings, regionChipText, staleLine, typeWords,
-  validityCompact, warningHazardPhrase, warningLabel, warningName, warningsForPlaceAt, warningsForWindow, WARNING_LEVELS,
+  validityCompact, warningHazardPhrase, warningLabel, warningName, warningsForPlaceAt, warningsForWindow, WARNING_LEVELS, shortWarningName, shortWarningText,
+  defaultAttribution,
 } from '../utils/warnings.js';
 import { warning } from './warningsFixture.js';
 
@@ -43,8 +44,8 @@ describe('warnings utils', () => {
     expect(warningLabel(warning({ level: null }))).toBeNull();
     expect(warningLabel(null)).toBeNull();
     // The lane's words after the level chip (Fell F5d): the level word is the chip's.
-    expect(warningHazardPhrase(warning())).toBe('Warning of wind');
-    expect(warningHazardPhrase(warning({ weatherTypes: ['RAIN', 'WIND'] }))).toBe('Warning of rain and wind');
+    expect(warningHazardPhrase(warning())).toBe('Warning: wind');
+    expect(warningHazardPhrase(warning({ weatherTypes: ['RAIN', 'WIND'] }))).toBe('Warning: rain and wind');
     expect(warningHazardPhrase(warning({ weatherTypes: [] }))).toBe('Warning');
     expect(warningHazardPhrase(warning({ level: null }))).toBeNull();
     expect(warningHazardPhrase(null)).toBeNull();
@@ -222,21 +223,34 @@ describe('warnings utils', () => {
   });
 });
 
+describe('shortWarningName (the phone chip\'s spoken name)', () => {
+  it('starts with the printed words, names every type and says the level', () => {
+    const many = warning({ level: 'AMBER', weatherTypes: ['THUNDERSTORM', 'WIND'] });
+    expect(shortWarningName(many)).toBe('Warning: thunderstorm and wind, amber');
+    expect(shortWarningName(many).startsWith(shortWarningText(many))).toBe(true);
+    expect(shortWarningName(warning({ level: 'RED', weatherTypes: [] }))).toBe('Warning, red');
+    expect(shortWarningName(warning({ level: '' }))).toBeNull();
+  });
+});
+
 describe('regionChipText (the region label chip, plan 17.4 item 3)', () => {
-  it('prints the level word and every type, never folding them into "+N"', () => {
-    expect(regionChipText(warning({ level: 'YELLOW', weatherTypes: ['RAIN'] }))).toBe('Yellow rain');
+  it('prints "Warning:" and every type, never a level word, never folding them into "+N"', () => {
+    expect(regionChipText(warning({ level: 'YELLOW', weatherTypes: ['RAIN'] }))).toBe('Warning: rain');
     expect(regionChipText(warning({ level: 'AMBER', weatherTypes: ['WIND', 'RAIN', 'EXTREME_HEAT'] })))
-      .toBe('Amber wind, rain, extreme heat');
+      .toBe('Warning: wind, rain, extreme heat');
   });
 
-  it('says "warning" when there is no type, and prints nothing without a level', () => {
-    expect(regionChipText(warning({ level: 'RED', weatherTypes: [] }))).toBe('Red warning');
+  it('says just "Warning" when there is no type, and prints nothing without a level', () => {
+    expect(regionChipText(warning({ level: 'RED', weatherTypes: [] }))).toBe('Warning');
     expect(regionChipText(warning({ level: '' }))).toBeNull();
     expect(regionChipText(null)).toBeNull();
   });
 
-  it('keeps an unknown level in the words the server sent', () => {
-    expect(regionChipText(warning({ level: 'PURPLE', weatherTypes: ['FOG'] }))).toBe('Purple fog');
+  it('prints the same words whatever the level, the phone chip giving the first type only', () => {
+    expect(regionChipText(warning({ level: 'PURPLE', weatherTypes: ['FOG'] }))).toBe('Warning: fog');
+    expect(shortWarningText(warning({ level: 'YELLOW', weatherTypes: ['SNOW', 'ICE'] }))).toBe('Warning: snow');
+    expect(shortWarningText(warning({ level: 'AMBER', weatherTypes: [] }))).toBe('Warning');
+    expect(shortWarningText(warning({ level: '' }))).toBeNull();
   });
 });
 
@@ -332,5 +346,18 @@ describe('warnings utils: served text and the style guide\'s order, at their edg
   it('prints no validity for an instant that is not served text', () => {
     const asDates = { validFrom: new Date('2026-08-14T03:00:00Z'), validTo: new Date('2026-08-14T13:00:00Z') };
     expect(validityCompact(asDates)).toBeNull();
+  });
+});
+
+describe('the year in the Met Office credit (weather-warnings-plan.md section 18.4)', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const line = (year) => `Met Office Weather Warnings © Crown Copyright ${year}`;
+
+  it('falls back to the UK year at the moment it is read, across New Year', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T23:59:59Z'));
+    expect(defaultAttribution()).toBe(line(2026));
+    vi.setSystemTime(new Date('2027-01-01T00:00:01Z'));
+    expect(defaultAttribution()).toBe(line(2027));
   });
 });

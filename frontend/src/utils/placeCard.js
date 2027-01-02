@@ -238,7 +238,7 @@ export function hasProWords({ fiery, golden, tide }) {
 
 /**
  * Whether the card's two sky words seem to argue with its verdict (verdict-words-plan.md R7): a Poor place with a
- * Strong Red Sky or Golden Hour, or a Worth it place where both are Weak.
+ * Strong Red Sky or Golden Hour, or a Worth it place with both words, neither Strong and at least one Weak.
  *
  * @param {object} figures the printed rating and the two served 0 to 100 scores, each possibly null
  * @returns {boolean}
@@ -247,21 +247,21 @@ export function scoresClash({ rating, fiery, golden }) {
   const verdict = verdictWord(rating);
   const words = [scoreWord(fiery, 'fiery'), scoreWord(golden, 'golden')];
   if (verdict === VERDICT_WORDS.STAND_DOWN) return words.includes(SCORE_WORDS.STRONG);
-  return verdict === VERDICT_WORDS.WORTH_IT && words.every((word) => word === SCORE_WORDS.WEAK);
+  return verdict === VERDICT_WORDS.WORTH_IT && words.every(Boolean)
+    && !words.includes(SCORE_WORDS.STRONG) && words.includes(SCORE_WORDS.WEAK);
 }
 
 /**
- * The tide as the reason for the word, only when it provably changed it (verdict-words-plan.md R6): a coastal place that
- * is not a bluebell one (bluebells can move its stars too), the slot's own combined rating equal to the one printed (so
+ * The tide as the reason for the word, only when it provably changed it (verdict-words-plan.md R6): a coastal place, the slot's own combined rating equal to the one printed (so
  * two payloads a generation apart print nothing), one star below the sky's, the tide served as missing, and the sky's
  * word not the place's. A lift can only turn 4★ into 5★, which changes no word, so it has no line.
  *
  * @returns {?string} "Maybe · Worth it sky, tide badly timed"
  */
 export function tideReason({
-  rating, fact, coastal, locationType = [],
+  rating, fact, coastal,
 }) {
-  if (!coastal || locationType.includes('BLUEBELL') || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
+  if (!coastal || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
   const printed = Math.round(rating);
   if (fact.slotRating !== printed || fact.skyRating - printed !== 1 || fact.good !== false) return null;
   const word = verdictWord(printed);
@@ -322,19 +322,27 @@ export function forecastStamp(scoreEntry) {
 }
 
 /**
- * The window's topics and the selected marks as one list: a mark whose type a badge already names adds its detail to
- * that entry, so nothing is named twice.
+ * The window's topics and the selected marks as one list, so nothing is named twice and no detail is lost. A mark
+ * whose type a badge already names adds its detail to that entry. A family mark (Snow, Mist) is matched by the types of
+ * its {@code kinds}, never by the family key (which for mist is also a type): each named kind gives its detail to its
+ * badge's entry, and the mark keeps only the unnamed kinds, or goes when none are left.
  *
  * @returns {{entries: Array<{type: ?string, label: string, detail: ?string}>, extraMarks: object[]}}
  */
 export function mergeTopics(badges, marks) {
-  const byType = new Map((marks ?? []).map((m) => [String(m.type).toUpperCase(), m]));
+  const typeOf = (item) => String(item.type || '').toUpperCase();
+  // What a badge can match: a family mark's kinds, any other mark itself.
+  const byType = new Map((marks ?? []).flatMap((m) => m.kinds ?? [m]).map((m) => [typeOf(m), m]));
   const seen = new Set();
   const entries = badges.map((badge) => {
-    const type = String(badge.type || '').toUpperCase();
+    const type = typeOf(badge);
     seen.add(type);
     return { type: badge.type ?? null, label: badge.label, detail: byType.get(type)?.detail ?? null };
   });
-  const extraMarks = (marks ?? []).filter((m) => !seen.has(String(m.type).toUpperCase()));
+  const extraMarks = (marks ?? []).flatMap((mark) => {
+    if (!mark.kinds) return seen.has(typeOf(mark)) ? [] : [mark];
+    const kinds = mark.kinds.filter((kind) => !seen.has(typeOf(kind)));
+    return kinds.length > 0 ? [{ ...mark, kinds }] : [];
+  });
   return { entries, extraMarks };
 }

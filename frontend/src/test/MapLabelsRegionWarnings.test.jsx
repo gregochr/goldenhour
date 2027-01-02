@@ -67,7 +67,7 @@ describe('a region label that carries a warning (WG1)', () => {
     const label = regionNamed('North East');
     expect(label).toHaveAttribute('data-warn', 'true');
     const [line] = warnLines(label);
-    expect(line.querySelector('[data-testid="map-label-region-chip"]')).toHaveTextContent('Yellow rain');
+    expect(line.querySelector('[data-testid="map-label-region-chip"]')).toHaveTextContent('Warning: rain');
     expect(line.querySelector('[data-testid="map-label-region-count"]')).toHaveTextContent('9 of 31 places');
     // The name is its own span and the warning lines come after it.
     const kids = [...label.children].map((c) => c.className);
@@ -78,7 +78,7 @@ describe('a region label that carries a warning (WG1)', () => {
   it('names every type on one chip, never folding them into "+N"', async () => {
     await mount({ warnRegions: linesFor(AMBER_WIND) });
     const chip = regionNamed('North East').querySelector('[data-testid="map-label-region-chip"]');
-    expect(chip).toHaveTextContent('Amber wind, rain');
+    expect(chip).toHaveTextContent('Warning: wind, rain');
     expect(chip.textContent).not.toMatch(/\+\d/);
   });
 
@@ -106,8 +106,8 @@ describe('a region label that carries a warning (WG1)', () => {
     await mount({ warnRegions: linesFor(YELLOW_RAIN, AMBER_WIND) });
     const lines = warnLines(regionNamed('North East'));
     expect(lines).toHaveLength(2);
-    expect(lines[0].textContent).toBe('Amber wind, rain3 of 31');
-    expect(lines[1].textContent).toBe('Yellow rain9 of 31');
+    expect(lines[0].textContent).toBe('Warning: wind, rain3 of 31');
+    expect(lines[1].textContent).toBe('Warning: rain9 of 31');
     expect(lines[0].querySelector('[data-testid="map-label-region-chip"]')).toHaveAttribute('data-level', 'AMBER');
     expect(lines[1].querySelector('[data-testid="map-label-region-chip"]')).toHaveAttribute('data-level', 'YELLOW');
   });

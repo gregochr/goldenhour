@@ -39,6 +39,7 @@ vi.mock('../components/map/MapPulldownBlock.jsx', () => ({
   pulldownHasContent: (p) => p.bigSeas.k !== 'none',
 }));
 vi.mock('../components/map/MapWarningChips.jsx', () => ({
+  MapWarningStale: (p) => <div data-testid="stub-stale" data-event={p.event} />,
   default: function StubWarnings(p) {
     const [mountId] = useState(() => Math.random());
     return <div data-testid="stub-warnings" data-mount={mountId} data-event={p.event} data-open={p.openId} />;
@@ -84,23 +85,25 @@ const FIND = {
 describe('MapTopLeftChrome', () => {
   it('mounts the window control inline first, then the rows in order', () => {
     render(<MapTopLeftChrome {...props()} />);
-    expect(order()).toEqual(['stub-window', 'stub-bestbet', 'stub-warnings']);
+    expect(order()).toEqual(['stub-window', 'stub-bestbet', 'stub-warnings', 'stub-stale']);
   });
 
   it('draws the whole-sky topics that are on as one line each, straight under the toolbar row (Fell F5j T3)', () => {
     const sky = [
-      { type: 'AURORA', name: 'Aurora', wholeSky: true },
+      { type: 'NLC', name: 'NLC', wholeSky: true },
       { type: 'METEOR', name: 'Meteors', wholeSky: true },
     ];
-    render(<MapTopLeftChrome {...props({ toolbar: <div data-testid="stub-toolbar" />, topicSky: sky })} />);
-    expect(order()).toEqual(['stub-toolbar', 'wf-topic-sky-stack', 'stub-window', 'stub-bestbet', 'stub-warnings']);
+    render(<MapTopLeftChrome {...props({ toolbar: (chips) => <div data-testid="stub-toolbar">{chips}</div>, topicSky: sky })} />);
+    expect(order()).toEqual(['stub-toolbar', 'stub-stale', 'wf-topic-sky-stack', 'stub-window', 'stub-bestbet']);
+    // The toolbar is handed the chips as its own items (weather-warnings-plan.md section 18).
+    expect(screen.getByTestId('stub-toolbar')).toContainElement(screen.getByTestId('stub-warnings'));
     const lines = screen.getAllByTestId('wf-topic-skywide');
-    expect(lines.map((l) => l.dataset.topicType)).toEqual(['AURORA', 'METEOR']);
-    expect(lines[0].textContent).toContain('Aurora possible · sky-wide — every location');
+    expect(lines.map((l) => l.dataset.topicType)).toEqual(['NLC', 'METEOR']);
+    expect(lines[0].textContent).toContain('NLC · sky-wide — every location');
   });
 
   it('draws no sky lines when no whole-sky topic is on', () => {
-    render(<MapTopLeftChrome {...props({ toolbar: <div data-testid="stub-toolbar" /> })} />);
+    render(<MapTopLeftChrome {...props({ toolbar: (chips) => <div data-testid="stub-toolbar">{chips}</div> })} />);
     expect(screen.queryByTestId('wf-topic-sky-stack')).toBeNull();
   });
 
@@ -199,7 +202,7 @@ describe('MapTopLeftChrome', () => {
 
   it('draws the lens strip after the warning chips and passes its props', () => {
     render(<MapTopLeftChrome {...props({ lens: { stripRef: createRef(), regionId: 7 } })} />);
-    expect(order().slice(-2)).toEqual(['stub-warnings', 'stub-lens']);
+    expect(order().slice(-3)).toEqual(['stub-warnings', 'stub-stale', 'stub-lens']);
     expect(screen.getByTestId('stub-lens').dataset.region).toBe('7');
   });
 
@@ -305,5 +308,12 @@ describe('MapTopLeftChrome — clearing Find\'s area row', () => {
     fireEvent.click(screen.getByTestId('map-find-area-clear'));
 
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('MapTopLeftChrome as a map obstacle', () => {
+  it('declares its CHILD ROWS as the obstacles, never its own box', () => {
+    render(<MapTopLeftChrome {...props()} />);
+    expect(screen.getByTestId('wf-map-chrome-tl')).toHaveAttribute('data-map-obstacle', 'rows');
   });
 });

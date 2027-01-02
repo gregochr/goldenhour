@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 
 /**
- * The expanded panel's width in pixels — the `w-72` on the panel's own element, restated because the
- * position is computed before the panel exists in the DOM and so cannot be measured. Keep the two
- * in step.
+ * The expanded panel's width in pixels at normal text — the `w-72` on the panel's own element — used only where the
+ * panel cannot be measured. It is measured first: `w-72` is in rem (and capped to the screen), so enlarged text moves it.
  */
 const PANEL_WIDTH_PX = 288;
 /** Minimum gap the panel keeps from either viewport edge. */
@@ -50,14 +49,20 @@ export function useHealthPopover({ open: openProp, onOpenChange }) {
      * the panel at left −45 and every label in it was clipped — measured on the running app, where
      * the whole left column read "nd started", "ase", "Tides".
      *
-     * <p>The width is a constant rather than a measurement because the position is computed before
-     * the panel is in the DOM; it must stay in step with the `w-72` class on the panel.
+     * <p>The width is measured (this runs from an effect, so the panel is in the DOM), falling back to
+     * {@code PANEL_WIDTH_PX}.
      */
+    const width = panelRef.current?.offsetWidth || PANEL_WIDTH_PX;
     const maxRight = Math.max(
       PANEL_VIEWPORT_MARGIN_PX,
-      window.innerWidth - PANEL_WIDTH_PX - PANEL_VIEWPORT_MARGIN_PX,
+      window.innerWidth - width - PANEL_VIEWPORT_MARGIN_PX,
     );
+    // Capped, and made to scroll, only where it would run off the foot of the screen (enlarged text): a panel that fits
+    // is left alone, as a scroller clips its rounded corners differently.
+    const room = window.innerHeight - rect.bottom - 6 - PANEL_VIEWPORT_MARGIN_PX;
+    const tall = (panelRef.current?.scrollHeight ?? 0) > room;
     setPanelPos({
+      scroll: tall ? { maxHeight: room, overflowY: 'auto' } : null,
       top: rect.bottom + 6,
       right: Math.min(Math.max(PANEL_VIEWPORT_MARGIN_PX, window.innerWidth - rect.right), maxRight),
     });

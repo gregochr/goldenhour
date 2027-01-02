@@ -344,12 +344,12 @@ class BatchSummaryDeriverTest {
     }
 
     @Test
-    @DisplayName("Bluebell, woodland, JFDI and force-submit ids count their locations' regions; aurora ids add none")
+    @DisplayName("Woodland, JFDI and force-submit ids count their locations' regions; aurora and unknown ids add none")
     void everyCustomIdKind_resolvesItsLocation() {
         JobRunEntity run = batchRun(RunType.SCHEDULED_BATCH);
         LocalDate date = RUN_DATE.plusDays(1);
         when(apiCallLogRepository.findBatchSummaryCallsByJobRunId(1L)).thenReturn(List.of(
-                call(CustomIdFactory.forBluebell(10L, date, TargetType.SUNRISE), date,
+                call("bb-10-2026-05-19-SUNRISE", date,
                         TargetType.SUNRISE, EvaluationModel.HAIKU),
                 call(CustomIdFactory.forWoodland(20L, date, TargetType.SUNRISE), date,
                         TargetType.SUNRISE, EvaluationModel.HAIKU),
@@ -357,8 +357,7 @@ class BatchSummaryDeriverTest {
                 call("force-north-40-2026-05-19-SUNRISE", date, TargetType.SUNRISE, EvaluationModel.HAIKU),
                 call(CustomIdFactory.forAurora(AlertLevel.MODERATE, date), date,
                         TargetType.SUNRISE, EvaluationModel.HAIKU)));
-        when(locationRepository.findAllById(idsOf(10L, 20L, 30L, 40L))).thenReturn(List.of(
-                location(10L, region(1L)),
+        when(locationRepository.findAllById(idsOf(20L, 30L, 40L))).thenReturn(List.of(
                 location(20L, region(2L)),
                 location(30L, region(3L)),
                 location(40L, region(3L))));
@@ -366,7 +365,7 @@ class BatchSummaryDeriverTest {
         BatchSummary summary = deriver.derive(run).orElseThrow();
 
         assertThat(summary.locationCount()).isEqualTo(5);
-        assertThat(summary.regionCount()).isEqualTo(3);
+        assertThat(summary.regionCount()).isEqualTo(2);
     }
 
     @Test

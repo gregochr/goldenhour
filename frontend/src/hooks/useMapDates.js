@@ -5,7 +5,7 @@
 import { useMemo } from 'react';
 import { isEventTimePast } from '../utils/briefingDisplay.js';
 import { ukDateStr } from '../utils/mapDates.js';
-import { isPastSolarWindow, solarHorizonDates, solarRowPredicate } from '../utils/mapEvents.js';
+import { isPastSolarWindow, solarRowPredicate } from '../utils/mapEvents.js';
 
 /** The dates, as one object. */
 export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, date }) {
@@ -21,31 +21,6 @@ export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, 
    */
   const mapTodayStr = ukDateStr();
 
-  /**
-   * The multi-date astro/aurora fetch, for the window control's dropdown — map-tab-v2-plan.md
-   * §3 P6. `utils/mapEvents.js` states each night's best achievable score ("choosing a window is
-   * then an informed act rather than a guess", README), which needs every available night's
-   * results, not just the one currently on screen.
-   *
-   * <p>⚠️ <b>Bounded to the solar horizon, never the raw available-dates list (PR #731 review).</b>
-   * `getAstroAvailableDates`/`getAuroraForecastAvailableDates` answer with EVERY distinct date
-   * ever persisted — a writer replaces a rerun date's row rather than pruning it — so on a
-   * long-lived database an unbounded `Promise.all` over that list fanned a single Map-tab mount
-   * out to hundreds of concurrent requests. `solarHorizonDates` is the SAME domain
-   * `buildMapEvents` derives its D-13 filler rows from (briefing dates + forecast dates, UK-civil
-   * today-forward), so intersecting against it caps the fan-out at the horizon's own size
-   * (naturally ≤ about a week) with no new backend endpoint needed this phase. The two past-dated
-   * nights D-14 still offers are added on top (see the bounded memos in
-   * `useMapNightPreview`, `hooks/useMapNight.js`), which is at most one
-   * more fetch per kind. A night beyond the horizon that is not over still gets a real EV row —
-   * this bound has no effect on `buildMapEvents` itself, whose own clip is D-14's
-   * (`utils/mapEvents.js`) — and, once actually SELECTED, still gets its own dedicated fetch
-   * regardless of range through the `nightDate`-keyed single-night effects (`useNightAnswers`); only the PREVIEW
-   * fetch is capped, so such a row reads "—" in the list.
-   */
-  const horizonDates = useMemo(() => solarHorizonDates({
-    solarWindows: heat?.windows || [], forecastDates, todayStr: mapTodayStr,
-  }), [heat, forecastDates, mapTodayStr]);
   /**
    * "Does the EV list have a row for this window" — the one predicate every per-window rating read
    * in {@code useMapRatings} is gated on (`utils/mapEvents.js`'s `solarRowPredicate`, which is the SAME rule
@@ -91,6 +66,6 @@ export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, 
     });
 
   return {
-    mapTodayStr, horizonDates, solarRowExists, activeWindowPast,
+    mapTodayStr, solarRowExists, activeWindowPast,
   };
 }

@@ -84,14 +84,14 @@ class ForecastScoreRepositoryTest {
     @DisplayName("forecast_type_id column stores the enum's lookup id, not its ordinal or name")
     void forecastTypeAccessor_writesLookupIdToColumn() {
         ForecastScoreEntity saved =
-                repository.saveAndFlush(buildScore(ForecastType.BLUEBELL, TargetType.SUNRISE, 4, null));
+                repository.saveAndFlush(buildScore(ForecastType.WOODLAND, TargetType.SUNRISE, 4, null));
 
         Long columnValue = jdbcTemplate.queryForObject(
                 "SELECT forecast_type_id FROM forecast_score WHERE id = ?",
                 Long.class, saved.getId());
 
-        assertThat(columnValue).isEqualTo(ForecastType.BLUEBELL.getId());
-        assertThat(columnValue).isEqualTo(5L);
+        assertThat(columnValue).isEqualTo(ForecastType.WOODLAND.getId());
+        assertThat(columnValue).isEqualTo(7L);
     }
 
     @Test
@@ -147,7 +147,7 @@ class ForecastScoreRepositoryTest {
                 ForecastType.INVERSION, TargetType.SUNRISE, to.plusDays(1), 10));
         // In-range row of a different type — excluded by the type filter.
         repository.save(scoreOn(
-                ForecastType.BLUEBELL, TargetType.SUNRISE, EVALUATION_DATE.plusDays(1), 4));
+                ForecastType.WOODLAND, TargetType.SUNRISE, EVALUATION_DATE.plusDays(1), 4));
 
         List<ForecastScoreEntity> rows = repository.findComponentsByType(
                 ForecastType.INVERSION.getId(), from, to);

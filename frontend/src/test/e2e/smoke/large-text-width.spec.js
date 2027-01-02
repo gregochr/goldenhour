@@ -7,7 +7,9 @@ import { PLACE, servePlans } from './plan-helpers.js';
 
 /**
  * The main screen (This week and Further ahead) on a 320px phone with text at 200% (WCAG 1.4.4 and 1.4.10): it must not
- * scroll sideways, and nothing may be cut to get there. jsdom has no layout, so only a browser can tell.
+ * scroll sideways, and nothing may be cut to get there; a card's verdict and count are not clipped, a Further ahead
+ * figure is not drawn over its name, and the admin's health panel is on the screen. jsdom has no layout, so only a
+ * browser can tell.
  *
  * <p>Text is enlarged two ways, because they reach different sizes: the `--fs-*` type tokens alone, and every element's
  * computed font size (which also reaches the literal px sizes). Both are set through the CSSOM, never `addStyleTag`:
@@ -77,12 +79,53 @@ function skyWords() {
   return { measured: words.length > 0, outside: outside.map((word) => word.textContent) };
 }
 
+/**
+ * The card value rows' text that a clipping box of the card cuts, sideways or out of the row's one line: the words and
+ * counts a reader cannot see. Text hidden by `display` has no boxes and is not text on the card.
+ */
+function cutValues() {
+  const out = [];
+  for (const span of document.querySelectorAll('.wf-hc-pv span')) {
+    if (!span.getClientRects().length) continue;
+    const range = document.createRange();
+    range.selectNodeContents(span);
+    for (const text of range.getClientRects()) {
+      for (let up = span; up && !up.classList.contains('wf-hc'); up = up.parentElement) {
+        const style = window.getComputedStyle(up);
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+        const box = up.getBoundingClientRect();
+        if (text.left < box.left - 0.5 || text.right > box.right + 0.5 || text.bottom > box.bottom + 1) {
+          out.push(span.textContent);
+        }
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+
+/** The Further ahead rows where the figure's text is drawn over the name's or the date's. */
+function figuresOverText() {
+  const rects = (el) => {
+    if (!el) return [];
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return [...range.getClientRects()];
+  };
+  const crosses = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5
+    && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  return [...document.querySelectorAll('[data-testid="coming-up-row"]')].flatMap((row) => {
+    const figure = rects(row.querySelector('.wf-cu-metric'));
+    const others = ['.wf-cu-nm', '.wf-cu-date'].flatMap((name) => rects(row.querySelector(name)));
+    return figure.some((a) => others.some((b) => crosses(a, b))) ? [row.textContent] : [];
+  });
+}
+
 /** Soft, so one failing run reports both enlargements and both faults. */
 const soft = expect.configure({ soft: true });
 
 /** A disclosure's popover, when one is open, lies wholly inside the screen: nothing when it does, else its edges. */
 function popoverOutside(width) {
-  return [...document.querySelectorAll('[data-testid="masthead-light-popover"], .wf-lens-disc-pop')]
+  return [...document.querySelectorAll('[data-testid="masthead-light-popover"], [data-testid="window-first-lens-sheet"]')]
     .map((el) => el.getBoundingClientRect())
     .filter((box) => box.left < 0 || box.right > width + 0.5)
     .map((box) => `the popover runs from ${Math.round(box.left)} to ${Math.round(box.right)}`);
@@ -114,6 +157,8 @@ async function expectFits(page, prepare, { factor = 2, width = WIDTH, popover = 
       await expectInside(page, label, width);
       await soft.poll(() => page.evaluate(skyWords), { message: `${label}: the sky word stays in its card` })
         .toEqual({ measured: true, outside: [] });
+      await soft.poll(() => page.evaluate(cutValues), { message: `${label}: no verdict or count is cut` }).toEqual([]);
+      await soft.poll(() => page.evaluate(figuresOverText), { message: `${label}: no figure over a name` }).toEqual([]);
     });
   }
 }
@@ -200,10 +245,10 @@ test('admin, planning from a place with a long name, with and without its light 
   });
 });
 
-const DRIVE_POP = 'window-first-lens-tiers-pop';
+const DRIVE_POP = 'window-first-lens-sheet';
 
 async function openDrive(page) {
-  await page.getByTestId('window-first-lens-tiers-trigger').click();
+  await page.getByTestId('window-first-lens-filters').click();
   await expect(page.getByTestId(DRIVE_POP)).toBeVisible();
 }
 
@@ -253,7 +298,7 @@ test('Lite, with every Further ahead row opened, and Drive open when away: fits 
     await expect(page.getByTestId('coming-up-watch-toggle-locked').first()).toBeVisible();
     await expect(page.getByTestId('wf-heat-key-outside')).toBeVisible();
   });
-  // Planning away, even from a short name, puts the Lite reader's wider Drive popover furthest along the row.
+  // Planning away, even from a short name, makes the Lite reader's button and sheet hold the most words.
   await goAway(page, 'Keswick');
   await expectFits(page, async () => {
     await settled(page);
@@ -263,24 +308,102 @@ test('Lite, with every Further ahead row opened, and Drive open when away: fits 
   }, { popover: DRIVE_POP });
 });
 
-test('at normal text the masthead is one line, and the menu and Drive catchers still cover the screen', async ({ page }) => {
+test('at normal text the masthead is one line, and the menu catcher still covers the screen', async ({ page }) => {
   await loginAndWaitForForecast(page, 'admin');
   await settled(page);
   expect((await page.getByTestId('window-first-mast-row').boundingBox()).height).toBe(51);
 
-  // The masthead and the lens are size containers; a press far from each must still land on its fixed catcher.
-  const popovers = [
-    ['masthead-menu', () => openMenu(page), 'masthead-menu-catcher'],
-    ['window-first-lens-tiers-trigger', () => page.getByTestId('window-first-lens-tiers-trigger').click(), 'wf-lens-disc-catcher'],
-  ];
-  for (const [name, open, catcher] of popovers) {
-    await open();
-    const cover = name === 'masthead-menu' ? page.getByTestId(catcher) : page.locator(`.${catcher}`);
-    expect(await cover.boundingBox(), `${name}: the catcher covers the screen`)
-      .toEqual({ x: 0, y: 0, width: WIDTH, height: HEIGHT });
-    await page.mouse.click(10, HEIGHT - 10);
-    await expect(cover).toHaveCount(0);
-  }
+  // The masthead is a size container; a press far from the menu must still land on its fixed catcher.
+  await openMenu(page);
+  const cover = page.getByTestId('masthead-menu-catcher');
+  expect(await cover.boundingBox(), 'the catcher covers the screen').toEqual({ x: 0, y: 0, width: WIDTH, height: HEIGHT });
+  await page.mouse.click(10, HEIGHT - 10);
+  await expect(cover).toHaveCount(0);
   await expect(page.getByTestId('masthead-menu')).toHaveCount(0);
-  await expect(page.getByTestId('window-first-lens-tiers-trigger')).toHaveAttribute('aria-expanded', 'false');
+});
+
+/** Meteor showers with the longest names and figures: a two-digit and three-digit hourly rate, over one night and four. */
+async function mockShowers(page) {
+  const today = pinnedUkToday();
+  const day = (offset) => new Date(Date.parse(`${today}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+  const entries = [['Quadrantids', '~80/hr', 10], ['S. Delta Aquariids', '~150/hr', 13]].map(([title, metric, end]) => ({
+    id: `night-sky:${title}`,
+    type: 'meteor',
+    startDate: day(10),
+    endDate: day(end),
+    kind: 'ALMANAC',
+    family: 'night-sky',
+    title,
+    superlative: null,
+    metric,
+    prose: 'Prose.',
+    facts: [],
+    threshold: null,
+    action: null,
+  }));
+  await page.route('**/api/almanac*', (route) => route.fulfill({
+    json: {
+      builtFor: today, entries, counts: { fixed: 2, forecast: 0, byFamily: {} }, bands: { list: 2, announce: 0, interrupt: 0 }, conditions: [],
+    },
+  }));
+}
+
+/** Writes a verdict word, and a count or note where it takes one, into every card's value row. */
+function writeValues([word, count]) {
+  for (const row of document.querySelectorAll('[data-testid="wf-heat-card"] .wf-hc-pv')) {
+    row.querySelector('.wf-hc-vd').firstChild.textContent = word;
+    const counted = row.querySelector('.wf-hc-count');
+    if (!counted) continue;
+    counted.style.display = count ? '' : 'none';
+    if (count) counted.querySelector('.wf-hc-count-short').textContent = count;
+  }
+}
+
+const LONGEST = [['Worth it', '188/204'], ['Maybe', null], ['Poor', null], ['Too few', null], ['Not scored', null]];
+
+test('a meteor rate and every card word at its longest: nothing cut or drawn over at 200% text', async ({ page }) => {
+  test.setTimeout(90_000);
+  await mockShowers(page);
+  await loginAndWaitForForecast(page, 'admin');
+  for (const width of [WIDTH, 390]) {
+    await expectFits(page, () => settled(page), { width });
+    // The page is still enlarged (every font size, the last of the modes).
+    for (const [word, count] of LONGEST) {
+      await page.evaluate(writeValues, [word, count]);
+      await soft.poll(() => page.evaluate(cutValues), { message: `${width}px: "${word}" is whole` }).toEqual([]);
+    }
+  }
+});
+
+test('admin: the health panel is on the screen, and reads to its end, at 200% text', async ({ page }) => {
+  test.setTimeout(90_000);
+  await loginAndWaitForForecast(page, 'admin');
+  const panel = page.getByTestId('health-panel');
+  for (const width of [WIDTH, 390]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    for (const [mode, enlarge] of MODES) {
+      const label = `${mode} at ${width}px`;
+      await test.step(label, async () => {
+        await page.reload();
+        await settled(page);
+        await page.getByTestId('health-dot').click();
+        await expect(panel).toBeVisible();
+        const normal = await fontSizeOf(panel);
+        await page.evaluate(enlarge, 2);
+        await expect.poll(() => fontSizeOf(panel), { message: `${label}: the text grew` }).toBe(normal * 2);
+        // A real text-size change is in place before the panel opens; here it is told to place itself again.
+        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await soft.poll(() => panel.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return box.left >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+        }), { message: `${label}: the panel is on the screen` }).toBe(true);
+        await soft.poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth), {
+          message: `${label}: nothing is wider than the panel`,
+        }).toBeLessThanOrEqual(0);
+        const last = page.getByTestId('health-checked-at');
+        await last.scrollIntoViewIfNeeded();
+        await soft(last, `${label}: the last line can be reached`).toBeInViewport({ ratio: 1 });
+      });
+    }
+  }
 });

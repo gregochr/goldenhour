@@ -7,6 +7,10 @@ graph keep their stars** (R13 stands), because there a forecast is compared with
 Display only: the 1 to 5 night ratings, the aurora and astro scoring, their prompts and every threshold are unchanged.
 Reviewed once before any code (2026-12-28); this is the corrected version.
 
+**Nights since (2026-12-31, `night-nav-plan.md`).** The map has a Sun and a Night sequence; a night is one map per night with the
+same header, verdict, best place and List as a sunset (N3 below is reversed accordingly). Words, marks and scales are
+unchanged.
+
 ## What the night scales mean
 - **Aurora:** the bands agree with the words. On the owner's scale 3 stars is "only if close to home", the lowest rating worth
   a trip (`AuroraForecastRunService.MIN_OFFERED_NIGHT_STARS`), which is Maybe. A stored night whose best is 1 or 2 gets no row,
@@ -27,8 +31,11 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
   3:1 on its plate and page (`nightMarkContrast.test.jsx`). *(Amended 2026-12-29, `verdict-green-plan.md`, and 2026-12-30, `golden-labels-plan.md`, whose colours now apply: the ordinary marks are amber and green,
   the third swapped token is `rate-flip-fill` and the place card's pill takes the aurora's greens too.)* An Ask pick follows its own kind, not the window the map
   shows. The place card's pill on an aurora night keeps the fill it has today.
-- **N3.** A night has no header best, region count, region panel or List today, and gains none. The Regions menu gives each
-  region's best place as mark and word.
+- **N3.** *(Reversed by the owner, 31 Dec 2026: nights get the same header as sunrise and sunset, verdict, best place and
+  List.)* The best place is served, not composed on the client: `GET /api/nights` (`night-nav-plan.md`). Tie-break among
+  the top rating: the darkest sky first (`skyBrightnessSqm` descending, missing last), then `bortleClass` ascending
+  (missing last), then the reader's drive minutes ascending (missing last; from the away origin when away; not read for
+  LITE), then name, then id. The Regions menu gives each region's best place as mark and word.
 - **N4.** The place card's pill reads the word, exactly as at sunset, without repeating it beside the pill.
 - **N5.** The filter and the legend read the words on a night. Stored values do not change.
 - **N6.** The aurora strip and card name the best place with mark and word. Where the strip is too narrow for a readable place
@@ -58,7 +65,10 @@ Left alone: `AskToolSchemas`, `ReadyIntentRules` (there "stars" is the sky), the
 Stored Ready night answers keep stars until the next precompute, as in the first round.
 
 ## Not in scope
-Admin lists and run results keep the numbers. No scoring, notification or prompt band changes. Star branches still needed by past
+Admin lists and run results keep the numbers. *(Amended 2026-12-31, owner: "tidy up the leftover stars too". Two aurora
+strings no longer draw stars: a manual run's night summary names its best place and its word ("Embleton Bay, Worth it", a 5
+being "Worth it (Standout)", from `AskVerdictWords`), and a live cycle's overcast stand-down reads "Completely overcast: aurora
+obscured by cloud". Admin number figures are unchanged, and rows stored before this keep their old text.)* No scoring, notification or prompt band changes. Star branches still needed by past
 windows stay: only code proven to have no reader is removed.
 
 ## One PR

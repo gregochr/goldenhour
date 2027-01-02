@@ -24,8 +24,7 @@ describe('peekSheetDefaults / windowsSectionDefaults', () => {
       verdicts: null, activeId: null, onOpenDrilldown: null, listDoor: null,
       canLoadOlder: false, olderDayLabel: null, olderDayLoadingLabel: null, onLoadOlderDay: null,
       emptyOlderDayLabel: null,
-      ratedCounts: null, topics: null, auroraDoor: null, shaped: false,
-      auroraAlertNight: null, auroraAlertLevel: null,
+      ratedCounts: null, topics: null,
     });
   });
 
@@ -278,40 +277,16 @@ describe('laterRowView', () => {
 });
 
 describe('laterCellKind', () => {
-  const scored = { kind: 'astro', scored: true, bestRating: 3 };
-
-  it('is best for a scored night row with a rating', () => {
-    expect(laterCellKind(scored, true, null, false)).toBe('best');
-    expect(laterCellKind(scored, true, null, true)).toBe('best');
-  });
-
-  it('is best for a zero rating, which is a rating', () => {
-    expect(laterCellKind({ ...scored, bestRating: 0 }, true, null, false)).toBe('best');
-  });
-
-  it('is a dash for a night row that is not scored', () => {
-    expect(laterCellKind({ ...scored, scored: false }, true, null, false)).toBe('dash');
-  });
-
-  it('is a dash for a scored night row with a null rating', () => {
-    expect(laterCellKind({ ...scored, bestRating: null }, true, null, false)).toBe('dash');
-  });
-
-  it('draws nothing for an unscored night row in a shaped body', () => {
-    expect(laterCellKind({ ...scored, scored: false }, true, null, true)).toBe('none');
-  });
-
   it('is hw for the High-water row', () => {
-    expect(laterCellKind({ kind: 'hw' }, false, null, false)).toBe('hw');
+    expect(laterCellKind({ kind: 'hw' }, null)).toBe('hw');
   });
 
   it('is verdict for a solar row with a verdict', () => {
-    expect(laterCellKind({ kind: 'solar' }, false, { tier: 'MAYBE' }, false)).toBe('verdict');
+    expect(laterCellKind({ kind: 'solar' }, { tier: 'MAYBE' })).toBe('verdict');
   });
 
-  it('is a dash for a solar row without a verdict, shaped or not', () => {
-    expect(laterCellKind({ kind: 'solar' }, false, null, false)).toBe('dash');
-    expect(laterCellKind({ kind: 'solar' }, false, null, true)).toBe('dash');
+  it('is a dash for a solar row without a verdict', () => {
+    expect(laterCellKind({ kind: 'solar' }, null)).toBe('dash');
   });
 });
 

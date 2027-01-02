@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 // Edge behaviour of the Plan->Map door's pure resolution: clock and day labels, malformed input, the
 // exact shape of every headline and handoff, and the best-spot / neighbour-outlier arithmetic.
 import {
-  normalizeMapTrigger, resolveDoor, doorFromTrigger, outlierKeysOf, spotsNamed,
+  normalizeMapTrigger, resolveDoor, doorFromTrigger, outlierKeysOf, spotsNamed, ratedPool, singleRegionDoor,
 } from '../utils/mapDoor.js';
 
 const DATE = '2026-07-04'; // a Saturday
@@ -274,18 +274,18 @@ describe('region and event doors', () => {
     expect(r.handoff).toEqual({ eventType: 'SUNSET', region: 'Nowhere', date: DATE, filterAction: null });
   });
 
-  it('pools only rated spots, so an unrated region does not make it multi-region', () => {
+  it('pools only rated spots, so an unrated region is not fitted', () => {
     const rated = loc('Rated', 'A', 4);
     const unrated = { ...loc('Unrated', 'B', 4), forecastsByDate: new Map() };
     const r = resolveDoor(event(), ctx([rated, unrated]));
-    expect(r.title).toBe('A');
-    expect(r.handoff.locationName).toBe('Rated');
+    expect(r.focus.points).toHaveLength(1);
+    expect(r.handoff.locationName).toBeUndefined();
   });
 
-  it('counts distinct regions, not spots, so two spots in one region stay single-region', () => {
+  it('fits every rated spot of one region and names none', () => {
     const r = resolveDoor(event(), ctx([loc('One', 'A', 4), loc('Two', 'A', 3)]));
-    expect(r.title).toBe('A');
-    expect(r.handoff.locationName).toBe('One');
+    expect(r.focus.points).toHaveLength(2);
+    expect(r.handoff.locationName).toBeUndefined();
   });
 
   it('describes a multi-region door exactly', () => {
@@ -362,29 +362,38 @@ describe('qualifying spots (locationNames)', () => {
 });
 
 describe('single region: best spot and neighbour outliers', () => {
+  // No producer's trigger pools a mixed set with no region of its own, so the title fallbacks are read off the step.
+  const titleOf = (locs) => {
+    const slot = { date: DATE, eventType: 'SUNSET', briefingScores: new Map(), outlierKeys: null };
+    const pool = ratedPool(locs, slot);
+    return singleRegionDoor({ kind: 'region' }, slot, 'Sat 4', {
+      candidates: locs, pool, titleRegion: null, filterAction: null, qualifyingNames: null, time: '',
+    }).title;
+  };
+
   it('titles a mixed pool by the best-rated spot\'s region (later higher beats earlier)', () => {
     const locs = [loc('Named', 'Zone', 3), loc('Nameless', undefined, 5)];
     // regionsInvolved is {Zone}: single region; the top-rated spot has no region name.
-    expect(resolveDoor(event(), ctx(locs)).title).toBe('Nameless');
+    expect(titleOf(locs)).toBe('Nameless');
   });
 
   it('titles a mixed pool by the earlier spot when the later is lower', () => {
     const locs = [loc('Nameless', undefined, 5), loc('Named', 'Zone', 3)];
-    expect(resolveDoor(event(), ctx(locs)).title).toBe('Nameless');
+    expect(titleOf(locs)).toBe('Nameless');
     const flipped = [loc('Named', 'Zone', 5), loc('Nameless', undefined, 3)];
-    expect(resolveDoor(event(), ctx(flipped)).title).toBe('Zone');
+    expect(titleOf(flipped)).toBe('Zone');
   });
 
   it('keeps the first of two equally rated spots', () => {
     const locs = [loc('Named', 'Zone', 4), loc('Nameless', undefined, 4)];
-    expect(resolveDoor(event(), ctx(locs)).title).toBe('Zone');
+    expect(titleOf(locs)).toBe('Zone');
     const swapped = [loc('Nameless', undefined, 4), loc('Named', 'Zone', 4)];
-    expect(resolveDoor(event(), ctx(swapped)).title).toBe('Nameless');
+    expect(titleOf(swapped)).toBe('Nameless');
   });
 
   it('uses the spot name as the title when no region is known, and a fallback when there is no spot', () => {
-    expect(resolveDoor(event(), ctx([loc('Lonely', undefined, 3)])).title).toBe('Lonely');
-    expect(resolveDoor(event(), ctx([])).title).toBe('On the map');
+    expect(titleOf([loc('Lonely', undefined, 3)])).toBe('Lonely');
+    expect(titleOf([])).toBe('On the map');
   });
 
   it('builds the sub-line from the label, or from day, event and clock', () => {
@@ -624,7 +633,7 @@ describe('doorFromTrigger edges', () => {
     const dark = doorFromTrigger({ kind: 'further-ahead', date: DATE, darkSky: true }, ctx([loc('A', 'R', 4, { bortleClass: 2 })]));
     expect(dark.darkSky).toBe(true);
     const aurora = doorFromTrigger({ kind: 'aurora', date: DATE }, ctx([]));
-    expect(aurora.night).toEqual({ kind: 'aurora', date: DATE });
+    expect(aurora.night).toEqual({ date: DATE, layer: 'AURORA' });
     expect(aurora.targetType).toBe('AURORA');
     const lens = doorFromTrigger(
       { ...event(), minRating: 0, limitMinutes: 90, inPlace: false }, ctx([loc('A', 'R', 4)]),
@@ -640,10 +649,11 @@ describe('resolveDoor — an event door over places with no rating', () => {
     const unrated = (name, regionName) => ({
       name, regionName, lat: 54, lon: -1, enabled: true, locationType: ['LANDSCAPE'], forecastsByDate: new Map(),
     });
-    const door = resolveDoor(
-      { kind: 'event', date: DATE, eventType: 'SUNSET' },
-      ctx([unrated('First', 'North'), unrated('Second', undefined)]),
-    );
-    expect(door.title).toBe('North');
+    const locs = [unrated('First', 'North'), unrated('Second', undefined)];
+    const slot = { date: DATE, eventType: 'SUNSET', briefingScores: new Map(), outlierKeys: null };
+    expect(singleRegionDoor({ kind: 'region' }, slot, 'Sat 4', {
+      candidates: locs, pool: ratedPool(locs, slot), titleRegion: null, filterAction: null, qualifyingNames: null,
+      time: '',
+    }).title).toBe('North');
   });
 });

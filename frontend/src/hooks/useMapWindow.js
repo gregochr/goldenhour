@@ -1,9 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuroraStatus } from './useAuroraStatus.js';
 import { getNextEventType } from '../utils/mapViewHelpers.js';
-import { isNightOver, resolveAuroraNight, ukDateStr } from '../utils/mapDates.js';
-import { computeAutoSelection } from '../utils/conversions.js';
-import { appNow } from '../utils/rewind.js';
+import { isNightOver, resolveRunningNight, ukDateStr } from '../utils/mapDates.js';
 import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/mapEvents.js';
 
 /**
@@ -52,10 +50,14 @@ function useDoorWindowAdoption({
  * @param {boolean} [args.isLite] a Lite reader, who is never told the night in progress: the calendar answers
  * @param {?object} [args.planHandoff] the door's handoff, whose window is adopted here, during render
  * @param {?string} [args.autoEventType] the forecast's own event, for a door that names none
+ * @param {?object} [args.served] the served night in progress ({@code mapSequences.servedRunningNight})
+ * @param {boolean} [args.nightsReady] whether the served nights have answered
+ * @param {boolean} [args.emptyNight] Night was switched to with nothing to show: no night is on screen
  * @returns {object} the event, the kept night, their setters, the forwarding ref and the night on screen
  */
 export function useMapWindowState({
   locations, date, dateChoice = null, isLite = false, planHandoff = null, autoEventType = null,
+  served = null, nightsReady = false, emptyNight = false,
 }) {
   const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
   const [storedEvent, setEventType] = useState(() => getNextEventType(locations, date));
@@ -78,30 +80,27 @@ export function useMapWindowState({
    * writing it must never itself trigger a render.
    */
   const forwardedDateRef = useRef(null);
-  /** Whether {@link useAuroraAutoJump} has had its one look since aurora mode was entered. */
-  const auroraJumpSpentRef = useRef(false);
   /**
    * What the astro/aurora fetch effects and the aurora viewline gate actually mean by "the current
    * night" — `date` everywhere except while `localNightDate` is standing in for a night the parent
    * would not accept. Identical to `date` in every ordinary (solar, or in-domain night) case, so
    * every OTHER reader of `date` in `MapView` is unaffected by this override.
    */
-  const nightDate = (eventType === 'ASTRO' || eventType === 'AURORA')
-    ? (localNightDate ?? date)
-    : date;
+  const isNightEvent = eventType === 'ASTRO' || eventType === 'AURORA';
+  const nightOfDate = isNightEvent ? (localNightDate ?? date) : date;
+  const nightDate = isNightEvent && emptyNight ? null : nightOfDate;
   const { status: auroraStatus } = useAuroraStatus();
-  const auroraNight = resolveAuroraNight(auroraStatus);
+  const auroraNight = resolveRunningNight(served, auroraStatus);
   const seenRef = useRef({ date, dateChoice });
   /** The kept night last seen still to end, so that its end is acted on once. */
   const ranRef = useRef(null);
   // A null status is no answer: `resolveAuroraNight` then names the calendar day, which calls a running night over.
-  const nightAnswered = auroraStatus != null || isLite;
+  const nightAnswered = auroraStatus != null || isLite || nightsReady;
   /**
    * ⚠️ Invalidates a kept-local night the moment something CHOOSES another `date`, other than this
    * component's own forwarding (adversarial review finding, BLOCKING). `localNightDate` is
    * written by the row writers and cleared by the resets below, but `eventType`/`date` also change through
-   * other paths that never clear it: the aurora auto-jump latch (calls `onSelectDate`
-   * directly), `autoEventType`, and any external `onSelectDate` the reader
+   * other paths that never clear it: `autoEventType` and any external `onSelectDate` the reader
    * triggers from outside this component entirely (a Coming-up card, a Best Bet, another tab).
    * Left alone, `localNightDate ?? date` always prefers the stale override over a genuinely new
    * `date` prop, forever — a kept-local aurora night from ten minutes ago would silently keep
@@ -137,112 +136,34 @@ export function useMapWindowState({
   useEffect(() => {
     if (localNightDate == null) {
       ranRef.current = null;
-    } else if (auroraStatus != null) {
+    } else if (auroraStatus != null || nightsReady) {
       if (!isNightOver(localNightDate, { todayStr: ukDateStr(), nightDate: auroraNight })) {
         ranRef.current = localNightDate;
       } else if (ranRef.current === localNightDate) {
         void (async () => setLocalNightDate(null))();
       }
     }
-  }, [localNightDate, auroraStatus, auroraNight]);
+  }, [localNightDate, auroraStatus, auroraNight, nightsReady]);
   return {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
-    forwardedDateRef, auroraJumpSpentRef, nightDate,
+    forwardedDateRef, nightDate,
   };
 }
 
 /**
- * Whether an alert has been seen running since the map entered aurora mode: the only case in which leaving it means
- * "the alert has ended".
- */
-function alertSeen(seen, eventType, status) {
-  return eventType === 'AURORA' && (seen || status?.active === true);
-}
-
-/**
- * Parks what the status region says of a move off a night whose alert has ended. Nothing is said where none was seen
- * running, or where the date moved in the same commit: the reader or a door chose where the map is.
- */
-function parkAlertEnded(pendingRef, seen, dateMoved, eventType) {
-  if (!seen || dateMoved) return;
-  const shown = { SUNRISE: 'sunrise', SUNSET: 'sunset', ASTRO: 'the astro night' }[eventType];
-  pendingRef.current = `The aurora alert has ended: now showing ${shown}.`;
-}
-
-/**
- * The two resets no reader asked for: leaving aurora mode when it goes, and following the forecast's own event.
+ * The one reset no reader asked for: following the forecast's own event until the reader chooses a window.
  *
- * <p><b>Leaving aurora mode</b> happens once nothing stands for the night on screen and nothing is on its way
- * (`useMapNight`'s {@code auroraAvailable}), and not while {@link useAuroraAutoJump} is about to move the map onto a
- * stored night. It lands on the window the map would open on now ({@code computeAutoSelection}), moving the parent's
- * date with it. It keeps to the night's own date, on SUNSET, where that rule names nothing the parent would take, or
- * where the date moved in this same commit: a door or the parent chose it, and their date wins.
- *
- * @param {object} args the window's state and setters, what the landing reads and writes, whether aurora mode can
- *   stand, and whether the reader has chosen
+ * @param {object} args the auto-selected event, whether the reader has chosen, and the setters
  */
 export function useMapWindowResets({
-  eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
-  locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-  auroraAvailableDates, astroAvailableDates = [], pendingTopicAnnounceRef, auroraStatus,
+  autoEventType, userHasOverriddenEvent, setEventType, setLocalNightDate,
 }) {
-  const seenDateRef = useRef(date);
-  const seenAlertRef = useRef(false);
-  // A layout effect: the commit that loses aurora mode has both arrows disabled, and a button disabled as the page is
-  // painted drops its focus to the body. Leaving here re-enables them before the paint.
-  useLayoutEffect(() => {
-    const dateMoved = seenDateRef.current !== date;
-    seenDateRef.current = date;
-    seenAlertRef.current = alertSeen(seenAlertRef.current, eventType, auroraStatus);
-    if (eventType !== 'AURORA' || auroraAvailable) return;
-    const jumpComing = !auroraJumpSpentRef.current && localNightDate == null && onSelectDate != null
-      && auroraAvailableDates.includes(auroraNight);
-    if (jumpComing) return;
-    const next = dateMoved ? null : computeAutoSelection(locations, appNow());
-    const land = next != null
-      && (next.date === date || (onSelectDate != null && forecastDates.includes(next.date)));
-    // Wrapped in an inline async function to satisfy react-hooks/set-state-in-effect.
-    // The body still runs synchronously in this tick, preserving prior behaviour.
-    // A map with no sunrise or sunset anywhere (hides only) has no SUNSET row to fall back on.
-    const nightOnly = !land && !locations.some((loc) => (
-      [...loc.forecastsByDate.values()].some((day) => day.sunrise || day.sunset)));
-    const fallback = nightOnly && astroAvailableDates.includes(date) ? 'ASTRO' : 'SUNSET';
-    // No reader asked for this move, so the tab's status region says it (`useMapSentenceClears`, on the row change).
-    parkAlertEnded(pendingTopicAnnounceRef, seenAlertRef.current, dateMoved, land ? next.eventType : fallback);
-    void (async () => {
-      setEventType(land ? next.eventType : fallback);
-      // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
-      // decision. The rating floor keeps its value and its saved
-      // copies, and the subject, drive-time and dark-sky filters stand; only the admin "unknown"
-      // lens and the kept-local night reset. It used to set the floor to `null` and clear the saved
-      // one. `null` meant "no floor" when that was written (a5a23f2e), but since 7618a02c the floor
-      // always holds a value, so every reader of it went wrong: every star button pressed,
-      // a filter count for a floor nobody chose, every rating let through — and a reload lost the
-      // floor the reader had saved. `selectEvRow` still resets and clears the floor on an
-      // explicit kind change; map-landing-plan.md §4 #21(a) records the former as inherited, not
-      // chosen. Nor is it a press: Ask is not overtaken and the window is not marked the reader's own.
-      setShowUnrated(false);
-      // A kept-local night (adversarial review, BLOCKING) has no meaning once the mode that
-      // produced it is gone — this leaves a solar window, which never reads `nightDate`'s override
-      // at all, but a later re-entry into ASTRO/AURORA must not resume a night from a session ago.
-      setLocalNightDate(null);
-      if (!land) return;
-      if (next.date !== date) forwardedDateRef.current = next.date;
-      // Called even for an unchanged date: it is what clears the parent's "this is a night" flag.
-      onSelectDate?.(next.date);
-    })();
-  }, [
-    auroraAvailable, eventType, date, localNightDate, onSelectDate, locations, forecastDates, auroraNight,
-    auroraAvailableDates, astroAvailableDates, setShowUnrated, setEventType, setLocalNightDate, forwardedDateRef, auroraJumpSpentRef,
-    pendingTopicAnnounceRef, auroraStatus,
-  ]);
-
   // Apply the auto-selected event type when forecast data arrives, unless the user
   // has already manually chosen an event type this session.
   useEffect(() => {
     if (!userHasOverriddenEvent && autoEventType) {
       // Inline async wrapper satisfies react-hooks/set-state-in-effect while the
-      // setState still applies synchronously this tick (see note above).
+      // setState still applies synchronously this tick.
       void (async () => {
         setEventType(autoEventType);
         // A fresh auto-selection from a new forecast payload supersedes any night this pane was
@@ -251,75 +172,6 @@ export function useMapWindowResets({
       })();
     }
   }, [autoEventType, userHasOverriddenEvent, setEventType, setLocalNightDate]);
-}
-
-/**
- * Entering aurora mode lands on the night the results are stored under.
- *
- * <p>A night is not a day. Run a forecast at 02:00 and the backend scores the window in progress
- * and stores it under <em>yesterday</em>; the map's date is a calendar date, so it opened on
- * today with nothing on it. The results were reachable — the strip carries T−2 — but not where
- * anyone would look, which made a paid run appear to have produced nothing.
- *
- * <p>Three guards, and each one is the difference between a default and a component that fights
- * its reader:
- * <ul>
- *   <li><b>Once per entry into aurora mode.</b> The latch resets only on leaving, so after the
- *       jump the strip is the reader's again — including to a night with no results.</li>
- *   <li><b>Only when the night actually has results.</b> Otherwise this would move the date to
- *       land on an equally empty day.</li>
- *   <li><b>Only when the current date has none.</b> Someone who opened the map on a scored night
- *       is already looking at what they came for.</li>
- * </ul>
- *
- * <p>Fails soft in both directions: with no {@code onSelectDate} it does nothing, and the parent
- * ignores a date that is not on the strip, so a night with aurora results but no colour forecast
- * row simply does not move the map.
- *
- * <p>⚠️ <b>Suppressed outright while a night is kept local (PR #731 review).</b> Sequence that
- * used to reach the parent regardless: pick an out-of-domain aurora row (through the window
- * control) → `localNightDate` is set and `isAuroraMode` becomes true in the SAME render → this
- * effect reacts to `isAuroraMode` changing, reads the RAW `date` prop (untouched by the pick,
- * since it was kept local rather than forwarded) and calls `onSelectDate(auroraNight)` — jumping
- * the parent to the backend's "current night" regardless of what the reader just chose. If the
- * parent accepted it, the `[date]`-keyed invalidation effect above then read the resulting prop
- * change as EXTERNAL (which, from its own narrow view, it correctly was) and cleared the very
- * selection the reader had just made. The fix is at the SOURCE rather than in the invalidation
- * effect: a `localNightDate` already means "the reader explicitly chose a night", which is the
- * latch's whole purpose already satisfied, so the auto-jump has nothing left to do. A fresh entry
- * into aurora mode with NO local selection is unaffected and still auto-jumps exactly as before —
- * this guard is additional, not a replacement for the three bullets above.
- */
-export function useAuroraAutoJump({
-  isAuroraMode, localNightDate, auroraAvailableDates, auroraNight, date, onSelectDate, auroraJumpSpentRef,
-}) {
-  useEffect(() => {
-    if (!isAuroraMode) {
-      auroraJumpSpentRef.current = false;
-      return;
-    }
-    if (localNightDate != null) return;
-    if (auroraJumpSpentRef.current || !onSelectDate) return;
-    // Nothing to land on yet — either no run for this night, or the fetch has not returned. Do NOT
-    // latch here: `auroraAvailableDates` starts empty and arrives async, so latching on an empty
-    // list would spend the one look before there was anything to look at.
-    if (!auroraAvailableDates.includes(auroraNight)) return;
-    // Latched HERE, before the last guard, because the decision is made at this point whether or
-    // not it moves anything. Latching only on the firing path meant that entering aurora mode
-    // already ON the night — the ordinary daytime case, since both default to today — left the
-    // effect armed, and it then ate the reader's very next date-strip click and snapped back.
-    // Reproduced in a browser, not theorised.
-    auroraJumpSpentRef.current = true;
-    if (date === auroraNight || auroraAvailableDates.includes(date)) return;
-    // ⚠️ `{ isNight: true }` unconditionally — `auroraNight` IS a night by construction, and after
-    // UK midnight it is yesterday's date. Without the flag `resolveMapDate` reads it as a stale
-    // solar date and refuses it, so the jump lands nowhere; and because the latch above is set
-    // BEFORE this line, it never retries. That left the aurora tab opening on a date with no
-    // results — the paid run looking empty on entry — for the whole small-hours window this jump
-    // exists to serve. Found by Codex on #803, the second `onSelectDate` call site to need
-    // provenance; every new one needs it too.
-    onSelectDate(auroraNight, { isNight: true });
-  }, [isAuroraMode, auroraAvailableDates, auroraNight, date, onSelectDate, localNightDate, auroraJumpSpentRef]);
 }
 
 /**
@@ -355,6 +207,7 @@ export function useLiveOnlyNight({
 export function useMapRowWriters({
   mapTodayStr, auroraNight, date, eventType, setEventType, setUserHasOverriddenEvent, setLocalNightDate, forwardedDateRef,
   appliedPlanNightNonceRef, planHandoff, spendTopicDoor, onSelectDate, mapScreen, filters, setShowUnrated,
+  onRowChosen = () => {},
 }) {
   /**
    * Follows one EV row as an explicit choice that touches NOTHING but the window: the event, the
@@ -382,12 +235,13 @@ export function useMapRowWriters({
     // a door night still waiting for its row: the row arriving later must not yank the map back.
     if (planHandoff) appliedPlanNightNonceRef.current = planHandoff.nonce;
     spendTopicDoor();
+    onRowChosen(row);
     setEventType(row.eventType);
     setUserHasOverriddenEvent(true);
     if (forwardable) {
       setLocalNightDate(null);
       if (row.date !== date) forwardedDateRef.current = row.date;
-      // ⚠️ `isNight` is the ROW's kind, not a constant: `selectEvRow` and the aurora auto-jump both say a
+      // ⚠️ `isNight` is the ROW's kind, not a constant: `selectEvRow` says a
       // night's provenance, and `App.resolveMapDate` refuses a night passed as a solar date once it is past —
       // which is every pick of the night in progress before nautical dawn, when `currentNightDate` is
       // YESTERDAY (`docs/engineering/ask-night-plan.md` §2.1). The third `onSelectDate` site to need it.
@@ -442,6 +296,7 @@ export function useMapRowWriters({
     // A window the reader chose themselves spends any door night still waiting for its row.
     if (planHandoff) appliedPlanNightNonceRef.current = planHandoff.nonce;
     spendTopicDoor();
+    onRowChosen(row);
     setUserHasOverriddenEvent(true);
     setEventType(row.eventType);
     // The place card's own window row keeps the reader's saved star floor and toggles (one-place-card-plan.md §5):

@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.integration;
 
+import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
@@ -15,7 +16,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,12 +33,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code model_selection.run_type} map through {@code @Enumerated(STRING)}, and the three term
  * constants are deleted from {@code RunType} in the same change. One row left behind makes
  * Hibernate throw on read. So the assertion that matters most is that every distinct stored run
- * type is a constant the enum still declares.
+ * type is a constant the enum still declares. That holds for the schema the whole chain ends at, so the
+ * test goes on to the latest version and checks it there; at V196 it allows only what a later
+ * migration is known to delete.
  */
 @Testcontainers
 class RetireTermRunTypesMigrationTest {
 
     private static final List<String> TERM_TYPES = List.of("VERY_SHORT_TERM", "SHORT_TERM", "LONG_TERM");
+
+    /** Run types still in {@code model_selection} at V196 and gone from the enum: BLUEBELL_GLOSS, removed by V254. */
+    private static final List<String> MODEL_ROWS_REMOVED_LATER = List.of("BLUEBELL_GLOSS");
 
     @Container
     @SuppressWarnings("resource")
@@ -80,9 +88,13 @@ class RetireTermRunTypesMigrationTest {
         }
     }
 
-    private static List<String> distinct(Statement st, String table) throws SQLException {
+    private static List<String> runTypes() {
+        return Arrays.stream(RunType.values()).map(Enum::name).toList();
+    }
+
+    private static List<String> distinct(Statement st, String column, String table) throws SQLException {
         List<String> out = new ArrayList<>();
-        try (ResultSet rs = st.executeQuery("SELECT DISTINCT run_type FROM " + table)) {
+        try (ResultSet rs = st.executeQuery("SELECT DISTINCT " + column + " FROM " + table)) {
             while (rs.next()) {
                 out.add(rs.getString(1));
             }
@@ -166,9 +178,20 @@ class RetireTermRunTypesMigrationTest {
                     + "AND disposition_job_run_id NOT IN (SELECT id FROM job_run)")).isZero();
 
             // The load-bearing property: nothing left for @Enumerated(STRING) to choke on.
-            List<String> live = java.util.Arrays.stream(RunType.values()).map(Enum::name).toList();
-            assertThat(live).containsAll(distinct(st, "job_run"));
-            assertThat(live).containsAll(distinct(st, "model_selection"));
+            assertThat(runTypes()).containsAll(distinct(st, "run_type", "job_run"));
+            assertThat(distinct(st, "run_type", "model_selection"))
+                    .isSubsetOf(Stream.concat(runTypes().stream(), MODEL_ROWS_REMOVED_LATER.stream()).toList());
+        }
+
+        // 3. The whole chain: nothing stored is left that an enum cannot read. forecast_type's codes are
+        //    held to ForecastType by ForecastTypeSeedDriftTest.
+        flywayTo("latest").migrate();
+
+        try (Connection conn = connect(); Statement st = conn.createStatement()) {
+            assertThat(distinct(st, "run_type", "job_run")).isNotEmpty().isSubsetOf(runTypes());
+            assertThat(distinct(st, "run_type", "model_selection")).isNotEmpty().isSubsetOf(runTypes());
+            assertThat(distinct(st, "location_type", "location_location_type")).isNotEmpty()
+                    .isSubsetOf(Arrays.stream(LocationType.values()).map(Enum::name).toList());
         }
     }
 }

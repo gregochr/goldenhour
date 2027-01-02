@@ -1,5 +1,10 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.model.AlmanacKind;
+import com.gregochr.solarutils.MoonriseMoonsetCalculator;
+import com.gregochr.solarutils.SolarCalculator;
+import com.gregochr.solarutils.LunarCalculator;
+import java.time.Instant;
 import com.gregochr.goldenhour.model.AlmanacEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -88,6 +93,7 @@ class AlmanacEphemerisSourcesTest {
             assertThat(perseids.title()).isEqualTo("Perseids");
             assertThat(perseids.meta()).containsEntry("washedOut", "true");
             assertThat(perseids.meta()).containsEntry("moonIllumination", "92%");
+            assertThat(perseids.detail()).startsWith("Perseids peak, around 100 meteors an hour");
             assertThat(perseids.detail()).contains("92% lit, so only the brightest will show");
         }
 
@@ -262,6 +268,39 @@ class AlmanacEphemerisSourcesTest {
         }
 
         @Test
+        @DisplayName("the night before the range is returned only when its best hours run into it")
+        void theNightBeforeIsReturnedOnlyWhenItRunsIn() {
+            MeteorMoonGate real = new MeteorMoonGate(new LunarCalculator(), new SolarCalculator(),
+                    new MoonriseMoonsetCalculator());
+            MeteorAlmanacSource source = new MeteorAlmanacSource(real, MeteorPeakCalendars.empty());
+
+            assertThat(source.events(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 10)))
+                    .extracting(AlmanacEvent::title).containsExactly("Quadrantids");
+            assertThat(source.events(LocalDate.of(2027, 1, 5), LocalDate.of(2027, 1, 10))).isEmpty();
+            assertThat(source.events(LocalDate.of(2026, 10, 9), LocalDate.of(2026, 10, 10))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("listedUntil is the end of the best hours, for a meteor entry with usable hours only")
+        void listedUntilIsTheEndOfTheBestHours() {
+            MeteorMoonGate real = new MeteorMoonGate(new LunarCalculator(), new SolarCalculator(),
+                    new MoonriseMoonsetCalculator());
+            MeteorAlmanacSource source = new MeteorAlmanacSource(real, MeteorPeakCalendars.empty());
+            LocalDate night = LocalDate.of(2026, 8, 12);
+
+            assertThat(source.listedUntil(meteorEvent("meteor", night, "01:00–04:00")))
+                    .contains(Instant.parse("2026-08-13T03:00:00Z"));
+            assertThat(source.listedUntil(meteorEvent("meteor", night, "after midnight"))).isEmpty();
+            assertThat(source.listedUntil(meteorEvent("meteor", night, null))).isEmpty();
+            assertThat(source.listedUntil(meteorEvent("eclipse", night, "01:00–04:00"))).isEmpty();
+        }
+
+        private AlmanacEvent meteorEvent(String type, LocalDate night, String bestHours) {
+            return AlmanacEvent.onDay(night, AlmanacKind.ALMANAC, type, "t", "d",
+                    AlmanacEvent.metaOf("bestHours", bestHours), List.of());
+        }
+
+        @Test
         @DisplayName("a quiet range yields nothing")
         void aQuietRangeIsEmpty() {
             assertThat(new MeteorAlmanacSource(moonGate, MeteorPeakCalendars.empty())
@@ -288,7 +327,7 @@ class AlmanacEphemerisSourcesTest {
                         break;
                     }
                 }
-                lenient().when(lunarPhaseService.isFullMoon(date)).thenReturn(hit);
+                lenient().when(lunarPhaseService.isSupermoon(date)).thenReturn(hit);
                 lenient().when(lunarPhaseService.daysFromNearestPerigee(date))
                         .thenReturn(hit ? 1.0 : 99.0);
             }
@@ -326,7 +365,7 @@ class AlmanacEphemerisSourcesTest {
         @DisplayName("the peak night named is the one nearest perigee, not the middle of the span")
         void namesTheNightNearestPerigee() {
             for (int i = 0; i < 3; i++) {
-                when(lunarPhaseService.isFullMoon(start.plusDays(i))).thenReturn(true);
+                when(lunarPhaseService.isSupermoon(start.plusDays(i))).thenReturn(true);
             }
             when(lunarPhaseService.daysFromNearestPerigee(start)).thenReturn(2.5);
             when(lunarPhaseService.daysFromNearestPerigee(start.plusDays(1))).thenReturn(1.4);
@@ -336,16 +375,6 @@ class AlmanacEphemerisSourcesTest {
                     .events(start, start.plusDays(2)).getFirst();
 
             assertThat(event.meta()).containsEntry("peakDate", start.plusDays(2).toString());
-        }
-
-        @Test
-        @DisplayName("a full moon outside the perigee window is not a supermoon")
-        void aFullMoonAloneDoesNotQualify() {
-            when(lunarPhaseService.isFullMoon(start)).thenReturn(true);
-            when(lunarPhaseService.daysFromNearestPerigee(start)).thenReturn(6.0);
-
-            assertThat(new SupermoonAlmanacSource(lunarPhaseService).events(start, start))
-                    .isEmpty();
         }
 
         @Test

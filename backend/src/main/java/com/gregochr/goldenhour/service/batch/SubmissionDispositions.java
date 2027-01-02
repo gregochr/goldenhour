@@ -59,8 +59,8 @@ final class SubmissionDispositions {
             List<BucketOutcome> bucketOutcomes) {
         // Rewrite EVALUATED/FORCE_EVALUATED dispositions to SUBMISSION_FAILED for every
         // candidate whose task(s) landed only in bucket(s) that failed to submit — see
-        // applySubmissionFailures' own javadoc for the full rule, including the OPEN_FELL
-        // sky+bluebell pairing where a candidate's tasks can span two buckets.
+        // applySubmissionFailures' own javadoc for the full rule, including a candidate
+        // whose tasks span two buckets.
         List<CandidateDisposition> finalDispositions =
                 applySubmissionFailures(tasks.dispositions(), bucketOutcomes);
 
@@ -79,7 +79,7 @@ final class SubmissionDispositions {
      * flight) even though its local tracking row was lost, so its bucket is recorded here as a
      * SUCCESS — not omitted — which leaves its own solo candidates {@code EVALUATED}/
      * {@code FORCE_EVALUATED} (found, not failed, unchanged) exactly as before, but ALSO lets an
-     * OPEN_FELL candidate whose sky task landed here and whose paired bluebell task landed in a
+     * candidate with one task here and another in a
      * bucket below go through {@link #applySubmissionFailures}' ordinary partial-pairing rule
      * rather than being missed entirely.
      *
@@ -161,11 +161,10 @@ final class SubmissionDispositions {
      * no request reached Claude for that candidate, rather than the misleading {@code EVALUATED}
      * the 2026-09-29 incident left behind.
      *
-     * <p><b>The pairing rule.</b> A candidate produces tasks in TWO buckets only for an OPEN_FELL
-     * site in bluebell season: one sky task (in a near/far × inland/coastal bucket) plus one
-     * paired bluebell task (in the {@code bluebell} bucket) — every other candidate's task(s) land
-     * in exactly one bucket. There is still only ONE disposition row per candidate (the collector
-     * never writes two), so a two-bucket candidate needs a single rule for what its one row should
+     * <p><b>The pairing rule.</b> Today every candidate produces exactly one task (no lane pairs a
+     * second one with it). The rule
+     * stays because it is keyed on the slot, not on a lane: there is one disposition row per
+     * candidate, so a candidate with tasks in two buckets needs a single rule for what that row should
      * say when the two buckets disagree:
      * <ul>
      *   <li><b>Both buckets failed</b> — no request reached Claude for this candidate at all, so
@@ -177,7 +176,7 @@ final class SubmissionDispositions {
      *   <li><b>Both buckets succeeded (or the candidate has only one task)</b> — the disposition is
      *       left exactly as the collector wrote it.</li>
      *   <li><b>One bucket failed, the other succeeded</b> — a real request DID reach Claude for
-     *       this candidate (the sky rating, or the bluebell rating, whichever bucket landed), so
+     *       this candidate (whichever bucket landed), so
      *       rewriting to {@code SUBMISSION_FAILED} would be a false claim that nothing reached
      *       Claude. The disposition stays {@code EVALUATED}/{@code FORCE_EVALUATED} — it WAS
      *       evaluated — but the partial loss is APPENDED to whatever {@code detail} the collector
@@ -190,14 +189,14 @@ final class SubmissionDispositions {
      *       needs one: appending is correct either way, since a forced candidate's detail is never
      *       null to begin with. The same wording split applies here: a failed side that is {@link
      *       BucketOutcome#unattempted()} gets the "not submitted" phrasing instead of "submission
-     *       failed" — this is exactly how an orphaned bucket's OPEN_FELL pairing is handled, since
+     *       failed" — this is how an orphaned bucket's two-bucket candidate is handled, since
      *       {@link #persistOnOrphan} records the orphaned bucket itself as a SUCCESS (a real
      *       request did reach it) and any bucket after it as {@code unattempted}.</li>
      * </ul>
      *
      * <p>A disposition whose slot key is not found in {@code bucketOutcomes} at all (should not
      * happen for an EVALUATED/FORCE_EVALUATED row — every included candidate produces at least one
-     * task in exactly one of the six buckets) is left untouched rather than guessed at.
+     * task in exactly one of the five buckets) is left untouched rather than guessed at.
      *
      * @param dispositions   the cycle's per-candidate dispositions, exactly as the collector wrote
      *                       them
@@ -234,7 +233,7 @@ final class SubmissionDispositions {
 
     /**
      * Groups every bucket by the candidate slot(s) its tasks carry, so a disposition can find the
-     * bucket(s) its task(s) landed in. A two-task (sky + bluebell) candidate appears under one key
+     * bucket(s) its task(s) landed in. A two-task candidate appears under one key
      * with both buckets.
      *
      * @param bucketOutcomes the buckets relevant to the rewrite
@@ -272,7 +271,7 @@ final class SubmissionDispositions {
                     d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
                     d.daysAhead(), DispositionCategory.SUBMISSION_FAILED,
                     allFailedDetail(d, slotBuckets),
-                    d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
+                    d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud(), d.blend());
         }
         List<BucketOutcome> failedBuckets = slotBuckets.stream().filter(b -> !b.success()).toList();
         String partialNote = partialFailureDetail(failedBuckets);
@@ -285,7 +284,7 @@ final class SubmissionDispositions {
         return new CandidateDisposition(
                 d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
                 d.daysAhead(), d.category(), newDetail,
-                d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
+                d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud(), d.blend());
     }
 
     /**
@@ -310,7 +309,7 @@ final class SubmissionDispositions {
     }
 
     /**
-     * The note appended to a candidate's detail when only part of its sky + bluebell pairing failed
+     * The note appended to a candidate's detail when only part of its pairing failed
      * to submit, with the "not submitted" wording when every failed side was never attempted.
      *
      * @param failedBuckets the candidate's failed buckets; never empty

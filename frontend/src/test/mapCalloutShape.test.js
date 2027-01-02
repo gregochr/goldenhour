@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { calloutFacts } from '../utils/mapCallout.js';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 /** The callout's facts row compared whole: order, wording and the keys that must be absent. */
 const EVENT = '2026-10-23T16:00:00';
-const facts = (extra) => calloutFacts({ driveMinutes: 75, eventTimeIso: EVENT, eventType: 'SUNSET', ...extra });
+const facts = (extra) => calloutFacts({ journey: trip(75), eventTimeIso: EVENT, eventType: 'SUNSET', ...extra });
 
 describe('calloutFacts: whole rows', () => {
   it('gives drive, leave by and dark sky in order, the leave fact with its arrival parts last', () => {
@@ -26,6 +29,6 @@ describe('calloutFacts: whole rows', () => {
   it('has no leave fact without an event time, and no drive or leave for a past or unmeasured window', () => {
     expect(facts({ eventTimeIso: null })).toStrictEqual([{ key: 'drive', label: 'Drive', value: '1h 15min' }]);
     expect(facts({ past: true })).toStrictEqual([]);
-    expect(facts({ driveMinutes: undefined })).toStrictEqual([]);
+    expect(facts({ journey: trip(undefined) })).toStrictEqual([]);
   });
 });

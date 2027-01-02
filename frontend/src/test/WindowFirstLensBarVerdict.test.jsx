@@ -64,7 +64,7 @@ describe('WindowFirstLensBar — the verdict line', () => {
     expect(span).toHaveAttribute('title', '0 rated Worth it this week · best is Maybe, Angel of the North');
   });
 
-  it('phone: the verdict and its button live in the readout row, and the ? ends the Rated row', () => {
+  it('phone: the verdict and its button live in the readout row, apart from the ?', () => {
     asPhone();
     render(<Lens verdict={VERDICT} />);
     const readout = screen.getByTestId('window-first-lens-readout');
@@ -74,7 +74,6 @@ describe('WindowFirstLensBar — the verdict line', () => {
     const button = within(readout).getByTestId('window-first-lens-verdict-act');
     expect(button).toHaveTextContent('Drop to Maybe and up');
     expect(within(readout).queryByTestId('guide-link')).toBeNull();
-    expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
   });
 
@@ -116,8 +115,8 @@ describe('WindowFirstLensBar — the verdict line', () => {
   it('does not throw when pressed with no handler wired', () => {
     render(<WindowFirstLensBar
       lens={{
-        tier: { id: '45', label: '45 min' }, tierId: '45', defaultTier: { label: '45 min' }, defaultTierId: '45',
-        weekend: false, overridden: false, locked: false, selectTier: vi.fn(), resetToDefault: vi.fn(),
+        tier: { id: '45', label: '45 min' }, tierId: '45', defaultTier: { id: 'any', limitMinutes: null, label: 'Any' }, defaultTierId: 'any',
+        overridden: true, locked: false, selectTier: vi.fn(), resetToDefault: vi.fn(),
       }}
       ratingLens={{ floor: { id: 'any', label: 'Any' }, floorId: 'any', selectFloor: vi.fn() }}
       spotCount={0}

@@ -30,7 +30,7 @@ const wireEntry = (over = {}) => ({
   title: 'Perseids',
   superlative: null,
   metric: '~100/hr',
-  prose: 'Perseids peaks, around 100 meteors an hour at best under a dark sky.',
+  prose: 'Perseids peak, around 100 meteors an hour at best under a dark sky.',
   facts: [],
   threshold: null,
   action: { label: 'Show dark-sky spots for 12 Aug →', kind: 'dark-sky-spots', date: '2026-08-12' },
@@ -50,7 +50,7 @@ const ENTRIES = [
   }),
 ];
 
-/** A supermoon: a graduating type (a lane that carries it hides its row), served in the coastal family for the chips. */
+/** A supermoon, served in the coastal family for the chips. */
 const SUPERMOON = wireEntry({
   id: 'supermoon:2026-08-12:2026-08-13', type: 'supermoon', family: 'coastal',
   title: 'Supermoon', metric: null, prose: null, startDate: '2026-08-12', endDate: '2026-08-13',
@@ -399,7 +399,8 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
     onRetry: vi.fn(), onGoToPlan: vi.fn(), onShowOnMap: vi.fn(),
   };
   const EVENTS = { entries: MOON_ENTRIES, counts: COUNTS };
-  const GRADUATED = new Set([SUPERMOON.id]);
+  /** The same feed after a refetch that dropped the coastal entry: its chip has nothing behind it. */
+  const NO_COAST = { entries: [ENTRIES[0]], counts: { fixed: 1, forecast: 0, byFamily: { 'night-sky': 1 } } };
   const chipOf = (id) => screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === id);
 
   it('hides a family chip the served counts give 0 and keeps All', () => {
@@ -407,27 +408,7 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
     expect(chipIds()).toEqual(['all', 'coastal']);
   });
 
-  it('counts over what is listed once entries are taken out, so a chip never promises a row that is not there', () => {
-    // The supermoon (coastal) graduates to a lane, so coastal has nothing behind it here even though the served
-    // counts say 1.
-    renderPane({ events: EVENTS, graduatedIds: GRADUATED });
-    expect(chipIds()).toEqual(['all', 'night-sky']);
-  });
-
-  it('keeps the chip of a tide run a lane carries, since the run stays listed', () => {
-    renderPane({ graduatedIds: new Set([ENTRIES[1].id]) });
-    expect(chipIds()).toEqual(['all', 'coastal', 'night-sky']);
-  });
-
-  it('keeps reading the served counts when the graduated ids name nothing in the feed (no source switch)', () => {
-    renderPane({
-      graduatedIds: new Set(['not-in-the-feed']),
-      events: { entries: ENTRIES, counts: { fixed: 9, forecast: 0, byFamily: { coastal: 7, 'night-sky': 2 } } },
-    });
-    expect(chipIds()).toEqual(['all', 'coastal', 'night-sky']);
-  });
-
-  it('reads the served counts when nothing has graduated: a served 0 hides the chip even if an entry exists', () => {
+  it('reads the served counts: a served 0 hides the chip even if an entry exists', () => {
     renderPane({ events: { entries: ENTRIES, counts: { fixed: 2, forecast: 0, byFamily: { coastal: 1 } } } });
     expect(chipIds()).toEqual(['all', 'coastal']);
   });
@@ -443,7 +424,7 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
 
   it('brings the remembered filter back when its chip returns', () => {
     localStorage.setItem('furtherAheadFilter', 'coastal');
-    const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    const { rerender } = render(<FurtherAhead {...baseProps} events={NO_COAST} />);
     expect(screen.getAllByTestId('coming-up-chip')[0]).toHaveAttribute('aria-pressed', 'true');
     rerender(<FurtherAhead {...baseProps} events={EVENTS} />);
     expect(chipOf('coastal')).toHaveAttribute('aria-pressed', 'true');
@@ -454,8 +435,8 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
     const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} />);
     chipOf('coastal').focus();
     expect(chipOf('coastal')).toHaveFocus();
-    // The coastal entry graduates, so its chip goes; the chip that held focus is removed from the page.
-    rerender(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    // The coastal entry leaves the feed, so its chip goes; the chip that held focus is removed from the page.
+    rerender(<FurtherAhead {...baseProps} events={NO_COAST} />);
     expect(chipOf('coastal')).toBeUndefined();
     expect(chipOf('all')).toHaveFocus();
   });
@@ -463,7 +444,7 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
   it('leaves focus alone when a chip that is not the focused one disappears', () => {
     const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} />);
     chipOf('night-sky').focus();
-    rerender(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    rerender(<FurtherAhead {...baseProps} events={NO_COAST} />);
     expect(chipOf('coastal')).toBeUndefined();
     expect(chipOf('night-sky')).toHaveFocus();
   });
@@ -472,7 +453,7 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
     const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} />);
     chipOf('coastal').focus();
     chipOf('coastal').blur();
-    rerender(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    rerender(<FurtherAhead {...baseProps} events={NO_COAST} />);
     expect(chipOf('all')).not.toHaveFocus();
   });
 });
@@ -899,35 +880,23 @@ describe('FurtherAhead — guide doors (G3)', () => {
   });
 });
 
-describe('FurtherAhead — graduation: it lists what This week does not already draw as a lane (D5)', () => {
-  const PERSEIDS = ENTRIES[0].id;
-  const SPRING = ENTRIES[1].id;
-  const MOON = SUPERMOON.id;
-
-  it('lists every entry when no lane carries one', () => {
-    renderPane();
-    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(2);
+describe('FurtherAhead — every served date is listed (further-ahead-keep-dates-plan.md)', () => {
+  const ECLIPSE = wireEntry({
+    id: 'eclipse:2026-08-12:2026-08-12', type: 'eclipse', family: 'eclipse', title: 'Solar eclipse', metric: null,
+    action: null,
   });
 
-  it('leaves out the entries a lane carries, and keeps the lane-less ones', () => {
-    renderPane({ events: { entries: MOON_ENTRIES, counts: COUNTS }, graduatedIds: new Set([MOON]) });
-    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(1);
-    expect(document.querySelector(`[data-entry-id="${MOON}"]`)).toBeNull();
-    expect(document.querySelector(`[data-entry-id="${PERSEIDS}"]`)).not.toBeNull();
-  });
-
-  it('keeps a tide run listed even when a lane carries it (runs never graduate)', () => {
-    renderPane({ graduatedIds: new Set([SPRING]) });
-    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(2);
-    expect(document.querySelector(`[data-entry-id="${SPRING}"]`)).not.toBeNull();
-  });
-
-  it('says so when every entry has graduated, naming no filter', () => {
+  it('lists a meteor shower, a supermoon and an eclipse, with a chip for each family', () => {
     renderPane({
-      events: { entries: [wireEntry(), SUPERMOON], counts: COUNTS },
-      graduatedIds: new Set([PERSEIDS, MOON]),
+      events: {
+        entries: [ENTRIES[0], SUPERMOON, ECLIPSE],
+        counts: { fixed: 3, forecast: 0, byFamily: { 'night-sky': 1, coastal: 1, eclipse: 1 } },
+      },
     });
-    expect(screen.getByTestId('coming-up-empty')).toBeInTheDocument();
+    expect(screen.getAllByTestId('coming-up-entry').map((e) => e.getAttribute('data-entry-id')))
+      .toEqual([ENTRIES[0].id, SUPERMOON.id, ECLIPSE.id]);
+    expect(screen.getAllByTestId('coming-up-chip').map((c) => c.getAttribute('data-chip')))
+      .toEqual(['all', 'coastal', 'night-sky', 'sun-moon']);
   });
 });
 

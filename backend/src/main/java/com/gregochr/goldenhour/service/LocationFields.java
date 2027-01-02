@@ -50,6 +50,27 @@ final class LocationFields {
     private LocationFields() {
     }
 
+    /** The longest "known for" line, as the column. */
+    private static final int MAX_KNOWN_FOR = 200;
+
+    /**
+     * Reads a request's "known for" words: trimmed, blank meaning none.
+     *
+     * @param value the request's words, or null
+     * @return the words to store, or null
+     * @throws IllegalArgumentException if they are too long (HTTP 400)
+     */
+    static String cleanKnownFor(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String words = value.strip();
+        if (words.length() > MAX_KNOWN_FOR) {
+            throw new IllegalArgumentException("'Known for' must be at most " + MAX_KNOWN_FOR + " characters");
+        }
+        return words;
+    }
+
     // ---- Add rules ----
 
     /**

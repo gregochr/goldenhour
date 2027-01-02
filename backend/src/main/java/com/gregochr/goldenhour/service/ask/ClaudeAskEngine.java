@@ -264,19 +264,27 @@ public class ClaudeAskEngine implements AskEngine {
     private Loop openLoop(AskConversation conversation, AskQuestion question, AskSnapshot snapshot,
             AskUserContext user, long startRunId, boolean ready, EvaluationModel model) {
         AskThreadContext thread = conversation.thread();
-        AskPromptBuilder.SystemPrompt system = systemPrompt(conversation, question, snapshot, user);
+        // Read once: the prompt and the night-sky line the conversation adds must agree. A Ready conversation
+        // (no user) has no reading.
+        QuestionWindows.TonightReading tonight = user.hasUser()
+                ? QuestionWindows.tonightReading(question, snapshot, conversation.scope(),
+                        QuestionWindows.contextNight(question, snapshot, user), conversation.options().thread(),
+                        clock)
+                : QuestionWindows.TonightReading.NONE;
+        AskPromptBuilder.SystemPrompt system = systemPrompt(conversation, question, snapshot, user, tonight);
         // Built once: re-joining the thread reads the asker's drive times and, for a place that has left
         // the forecast, one query for names, neither of which should repeat each turn.
         String userMessage = promptBuilder.userMessage(question.sanitised(), thread);
         List<Tool> toolDefinitions = AskToolSchemas.tools(user.hasUser(), !thread.isEmpty(), !ready);
         Instant deadline = clock.instant().plusSeconds(properties.getDeadlineSeconds());
-        return new Loop(conversation, model, ready, startRunId,
+        return new Loop(conversation.adding(answer -> AskNightSkyLine.apply(answer, tonight, question)), model,
+                ready, startRunId,
                 new Prompt(system, userMessage, toolDefinitions), deadline);
     }
 
     /** The system prompt for one conversation: its date, scope, context and the facts its tools can serve. */
     private AskPromptBuilder.SystemPrompt systemPrompt(AskConversation conversation, AskQuestion question,
-            AskSnapshot snapshot, AskUserContext user) {
+            AskSnapshot snapshot, AskUserContext user, QuestionWindows.TonightReading tonight) {
         AskSnapshot.Window contextWindow = question.windowId() == null
                 ? null : snapshot.window(question.windowId()).orElse(null);
         AskThreadContext thread = conversation.thread();
@@ -290,7 +298,8 @@ public class ClaudeAskEngine implements AskEngine {
                         .withWarningsInForce(conversation.tools().hasWarningFacts())
                         .withEmptyDates(QuestionWindows.emptyCoveredDates(conversation, snapshot))
                         .withStayHome(QuestionWindows.stayHome(conversation, snapshot))
-                        .withComparisonPicks(QuestionWindows.comparisonPicks(conversation, snapshot)));
+                        .withComparisonPicks(QuestionWindows.comparisonPicks(conversation, snapshot))
+                        .withTonightReading(tonight));
     }
 
     /** One model turn: the guards, the call, then the reply. Null when the loop goes on to another turn. */

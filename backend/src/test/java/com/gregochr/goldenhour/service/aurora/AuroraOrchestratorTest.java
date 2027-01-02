@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.aurora;
 
+import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -75,6 +76,17 @@ class AuroraOrchestratorTest {
     /** Tonight's dark window in these tests: 17:30 on 14 January 2027 to 07:00 on the 15th. */
     private static final TonightWindow TONIGHT =
             new TonightWindow(utc("2027-01-14T17:30"), utc("2027-01-15T07:00"));
+
+    /** A forecast alert at 17:45, inside the night: the running hour to dawn. */
+    private static final TriagePeriod FORECAST_1745 = hoursFrom("2027-01-14T17:45", "2027-01-15T07:00");
+    /** A daylight forecast alert: from dusk to dawn. */
+    private static final TriagePeriod DAYLIGHT = TriagePeriod.fromDusk(
+            utc("2027-01-14T17:30").toInstant(), utc("2027-01-15T07:00").toInstant());
+    /** A real-time alert at 22:00: the running hour and the next six. */
+    private static final TriagePeriod REALTIME_2200 = hoursFrom("2027-01-14T22:00", "2027-01-15T05:00");
+    /** Real-time alerts just after midnight: cut off at dawn. */
+    private static final TriagePeriod REALTIME_0005 = hoursFrom("2027-01-15T00:05", "2027-01-15T07:00");
+    private static final TriagePeriod REALTIME_0010 = hoursFrom("2027-01-15T00:10", "2027-01-15T07:00");
 
     /** The orchestrator's own clock: {@code deriveAlertLevel} reads it, and a scoring dates its task. */
     private static final Instant BATCH_NOW = Instant.parse("2027-01-14T22:00:00Z");
@@ -431,7 +443,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(data, aSecondFetch);
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, FORECAST_1745);
 
         orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T17:45"));
 
@@ -464,7 +476,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(peakInTheSmallHours(3.0));
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, FORECAST_1745);
 
         AuroraPollOutcome outcome = orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T17:45"));
 
@@ -491,7 +503,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(data);
         when(stateCache.evaluate(AlertLevel.STRONG))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.STRONG));
-        scoringReturns(properties.getBortleThreshold().getStrong(), AlertLevel.STRONG);
+        scoringReturns(properties.getBortleThreshold().getStrong(), AlertLevel.STRONG, REALTIME_2200);
 
         AuroraPollOutcome outcome = orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T22:00"));
 
@@ -521,7 +533,7 @@ class AuroraOrchestratorTest {
         when(stateCache.wouldClear(AlertLevel.MODERATE)).thenReturn(false);
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, REALTIME_0010);
 
         orchestrator.runNightPoll(TONIGHT, utc("2027-01-15T00:10"));
 
@@ -541,7 +553,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(data);
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, REALTIME_2200);
 
         AuroraPollOutcome outcome = orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T22:00"));
 
@@ -568,6 +580,8 @@ class AuroraOrchestratorTest {
                 AuroraStateCache.Action.SUPPRESS, TriggerType.REALTIME));
         verify(stateCache).wouldClear(AlertLevel.MODERATE);
         verify(stateCache).evaluate(AlertLevel.MODERATE);
+        // The night SUPPRESS also asks whether there is a standing alert to refresh before dark.
+        verify(stateCache).realAlertView();
         verifyNoMoreInteractions(stateCache);
     }
 
@@ -606,7 +620,7 @@ class AuroraOrchestratorTest {
         when(stateCache.wouldClear(AlertLevel.MODERATE)).thenReturn(false);
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, REALTIME_0005);
 
         AuroraPollOutcome outcome = orchestrator.runNightPoll(TONIGHT, utc("2027-01-15T00:05"));
 
@@ -779,7 +793,7 @@ class AuroraOrchestratorTest {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(
                 properties.getBortleThreshold().getModerate()))
                 .thenReturn(List.of(kielder));
-        when(weatherTriage.triage(List.of(kielder))).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(List.of(kielder), REALTIME_2200)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(), List.of(kielder), Map.of(kielder, 95)));
 
         orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T22:00"));
@@ -805,7 +819,7 @@ class AuroraOrchestratorTest {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(
                 properties.getBortleThreshold().getModerate()))
                 .thenReturn(List.of(kielder));
-        when(weatherTriage.triage(List.of(kielder))).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(List.of(kielder), REALTIME_2200)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(), List.of(), Map.of(), List.of(kielder)));
 
         orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T22:00"));
@@ -828,7 +842,7 @@ class AuroraOrchestratorTest {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(
                 properties.getBortleThreshold().getModerate()))
                 .thenReturn(List.of(kielder, cloudy));
-        when(weatherTriage.triage(List.of(kielder, cloudy)))
+        when(weatherTriage.triage(List.of(kielder, cloudy), REALTIME_2200))
                 .thenReturn(new WeatherTriageService.TriageResult(
                         List.of(kielder), List.of(cloudy), Map.of(kielder, 10, cloudy, 100)));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
@@ -905,7 +919,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(scoringData);
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, DAYLIGHT);
 
         AuroraPollOutcome outcome =
                 orchestrator.runForecastLookahead(TONIGHT, utc("2027-01-14T12:00"));
@@ -997,7 +1011,7 @@ class AuroraOrchestratorTest {
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
         when(noaaClient.fetchAll()).thenReturn(scoringData);
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, DAYLIGHT);
 
         orchestrator.runForecastLookahead(TONIGHT, utc("2027-01-14T12:00"));
 
@@ -1031,7 +1045,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(scoringData);
         when(stateCache.evaluate(AlertLevel.STRONG))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.STRONG));
-        scoringReturns(properties.getBortleThreshold().getStrong(), AlertLevel.STRONG);
+        scoringReturns(properties.getBortleThreshold().getStrong(), AlertLevel.STRONG, DAYLIGHT);
 
         AuroraPollOutcome outcome =
                 orchestrator.runForecastLookahead(TONIGHT, utc("2027-01-14T12:00"));
@@ -1166,7 +1180,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(peakInTheSmallHours(3.0));
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, FORECAST_1745);
         when(stateCache.realAlertView()).thenReturn(Optional.of(aView()));
 
         orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T17:45"));
@@ -1184,7 +1198,7 @@ class AuroraOrchestratorTest {
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(
                 properties.getBortleThreshold().getModerate())).thenReturn(List.of(kielder));
-        when(weatherTriage.triage(List.of(kielder))).thenThrow(new IllegalStateException("triage down"));
+        when(weatherTriage.triage(List.of(kielder), FORECAST_1745)).thenThrow(new IllegalStateException("triage down"));
         when(stateCache.realAlertView()).thenReturn(Optional.of(aView()));
 
         assertThatThrownBy(() -> orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T17:45")))
@@ -1217,7 +1231,8 @@ class AuroraOrchestratorTest {
 
         orchestrator.runNightPoll(TONIGHT, utc("2027-01-14T22:00"));
 
-        verifyConfirmSuppliesTheCachesAlert();
+        // The refresh before dark reads the standing alert once, after the confirm; here there is none.
+        verifyConfirmSuppliesTheCachesAlert(1);
         verify(snapshotStore, never()).save(any(), any());
     }
 
@@ -1225,12 +1240,12 @@ class AuroraOrchestratorTest {
      * The orchestrator handed {@code confirm} a supplier that reads the state machine's real alert, and
      * did not evaluate it itself: a wrong callback would break the repair of a missing snapshot.
      */
-    private void verifyConfirmSuppliesTheCachesAlert() {
+    private void verifyConfirmSuppliesTheCachesAlert(int readsByTheRefresh) {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Supplier<Optional<AuroraStateCache.RealAlertView>>> supplier =
                 ArgumentCaptor.forClass(Supplier.class);
         verify(snapshotStore).confirm(eq(NIGHT), supplier.capture());
-        verify(stateCache, never()).realAlertView();
+        verify(stateCache, times(readsByTheRefresh)).realAlertView();
 
         Optional<AuroraStateCache.RealAlertView> standing = Optional.of(aView());
         when(stateCache.realAlertView()).thenReturn(standing);
@@ -1294,7 +1309,7 @@ class AuroraOrchestratorTest {
         when(noaaClient.fetchAll()).thenReturn(scoringData);
         when(stateCache.evaluate(AlertLevel.MODERATE))
                 .thenReturn(evaluation(AuroraStateCache.Action.NOTIFY, AlertLevel.MODERATE));
-        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE);
+        scoringReturns(properties.getBortleThreshold().getModerate(), AlertLevel.MODERATE, DAYLIGHT);
         when(stateCache.realAlertView()).thenReturn(Optional.of(aView()));
 
         orchestrator.runForecastLookahead(TONIGHT, utc("2027-01-14T12:00"));
@@ -1346,7 +1361,7 @@ class AuroraOrchestratorTest {
 
         orchestrator.runForecastLookahead(TONIGHT, utc("2027-01-14T12:00"));
 
-        verifyConfirmSuppliesTheCachesAlert();
+        verifyConfirmSuppliesTheCachesAlert(0);
         verify(snapshotStore, never()).save(any(), any());
     }
 
@@ -1497,13 +1512,19 @@ class AuroraOrchestratorTest {
 
     private AuroraOrchestrator orchestratorWithClockAt(Instant instant) {
         return new AuroraOrchestrator(noaaClient, weatherTriage, stateCache, locationRepository,
-                properties, evaluationService, modelSelectionService, snapshotStore, Clock.fixed(instant, UTC));
+                properties, evaluationService, modelSelectionService, snapshotStore,
+                new AuroraNightWindows(new SolarService()), Clock.fixed(instant, UTC));
     }
 
     /** An orchestrator over a real state machine, for the tests whose subject is what it is left in. */
     private AuroraOrchestrator orchestratorOver(AuroraStateCache machine) {
         return new AuroraOrchestrator(noaaClient, weatherTriage, machine, locationRepository,
-                properties, evaluationService, modelSelectionService, snapshotStore, Clock.fixed(BATCH_NOW, UTC));
+                properties, evaluationService, modelSelectionService, snapshotStore,
+                new AuroraNightWindows(new SolarService()), Clock.fixed(BATCH_NOW, UTC));
+    }
+
+    private static TriagePeriod hoursFrom(String now, String end) {
+        return TriagePeriod.fromNow(utc(now).toInstant(), utc(end).toInstant());
     }
 
     private static ZonedDateTime utc(String localDateTime) {
@@ -1600,10 +1621,10 @@ class AuroraOrchestratorTest {
     }
 
     /** Kielder is eligible, clear, and Claude scores it 4★ at {@code scoredAt}. */
-    private void scoringReturns(int bortleThreshold, AlertLevel scoredAt) {
+    private void scoringReturns(int bortleThreshold, AlertLevel scoredAt, TriagePeriod hours) {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(bortleThreshold))
                 .thenReturn(List.of(kielder));
-        when(weatherTriage.triage(List.of(kielder))).thenReturn(new WeatherTriageService.TriageResult(
+        when(weatherTriage.triage(List.of(kielder), hours)).thenReturn(new WeatherTriageService.TriageResult(
                 List.of(kielder), List.of(), Map.of(kielder, 10)));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);

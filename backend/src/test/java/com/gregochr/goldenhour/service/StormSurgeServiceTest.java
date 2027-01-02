@@ -231,7 +231,7 @@ class StormSurgeServiceTest {
         @DisplayName("Non-tidal location returns zero from calculate()")
         void nonTidalLocation() {
             StormSurgeBreakdown result = service.calculate(
-                    970, 25, 80, CoastalParameters.NON_TIDAL, "REGULAR_TIDE");
+                    970, 25, 80, CoastalParameters.NON_TIDAL, false);
             assertThat(result.totalSurgeMetres()).isZero();
         }
 
@@ -274,91 +274,78 @@ class StormSurgeServiceTest {
         @Test
         @DisplayName("Tiny surge = NONE regardless of tide type")
         void tinySurge_none() {
-            assertThat(service.classifyRisk(0.05, "KING_TIDE")).isEqualTo(TideRiskLevel.NONE);
-            assertThat(service.classifyRisk(0.05, "REGULAR_TIDE")).isEqualTo(TideRiskLevel.NONE);
+            assertThat(service.classifyRisk(0.05, true)).isEqualTo(TideRiskLevel.NONE);
+            assertThat(service.classifyRisk(0.05, false)).isEqualTo(TideRiskLevel.NONE);
         }
 
         @Test
         @DisplayName("Small surge + regular tide = LOW")
         void smallSurge_regularTide_low() {
-            assertThat(service.classifyRisk(0.20, "REGULAR_TIDE")).isEqualTo(TideRiskLevel.LOW);
+            assertThat(service.classifyRisk(0.20, false)).isEqualTo(TideRiskLevel.LOW);
         }
 
         @Test
         @DisplayName("Small surge + spring tide = MODERATE")
         void smallSurge_springTide_moderate() {
-            assertThat(service.classifyRisk(0.20, "SPRING_TIDE")).isEqualTo(TideRiskLevel.MODERATE);
+            assertThat(service.classifyRisk(0.20, true)).isEqualTo(TideRiskLevel.MODERATE);
         }
 
         @Test
         @DisplayName("Medium surge + regular tide = MODERATE")
         void mediumSurge_regularTide_moderate() {
-            assertThat(service.classifyRisk(0.45, "REGULAR_TIDE")).isEqualTo(TideRiskLevel.MODERATE);
+            assertThat(service.classifyRisk(0.45, false)).isEqualTo(TideRiskLevel.MODERATE);
         }
 
         @Test
         @DisplayName("Medium surge + king tide = HIGH")
         void mediumSurge_kingTide_high() {
-            assertThat(service.classifyRisk(0.45, "KING_TIDE")).isEqualTo(TideRiskLevel.HIGH);
+            assertThat(service.classifyRisk(0.45, true)).isEqualTo(TideRiskLevel.HIGH);
         }
 
         @Test
         @DisplayName("Large surge = HIGH regardless of tide type")
         void largeSurge_alwaysHigh() {
-            assertThat(service.classifyRisk(0.70, "REGULAR_TIDE")).isEqualTo(TideRiskLevel.HIGH);
-            assertThat(service.classifyRisk(0.70, "KING_TIDE")).isEqualTo(TideRiskLevel.HIGH);
+            assertThat(service.classifyRisk(0.70, false)).isEqualTo(TideRiskLevel.HIGH);
+            assertThat(service.classifyRisk(0.70, true)).isEqualTo(TideRiskLevel.HIGH);
         }
 
         @Test
         @DisplayName("Zero surge = NONE")
         void zeroSurge_none() {
-            assertThat(service.classifyRisk(0.0, "KING_TIDE")).isEqualTo(TideRiskLevel.NONE);
+            assertThat(service.classifyRisk(0.0, true)).isEqualTo(TideRiskLevel.NONE);
         }
 
         @ParameterizedTest
         @DisplayName("Boundary values at 0.10m threshold")
         @CsvSource({
-            "0.099, REGULAR_TIDE, NONE",
-            "0.100, REGULAR_TIDE, LOW",
-            "0.100, SPRING_TIDE,  MODERATE"
+            "0.099, false, NONE",
+            "0.100, false, LOW",
+            "0.100, true, MODERATE"
         })
-        void boundaryAt010(double surge, String tideType, TideRiskLevel expected) {
-            assertThat(service.classifyRisk(surge, tideType)).isEqualTo(expected);
+        void boundaryAt010(double surge, boolean bigWater, TideRiskLevel expected) {
+            assertThat(service.classifyRisk(surge, bigWater)).isEqualTo(expected);
         }
 
         @ParameterizedTest
         @DisplayName("Boundary values at 0.30m threshold")
         @CsvSource({
-            "0.299, REGULAR_TIDE, LOW",
-            "0.300, REGULAR_TIDE, MODERATE",
-            "0.300, KING_TIDE,    HIGH"
+            "0.299, false, LOW",
+            "0.300, false, MODERATE",
+            "0.300, true, HIGH"
         })
-        void boundaryAt030(double surge, String tideType, TideRiskLevel expected) {
-            assertThat(service.classifyRisk(surge, tideType)).isEqualTo(expected);
+        void boundaryAt030(double surge, boolean bigWater, TideRiskLevel expected) {
+            assertThat(service.classifyRisk(surge, bigWater)).isEqualTo(expected);
         }
 
         @ParameterizedTest
         @DisplayName("Boundary values at 0.60m threshold")
         @CsvSource({
-            "0.599, REGULAR_TIDE, MODERATE",
-            "0.600, REGULAR_TIDE, HIGH",
-            "0.600, SPRING_TIDE,  HIGH"
+            "0.599, false, MODERATE",
+            "0.600, false, HIGH",
+            "0.600, true, HIGH"
         })
-        void boundaryAt060(double surge, String tideType, TideRiskLevel expected) {
-            assertThat(service.classifyRisk(surge, tideType)).isEqualTo(expected);
-        }
-
-        @Test
-        @DisplayName("Null lunar tide type treated as regular")
-        void nullTideType() {
-            assertThat(service.classifyRisk(0.20, null)).isEqualTo(TideRiskLevel.LOW);
-            assertThat(service.classifyRisk(0.45, null)).isEqualTo(TideRiskLevel.MODERATE);
-        }
-
-        @Test
-        @DisplayName("Unknown lunar tide type treated as regular")
-        void unknownTideType() {
-            assertThat(service.classifyRisk(0.20, "NEAP_TIDE")).isEqualTo(TideRiskLevel.LOW);
+        void boundaryAt060(double surge, boolean bigWater, TideRiskLevel expected) {
+            assertThat(service.classifyRisk(surge, bigWater)).isEqualTo(expected);
         }
     }
 
@@ -372,7 +359,7 @@ class StormSurgeServiceTest {
         @DisplayName("Calm day at Craster — minimal surge")
         void calmDay() {
             StormSurgeBreakdown result = service.calculate(
-                    1018, 5, 180, CRASTER, "REGULAR_TIDE");
+                    1018, 5, 180, CRASTER, false);
 
             assertThat(result.totalSurgeMetres()).isLessThan(0.05);
             assertThat(result.riskLevel()).isEqualTo(TideRiskLevel.NONE);
@@ -384,7 +371,7 @@ class StormSurgeServiceTest {
         @DisplayName("Active low pressure with NE wind at Bamburgh")
         void activeLowWithOnshoreWind() {
             StormSurgeBreakdown result = service.calculate(
-                    985, 18, 45, BAMBURGH, "SPRING_TIDE");
+                    985, 18, 45, BAMBURGH, true);
 
             assertThat(result.pressureRiseMetres()).isCloseTo(0.283, within(0.01));
             assertThat(result.windRiseMetres()).isGreaterThan(0.0);
@@ -399,7 +386,7 @@ class StormSurgeServiceTest {
         void xaverLikeConditions() {
             // Xaver: deep low, strong NE wind (onshore for ENE-facing coast)
             StormSurgeBreakdown result = service.calculate(
-                    960, 25, 60, CRASTER, "SPRING_TIDE");
+                    960, 25, 60, CRASTER, true);
 
             assertThat(result.pressureRiseMetres()).isCloseTo(0.5325, within(0.01));
             assertThat(result.windRiseMetres()).isGreaterThan(0.0);
@@ -411,7 +398,7 @@ class StormSurgeServiceTest {
         @DisplayName("High pressure with offshore wind — water level suppressed")
         void highPressureOffshore() {
             StormSurgeBreakdown result = service.calculate(
-                    1035, 12, 270, BAMBURGH, "REGULAR_TIDE");
+                    1035, 12, 270, BAMBURGH, false);
 
             assertThat(result.pressureRiseMetres()).isNegative();
             assertThat(result.windRiseMetres()).isZero();
@@ -423,7 +410,7 @@ class StormSurgeServiceTest {
         @DisplayName("Explanation text is human-readable")
         void explanationReadable() {
             StormSurgeBreakdown result = service.calculate(
-                    990, 15, 75, CRASTER, "REGULAR_TIDE");
+                    990, 15, 75, CRASTER, false);
 
             assertThat(result.surgeExplanation())
                     .doesNotContain("null")
@@ -437,7 +424,7 @@ class StormSurgeServiceTest {
         @DisplayName("Non-tidal location gets zero breakdown")
         void nonTidalBreakdown() {
             StormSurgeBreakdown result = service.calculate(
-                    960, 25, 80, CoastalParameters.NON_TIDAL, "KING_TIDE");
+                    960, 25, 80, CoastalParameters.NON_TIDAL, true);
 
             assertThat(result).isEqualTo(StormSurgeBreakdown.none());
         }
@@ -447,7 +434,7 @@ class StormSurgeServiceTest {
         void pressureAlone() {
             // 15 hPa drop, no wind
             StormSurgeBreakdown result = service.calculate(
-                    998, 0, 0, CRASTER, "REGULAR_TIDE");
+                    998, 0, 0, CRASTER, false);
 
             assertThat(result.pressureRiseMetres()).isCloseTo(0.153, within(0.01));
             assertThat(result.windRiseMetres()).isZero();
@@ -459,7 +446,7 @@ class StormSurgeServiceTest {
         @DisplayName("Strong wind alone with standard pressure")
         void windAlone() {
             StormSurgeBreakdown result = service.calculate(
-                    1013.25, 20, 80, CRASTER, "REGULAR_TIDE");
+                    1013.25, 20, 80, CRASTER, false);
 
             assertThat(result.pressureRiseMetres()).isCloseTo(0.0, within(0.001));
             assertThat(result.windRiseMetres()).isGreaterThan(0.0);
@@ -477,7 +464,7 @@ class StormSurgeServiceTest {
         @DisplayName("No significant surge gives standard message")
         void noSignificantSurge() {
             StormSurgeBreakdown result = service.calculate(
-                    1015, 3, 180, CRASTER, "REGULAR_TIDE");
+                    1015, 3, 180, CRASTER, false);
             assertThat(result.surgeExplanation()).isEqualTo("No significant surge expected");
         }
 
@@ -485,7 +472,7 @@ class StormSurgeServiceTest {
         @DisplayName("HIGH risk includes caution warning")
         void highRiskCaution() {
             StormSurgeBreakdown result = service.calculate(
-                    960, 25, 80, CRASTER, "SPRING_TIDE");
+                    960, 25, 80, CRASTER, true);
             assertThat(result.surgeExplanation()).contains("caution");
         }
 
@@ -493,7 +480,7 @@ class StormSurgeServiceTest {
         @DisplayName("MODERATE risk mentions coastal photography")
         void moderateRiskPhotography() {
             StormSurgeBreakdown result = service.calculate(
-                    995, 12, 80, CRASTER, "REGULAR_TIDE");
+                    995, 12, 80, CRASTER, false);
             if (result.riskLevel() == TideRiskLevel.MODERATE) {
                 assertThat(result.surgeExplanation()).contains("coastal photography");
             }
@@ -503,7 +490,7 @@ class StormSurgeServiceTest {
         @DisplayName("Wind component described with onshore strength label")
         void windOnshoreLabel() {
             StormSurgeBreakdown result = service.calculate(
-                    990, 18, 80, CRASTER, "REGULAR_TIDE");
+                    990, 18, 80, CRASTER, false);
             if (result.windRiseMetres() >= 0.02) {
                 assertThat(result.surgeExplanation()).containsAnyOf(
                         "strong onshore", "moderate onshore", "weak onshore");
@@ -514,7 +501,7 @@ class StormSurgeServiceTest {
         @DisplayName("Explanation includes wind in knots")
         void windInKnots() {
             StormSurgeBreakdown result = service.calculate(
-                    990, 15, 80, CRASTER, "REGULAR_TIDE");
+                    990, 15, 80, CRASTER, false);
             if (result.windRiseMetres() >= 0.02) {
                 assertThat(result.surgeExplanation()).contains("kn");
             }
@@ -525,7 +512,7 @@ class StormSurgeServiceTest {
         void highPressureSuppression() {
             // High pressure + significant wind surge to make total significant
             StormSurgeBreakdown result = service.calculate(
-                    1030, 25, 80, CRASTER, "REGULAR_TIDE");
+                    1030, 25, 80, CRASTER, false);
             if (result.isSignificant()) {
                 assertThat(result.surgeExplanation()).contains("High pressure");
                 assertThat(result.surgeExplanation()).contains("suppressing water");
@@ -541,7 +528,7 @@ class StormSurgeServiceTest {
             // Use 150° → angle 70° → cos≈0.34 → moderate (just above 0.3)
             // Use 160° → angle 80° → cos≈0.17 → weak (below 0.3)
             StormSurgeBreakdown result = service.calculate(
-                    980, 20, 160, CRASTER, "REGULAR_TIDE");
+                    980, 20, 160, CRASTER, false);
             if (result.windRiseMetres() >= 0.02) {
                 assertThat(result.surgeExplanation()).contains("weak onshore");
             }
@@ -551,7 +538,7 @@ class StormSurgeServiceTest {
         @DisplayName("Explanation always ends with total surge")
         void alwaysHasTotal() {
             StormSurgeBreakdown result = service.calculate(
-                    990, 15, 80, CRASTER, "REGULAR_TIDE");
+                    990, 15, 80, CRASTER, false);
             if (result.isSignificant()) {
                 assertThat(result.surgeExplanation()).contains("Total surge estimate");
             }
@@ -568,7 +555,7 @@ class StormSurgeServiceTest {
         @DisplayName("Output values are rounded to 3 decimal places")
         void roundedToThreeDecimalPlaces() {
             StormSurgeBreakdown result = service.calculate(
-                    990, 15, 75, CRASTER, "REGULAR_TIDE");
+                    990, 15, 75, CRASTER, false);
 
             assertThat(result.pressureRiseMetres() * 1000 % 1).isCloseTo(0.0, within(0.001));
             assertThat(result.windRiseMetres() * 1000 % 1).isCloseTo(0.0, within(0.001));
@@ -601,7 +588,7 @@ class StormSurgeServiceTest {
         @DisplayName("Calculate preserves input values in result")
         void preservesInputValues() {
             StormSurgeBreakdown result = service.calculate(
-                    985.0, 18.0, 45.0, BAMBURGH, "SPRING_TIDE");
+                    985.0, 18.0, 45.0, BAMBURGH, true);
 
             assertThat(result.pressureHpa()).isEqualTo(985.0);
             assertThat(result.windSpeedMs()).isEqualTo(18.0);
@@ -612,7 +599,7 @@ class StormSurgeServiceTest {
         @DisplayName("Total surge is never negative")
         void totalSurgeNeverNegative() {
             StormSurgeBreakdown result = service.calculate(
-                    1040, 5, 270, CRASTER, "REGULAR_TIDE");
+                    1040, 5, 270, CRASTER, false);
             assertThat(result.totalSurgeMetres()).isGreaterThanOrEqualTo(0.0);
         }
 

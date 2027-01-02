@@ -21,6 +21,7 @@ vi.mock('../api/regionApi', async () => (await kit()).regionApiMock());
 vi.mock('../api/areaApi', async () => (await kit()).areaApiMock());
 vi.mock('../api/tideApi', async () => (await kit()).tideApiMock());
 vi.mock('../api/driveTimesAdminApi', async () => (await kit()).driveTimesAdminApiMock());
+vi.mock('../api/seasons', async () => (await import('./locationManagementMocks.js')).seasonsApiMock());
 
 const regionOf = (id, name) => ({ id, name, enabled: true });
 const [NORTH, LAKES] = [regionOf(1, 'Northumberland'), regionOf(2, 'Lake District')];

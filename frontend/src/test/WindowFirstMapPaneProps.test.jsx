@@ -103,6 +103,9 @@ function briefingValue() {
     baseLight: null,
     homeSettingsVersion: 0,
     driveTimesVersion: 0,
+    nights: {
+      status: 'loading', data: null, stamp: '', retry: () => {},
+    },
   };
 }
 
@@ -169,7 +172,6 @@ beforeEach(() => {
     findPick: null,
     findOpen: false,
     briefingScores: new Map(),
-    seasonalFeatures: [],
     homeCoords: { lat: 55, lon: -1.6 },
     mapTideMode: 'always',
     saveTideMode: vi.fn(),
@@ -178,6 +180,7 @@ beforeEach(() => {
     olderDayLoading: null,
     loadedPastDays: ['2026-08-09'],
     emptyPastDays: ['2026-08-09'],
+    interests: { nightSkyEvents: true, darkSkyNights: false },
   };
 });
 
@@ -223,11 +226,11 @@ const PROP_NAMES = [
   'askAnswerId', 'askOffered', 'askPhase', 'askPicks', 'askSelectedRank', 'askWindow', 'autoEventType',
   'baseLight', 'bigSeas', 'briefingScores', 'canLoadOlder', 'date', 'dateChoice', 'driveLocked',
   'eclipseIndex', 'emptyOlderDayDate', 'findOpen', 'findPick', 'forecastDates', 'heat', 'homeCoords',
-  'hotTopics', 'locations', 'mapTideMode', 'olderDayDate', 'olderDayLoading', 'onAskContext',
+  'hotTopics', 'interests', 'locations', 'mapTideMode', 'nights', 'olderDayDate', 'olderDayLoading', 'onAskContext',
   'onLoadOlderDay', 'onOpenList', 'onOpenSettings', 'onSelectAskPick', 'onSelectDate', 'origin',
   'outcomeRatings', 'panelShown', 'paneVisible', 'pastSolarWindows', 'planHandoff', 'ratedCounts',
   'reachById', 'reachLens', 'reachMeasured', 'reachScope', 'regionBestIndex', 'regionGlossIndex',
-  'regionVerdictIndex', 'resizeNonce', 'saveTideMode', 'scoreIndex', 'scoresKnown', 'seasonalFeatures',
+  'regionVerdictIndex', 'resizeNonce', 'saveTideMode', 'scoreIndex', 'scoresKnown',
   'shapedLeadIndex', 'slotIndex', 'tideAlignmentIndex', 'tideLocked', 'windowCardsByKey',
 ];
 
@@ -250,7 +253,6 @@ describe('what the pane hands MapView on mount', () => {
       findPick: null,
       findOpen: false,
       briefingScores: props.briefingScores,
-      seasonalFeatures: props.seasonalFeatures,
       homeCoords: props.homeCoords,
       mapTideMode: 'always',
       saveTideMode: props.saveTideMode,
@@ -269,6 +271,8 @@ describe('what the pane hands MapView on mount', () => {
       driveLocked: false,
       bigSeas: world.briefing.briefing.bigSeas,
       hotTopics: world.briefing.briefing.hotTopics,
+      nights: world.briefing.nights,
+      interests: props.interests,
     };
     for (const [key, value] of Object.entries(straight)) {
       expect(last()[key], key).toBe(value);
@@ -383,6 +387,8 @@ const CHANGES = [
   ['Ask going unreachable', () => setAsk({ availability: 'down' }), []],
   ['Ask going off', () => setAsk({ availability: 'off' }), ['askOffered']],
   ['the phase', () => setAsk({ phase: 'asking' }), ['askPhase']],
+  ['the served nights', () => set({ nights: { status: 'failed', data: null, stamp: '', retry: () => {} } }), ['nights']],
+  ['the night interests', () => prop({ interests: { nightSkyEvents: false, darkSkyNights: true } }), ['interests']],
 ];
 
 describe('which props change identity for one input', () => {
@@ -401,22 +407,19 @@ describe('which props change identity for one input', () => {
     expect(last().pastSolarWindows).toEqual([]);
   });
 
-  it('leaves an absent briefingScores and seasonalFeatures to MapView, which fills each with one steady value', () => {
+  it('leaves an absent briefingScores to MapView, which fills it with one steady value', () => {
     delete props.briefingScores;
-    delete props.seasonalFeatures;
     mount();
     rerender();
     set({ homeSettingsVersion: 1 });
     rerender();
     const filled = world.seen.map((seen) => withDefaults(seen, MAP_VIEW_DEFAULTS));
-    expect(world.seen.map((seen) => [seen.briefingScores, seen.seasonalFeatures]))
-      .toEqual(world.seen.map(() => [undefined, undefined]));
+    expect(world.seen.map((seen) => seen.briefingScores)).toEqual(world.seen.map(() => undefined));
     expect(filled.length).toBeGreaterThanOrEqual(3);
     for (const map of filled) {
       expect(map.briefingScores).toBe(filled[0].briefingScores);
-      expect(map.seasonalFeatures).toBe(filled[0].seasonalFeatures);
     }
-    expect([filled[0].briefingScores, filled[0].seasonalFeatures]).toEqual([new Map(), []]);
+    expect(filled[0].briefingScores).toEqual(new Map());
   });
 
   it('defaults every other absent prop to a stable value', () => {
@@ -452,14 +455,14 @@ describe('the values only some readers and origins have', () => {
 
   it('takes an explicit undefined for the default, as a destructured signature does', () => {
     for (const key of ['dateChoice', 'handoff', 'autoEventType', 'findPick', 'findOpen', 'briefingScores',
-      'seasonalFeatures', 'mapTideMode', 'saveTideMode', 'onOpenSettings', 'onLoadOlderDay', 'olderDayLoading',
+      'mapTideMode', 'saveTideMode', 'onOpenSettings', 'onLoadOlderDay', 'olderDayLoading',
       'loadedPastDays', 'emptyPastDays']) props[key] = undefined;
     mount();
     const map = last();
     expect([map.dateChoice, map.planHandoff, map.autoEventType, map.findPick, map.findOpen, map.mapTideMode,
       map.saveTideMode, map.onOpenSettings, map.onLoadOlderDay, map.olderDayLoading, map.emptyOlderDayDate])
       .toEqual([null, null, null, null, false, 'auto', null, null, null, null, null]);
-    expect([map.briefingScores, map.seasonalFeatures]).toEqual([undefined, undefined]);
+    expect(map.briefingScores).toBeUndefined();
   });
 
   it('names no region beyond the area while planning from an away origin', () => {

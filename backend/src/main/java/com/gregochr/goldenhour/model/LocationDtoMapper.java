@@ -47,9 +47,25 @@ public class LocationDtoMapper {
      */
     public List<LocationDto> toDtoList(List<LocationEntity> entities,
             Map<Long, LocationSubRegionRow> subRegions, Map<Long, List<ParkingSpot>> parkingSpots) {
+        return toDtoList(entities, subRegions, parkingSpots, Map.of());
+    }
+
+    /**
+     * Maps a list of location entities to DTOs, with everything the roster carries.
+     *
+     * @param entities     the location entities
+     * @param subRegions   each member location's sub-region, keyed by location id (one batched read)
+     * @param parkingSpots each location's other parking spots, keyed by location id (one batched read)
+     * @param seasons      each location's seasons, keyed by location id (one batched read)
+     * @return the mapped DTOs in the same order
+     */
+    public List<LocationDto> toDtoList(List<LocationEntity> entities,
+            Map<Long, LocationSubRegionRow> subRegions, Map<Long, List<ParkingSpot>> parkingSpots,
+            Map<Long, List<PlaceSeason>> seasons) {
         return entities.stream()
                 .map(entity -> toDto(entity, subRegions.get(entity.getId()),
-                        parkingSpots.getOrDefault(entity.getId(), List.of())))
+                        parkingSpots.getOrDefault(entity.getId(), List.of()),
+                        seasons.getOrDefault(entity.getId(), List.of())))
                 .toList();
     }
 
@@ -71,54 +87,56 @@ public class LocationDtoMapper {
      * @return the mapped DTO
      */
     public LocationDto toDto(LocationEntity entity, LocationSubRegionRow subRegion) {
-        return toDto(entity, subRegion, List.of());
+        return toDto(entity, subRegion, List.of(), List.of());
     }
 
     private LocationDto toDto(LocationEntity entity, LocationSubRegionRow subRegion,
-            List<ParkingSpot> parkingSpots) {
-        return new LocationDto(
-                entity.getId(),
-                entity.getName(),
-                entity.getLat(),
-                entity.getLon(),
-                entity.getSolarEventType(),
-                entity.getTideType(),
-                entity.getLocationType(),
-                toRegionDto(entity.getRegion()),
-                entity.isEnabled(),
-                entity.getCreatedAt(),
-                entity.getDriveTargetChangedAt(),
-                entity.getConsecutiveFailures(),
-                entity.getLastFailureAt(),
-                entity.getDisabledReason(),
-                entity.getBortleClass(),
-                entity.getSkyBrightnessSqm(),
-                entity.getShoreNormalBearingDegrees(),
-                entity.getEffectiveFetchMetres(),
-                entity.getAvgShelfDepthMetres(),
-                entity.isCoastalTidal(),
-                entity.getElevationMetres(),
-                entity.isOverlooksWater(),
-                entity.isMistProne(),
-                entity.getGridLat(),
-                entity.getGridLng(),
-                entity.getBluebellExposure(),
-                entity.getCoastalStructure(),
-                entity.getStructureFacesDeg(),
-                entity.getStructureLabel(),
-                entity.isWoodlandOnly(),
-                subRegion == null ? null : subRegion.areaId(),
-                subRegion == null ? null : subRegion.areaName(),
-                entity.getValleyFloorMetres(),
-                entity.getValleyFloorLat(),
-                entity.getValleyFloorLng(),
-                entity.getTideLat(),
-                entity.getTideLng(),
-                entity.getDrivePointName(),
-                entity.getDrivePointLat(),
-                entity.getDrivePointLon(),
-                entity.getDrivePointWalkMinutes(),
-                parkingSpots);
+            List<ParkingSpot> parkingSpots, List<PlaceSeason> seasons) {
+        return LocationDto.builder()
+                .id(entity.getId())
+                .name(entity.getName())
+                .lat(entity.getLat())
+                .lon(entity.getLon())
+                .solarEventType(entity.getSolarEventType())
+                .tideType(entity.getTideType())
+                .locationType(entity.getLocationType())
+                .region(toRegionDto(entity.getRegion()))
+                .enabled(entity.isEnabled())
+                .createdAt(entity.getCreatedAt())
+                .driveTargetChangedAt(entity.getDriveTargetChangedAt())
+                .consecutiveFailures(entity.getConsecutiveFailures())
+                .lastFailureAt(entity.getLastFailureAt())
+                .disabledReason(entity.getDisabledReason())
+                .bortleClass(entity.getBortleClass())
+                .skyBrightnessSqm(entity.getSkyBrightnessSqm())
+                .shoreNormalBearingDegrees(entity.getShoreNormalBearingDegrees())
+                .effectiveFetchMetres(entity.getEffectiveFetchMetres())
+                .avgShelfDepthMetres(entity.getAvgShelfDepthMetres())
+                .coastalTidal(entity.isCoastalTidal())
+                .elevationMetres(entity.getElevationMetres())
+                .overlooksWater(entity.isOverlooksWater())
+                .mistProne(entity.isMistProne())
+                .gridLat(entity.getGridLat())
+                .gridLng(entity.getGridLng())
+                .coastalStructure(entity.getCoastalStructure())
+                .structureFacesDeg(entity.getStructureFacesDeg())
+                .structureLabel(entity.getStructureLabel())
+                .woodlandOnly(entity.isWoodlandOnly())
+                .subRegionId(subRegion == null ? null : subRegion.areaId())
+                .subRegionName(subRegion == null ? null : subRegion.areaName())
+                .valleyFloorMetres(entity.getValleyFloorMetres())
+                .valleyFloorLat(entity.getValleyFloorLat())
+                .valleyFloorLng(entity.getValleyFloorLng())
+                .tideLat(entity.getTideLat())
+                .tideLng(entity.getTideLng())
+                .drivePointName(entity.getDrivePointName())
+                .drivePointLat(entity.getDrivePointLat())
+                .drivePointLon(entity.getDrivePointLon())
+                .drivePointWalkMinutes(entity.getDrivePointWalkMinutes())
+                .parkingSpots(parkingSpots)
+                .seasons(seasons)
+                .knownFor(entity.getKnownFor())
+                .build();
     }
 
     private LocationRegionDto toRegionDto(RegionEntity region) {

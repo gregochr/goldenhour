@@ -39,7 +39,6 @@ import com.gregochr.goldenhour.service.evaluation.ForecastScoreWriter;
 import com.gregochr.goldenhour.service.evaluation.ResultContext;
 import com.gregochr.goldenhour.service.evaluation.SunsetEvaluationParser;
 import com.gregochr.goldenhour.service.evaluation.SupersedingDispositionService;
-import com.gregochr.goldenhour.service.evaluation.visitor.BluebellVisitor;
 import com.gregochr.goldenhour.service.evaluation.visitor.RatingCombiner;
 import com.gregochr.goldenhour.service.evaluation.visitor.SkyVisitor;
 import com.gregochr.goldenhour.service.evaluation.visitor.TideVisitor;
@@ -168,15 +167,17 @@ class ClaudeResponseParseResilienceTest {
                 briefingEvaluationService,
                 jobRunService,
                 new tools.jackson.databind.ObjectMapper(),
-                new RatingCombiner(List.of(new SkyVisitor(), new TideVisitor(),
-                        new BluebellVisitor())),
+                new RatingCombiner(List.of(new SkyVisitor(), new TideVisitor())),
                 forecastDataAugmentor,
                 forecastScoreWriter,
                 new SunsetEvaluationParser(),
                 forecastEvaluationRepository,
                 supersedingDispositionService,
                 java.time.Clock.systemUTC(),
-                new AppBuild("v2.28.0"));
+                new AppBuild("v2.28.0"),
+                new com.gregochr.goldenhour.service.evaluation.WeakScoresCap(
+                        new com.gregochr.goldenhour.service.evaluation.WeakScoresCapProperties(),
+                        mock(com.gregochr.goldenhour.repository.SlotAtmosphereRepository.class)));
     }
 
     // ── (i) + (ii) + (iii), table-driven ─────────────────────────────────────

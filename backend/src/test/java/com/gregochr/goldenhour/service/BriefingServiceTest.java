@@ -25,11 +25,9 @@ import com.gregochr.goldenhour.model.GlanceLine;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.solarutils.LunarCalculator;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,8 +43,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.MonthDay;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -77,10 +75,6 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 class BriefingServiceTest {
-
-    /** Bluebell season window with the historic default boundaries (Apr 18 – May 18). */
-    private static final SeasonalWindow BLUEBELL_WINDOW =
-            new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL");
 
     /**
      * Fixed clock so the briefing's "today"/"now" are deterministic — noon UTC on the 15th, so
@@ -132,8 +126,6 @@ class BriefingServiceTest {
     @Mock
     private BriefingGlossService glossService;
     @Mock
-    private BluebellGlossService bluebellGlossService;
-    @Mock
     private BriefingAuroraSummaryBuilder auroraSummaryBuilder;
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -171,10 +163,6 @@ class BriefingServiceTest {
                 org.mockito.ArgumentMatchers.anyList(),
                 org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(inv -> inv.getArgument(0));
-        // Bluebell gloss service: pass-through by default
-        org.mockito.Mockito.lenient().when(bluebellGlossService.enrichGlosses(
-                org.mockito.ArgumentMatchers.anyList()))
-                .thenAnswer(inv -> inv.getArgument(0));
         // Default batch mock: return a forecast response for each coordinate in the batch
         org.mockito.Mockito.lenient().when(openMeteoClient.fetchForecastBriefingBatch(
                 org.mockito.ArgumentMatchers.anyList()))
@@ -195,11 +183,11 @@ class BriefingServiceTest {
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
-                BLUEBELL_WINDOW, nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
+                nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
                 snapshots(), assembler(CLOCK), rollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
     }
 
@@ -300,11 +288,6 @@ class BriefingServiceTest {
     @DisplayName("Colour location filter")
     class ColourFilterTests {
 
-        /** Inside the Apr 18 - May 18 window. */
-        private static final LocalDate IN_SEASON = LocalDate.of(2026, 5, 1);
-        /** Outside it, and the same date as the fixed test clock. */
-        private static final LocalDate OUT_OF_SEASON = LocalDate.of(2026, 1, 15);
-
         private LocationEntity typed(LocationType... types) {
             return LocationEntity.builder()
                     .name("Test").lat(55).lon(-1)
@@ -313,38 +296,30 @@ class BriefingServiceTest {
         }
 
         @Test
-        @DisplayName("LANDSCAPE location is colour, in or out of season")
+        @DisplayName("LANDSCAPE location is colour")
         void landscape() {
             LocationEntity loc = typed(LocationType.LANDSCAPE);
-            assertThat(briefingService.isColourLocation(loc, OUT_OF_SEASON)).isTrue();
-            assertThat(briefingService.isColourLocation(loc, IN_SEASON)).isTrue();
+            assertThat(briefingService.isColourLocation(loc)).isTrue();
         }
 
         @Test
         @DisplayName("Pure WILDLIFE location is excluded")
         void wildlife() {
-            assertThat(briefingService.isColourLocation(typed(LocationType.WILDLIFE), IN_SEASON))
-                    .isFalse();
+            assertThat(briefingService.isColourLocation(typed(LocationType.WILDLIFE))).isFalse();
         }
 
         @Test
         @DisplayName("Mixed WILDLIFE + SEASCAPE location is included")
         void mixed() {
             LocationEntity loc = typed(LocationType.WILDLIFE, LocationType.SEASCAPE);
-            assertThat(briefingService.isColourLocation(loc, OUT_OF_SEASON)).isTrue();
+            assertThat(briefingService.isColourLocation(loc)).isTrue();
         }
 
         @Test
         @DisplayName("Empty location type defaults to colour")
         void emptyType() {
-            assertThat(briefingService.isColourLocation(typed(), OUT_OF_SEASON)).isTrue();
+            assertThat(briefingService.isColourLocation(typed())).isTrue();
         }
-
-        // ── The season gate ────────────────────────────────────────────────
-        // BLUEBELL is not a colour type in its own right: an enclosed wood has no horizon, so
-        // outside the bloom there is nothing for a sunrise forecast to be about. Before this,
-        // the check admitted anything that was not WILDLIFE, so woods like Houghall were briefed
-        // in July.
 
         // ── Dawn window (V134 follow-up) ──────────────────────────────────
         // Mist forms overnight and burns off through the morning, so a wood is at its best in the
@@ -356,7 +331,7 @@ class BriefingServiceTest {
         void woodlandOnly_isDawnOnly() {
             LocationEntity wood = LocationEntity.builder()
                     .name("Houghall Woods").lat(54.76).lon(-1.56)
-                    .locationType(Set.of(LocationType.WOODLAND, LocationType.BLUEBELL))
+                    .locationType(Set.of(LocationType.WOODLAND))
                     .build();
             assertThat(wood.isWoodlandOnly()).isTrue();
         }
@@ -381,49 +356,39 @@ class BriefingServiceTest {
             assertThat(seascape.isWoodlandOnly()).isFalse();
         }
 
-        @Test
-        @DisplayName("Bluebell-only wood is a candidate during the bloom")
-        void bluebellOnly_inSeason() {
-            assertThat(briefingService.isColourLocation(typed(LocationType.BLUEBELL), IN_SEASON))
-                    .isTrue();
+        // ── A place's candidacy did not change when the seasonal type was removed ──
+
+        /** The rule as it stood: a seasonal type alone made a place a candidate only while its window was open. */
+        private boolean oldRule(Set<LocationType> types, boolean hadSeasonalType, boolean windowOpen) {
+            if (types.isEmpty() && !hadSeasonalType) {
+                return true;
+            }
+            boolean yearRound = types.stream().anyMatch(t -> t != LocationType.WILDLIFE);
+            return yearRound || (hadSeasonalType && windowOpen);
         }
 
         @Test
-        @DisplayName("Bluebell-only wood drops out once the bloom is over")
-        void bluebellOnly_outOfSeason() {
-            assertThat(briefingService.isColourLocation(typed(LocationType.BLUEBELL), OUT_OF_SEASON))
-                    .isFalse();
+        @DisplayName("every combination of types answers as before, with or without the removed seasonal type, "
+                + "wherever the place also had a year-round type (which V257 requires)")
+        void candidacyUnchangedForEveryPlaceTheMigrationAllows() {
+            LocationType[] all = LocationType.values();
+            for (int mask = 0; mask < (1 << all.length); mask++) {
+                Set<LocationType> types = EnumSet.noneOf(LocationType.class);
+                for (int bit = 0; bit < all.length; bit++) {
+                    if ((mask & (1 << bit)) != 0) {
+                        types.add(all[bit]);
+                    }
+                }
+                boolean now = briefingService.isColourLocation(
+                        LocationEntity.builder().name("Test").lat(55).lon(-1).locationType(types).build());
+                assertThat(now).as("%s", types).isEqualTo(oldRule(types, false, false));
+                if (types.stream().anyMatch(t -> t != LocationType.WILDLIFE)) {
+                    assertThat(now).as("%s + seasonal, window open", types).isEqualTo(oldRule(types, true, true));
+                    assertThat(now).as("%s + seasonal, window shut", types).isEqualTo(oldRule(types, true, false));
+                }
+            }
         }
 
-        @Test
-        @DisplayName("A bluebell site that is ALSO landscape stays year-round (Roseberry Topping)")
-        void bluebellPlusLandscape_isYearRound() {
-            LocationEntity loc = typed(LocationType.BLUEBELL, LocationType.LANDSCAPE);
-            assertThat(briefingService.isColourLocation(loc, IN_SEASON)).isTrue();
-            assertThat(briefingService.isColourLocation(loc, OUT_OF_SEASON)).isTrue();
-        }
-
-        @Test
-        @DisplayName("Season boundaries are inclusive at both ends")
-        void seasonBoundariesInclusive() {
-            LocationEntity wood = typed(LocationType.BLUEBELL);
-            assertThat(briefingService.isColourLocation(wood, LocalDate.of(2026, 4, 18)))
-                    .as("first day of the window").isTrue();
-            assertThat(briefingService.isColourLocation(wood, LocalDate.of(2026, 5, 18)))
-                    .as("last day of the window").isTrue();
-            assertThat(briefingService.isColourLocation(wood, LocalDate.of(2026, 4, 17)))
-                    .as("day before").isFalse();
-            assertThat(briefingService.isColourLocation(wood, LocalDate.of(2026, 5, 19)))
-                    .as("day after").isFalse();
-        }
-
-        @Test
-        @DisplayName("WILDLIFE + BLUEBELL is seasonal, not year-round — wildlife is not a colour type")
-        void wildlifePlusBluebell() {
-            LocationEntity loc = typed(LocationType.WILDLIFE, LocationType.BLUEBELL);
-            assertThat(briefingService.isColourLocation(loc, IN_SEASON)).isTrue();
-            assertThat(briefingService.isColourLocation(loc, OUT_OF_SEASON)).isFalse();
-        }
     }
 
     @Test
@@ -608,7 +573,7 @@ class BriefingServiceTest {
                     LocalDateTime.of(BST_DAY, LocalTime.NOON), "headline",
                     List.of(new BriefingDay(BST_DAY, List.of(
                             new BriefingEventSummary(TargetType.SUNSET, List.of(region), List.of())))), null, null,
-                            false, List.of(), List.of());
+                            false, List.of());
             ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
             DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
             entity.setId(1);
@@ -627,11 +592,11 @@ class BriefingServiceTest {
                     locationService, weatherLoader(),
                     jobRunService, briefingCacheRepository, mapper,
                     new BriefingHeadlineGenerator(BST_CLOCK), glossService,
-                    bluebellGlossService, auroraSummaryBuilder,
+                    auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, hotTopicAggregator,
                     evaluationViewService,
-                    BLUEBELL_WINDOW, nlc(), meteor(), surgeCurve(), BST_CLOCK, marineWaveRefreshService,
+                    nlc(), meteor(), surgeCurve(), BST_CLOCK, marineWaveRefreshService,
                     snapshots(), assembler(BST_CLOCK), rollup(BST_CLOCK), eclipseSightAssembler,
                     new ServedBriefingEpoch());
             freshService.loadPersistedBriefing();
@@ -656,7 +621,7 @@ class BriefingServiceTest {
         private String legacyPayload(String status) throws Exception {
             DailyBriefingResponse current = new DailyBriefingResponse(
                     LocalDateTime.now(ZoneOffset.UTC), "Stored headline", List.of(),
-                    null, null, false, List.of(), List.of());
+                    null, null, false, List.of());
             com.fasterxml.jackson.databind.node.ObjectNode root =
                     (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(
                             mapper.writeValueAsString(current));
@@ -683,9 +648,9 @@ class BriefingServiceTest {
                     verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService restored = new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository, mapper,
-                    new BriefingHeadlineGenerator(CLOCK), glossService, bluebellGlossService,
+                    new BriefingHeadlineGenerator(CLOCK), glossService,
                     auroraSummaryBuilder, new BriefingHierarchyBuilder(verdictEvaluator), slotBuilder,
-                    eventPublisher, hotTopicAggregator, evaluationViewService, BLUEBELL_WINDOW, nlc(), meteor(),
+                    eventPublisher, hotTopicAggregator, evaluationViewService, nlc(), meteor(),
                     surgeCurve(), CLOCK, marineWaveRefreshService, snapshots(), assembler(CLOCK), rollup(CLOCK),
                     eclipseSightAssembler, new ServedBriefingEpoch());
             restored.loadPersistedBriefing();
@@ -941,7 +906,7 @@ class BriefingServiceTest {
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         DailyBriefingResponse persisted = new DailyBriefingResponse(
                 LocalDateTime.now(ZoneOffset.UTC), "Test headline", List.of(),
-                null, null, false, List.of(), List.of());
+                null, null, false, List.of());
         DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
         entity.setId(1);
         entity.setGeneratedAt(persisted.generatedAt());
@@ -961,11 +926,11 @@ class BriefingServiceTest {
                 locationService, weatherLoader(),
                 jobRunService, briefingCacheRepository, mapper,
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
-                BLUEBELL_WINDOW, nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
+                nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
                 snapshots(), assembler(CLOCK), rollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
         freshService.loadPersistedBriefing();
 
@@ -996,11 +961,11 @@ class BriefingServiceTest {
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
-                BLUEBELL_WINDOW, nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
+                nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
                 snapshots(), assembler(CLOCK), rollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
         freshService.loadPersistedBriefing();
 
@@ -1024,11 +989,11 @@ class BriefingServiceTest {
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
                 new BriefingHeadlineGenerator(CLOCK), glossService,
-                bluebellGlossService, auroraSummaryBuilder,
+                auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
                 evaluationViewService,
-                BLUEBELL_WINDOW, nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
+                nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
                 snapshots(), assembler(CLOCK), rollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
         freshService.loadPersistedBriefing();
 
@@ -1546,7 +1511,7 @@ class BriefingServiceTest {
             ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
             DailyBriefingResponse persisted = new DailyBriefingResponse(
                     LocalDateTime.now(ZoneOffset.UTC), "Loaded headline", List.of(),
-                    null, null, false, List.of(), List.of());
+                    null, null, false, List.of());
             DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
             entity.setId(1);
             entity.setGeneratedAt(persisted.generatedAt());
@@ -1565,11 +1530,11 @@ class BriefingServiceTest {
                     locationService, weatherLoader(),
                     jobRunService, briefingCacheRepository, mapper,
                     new BriefingHeadlineGenerator(CLOCK), glossService,
-                    bluebellGlossService, auroraSummaryBuilder,
+                    auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, hotTopicAggregator,
                     evaluationViewService,
-                    BLUEBELL_WINDOW, nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
+                    nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
                     snapshots(), assembler(CLOCK), rollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
             freshService.loadPersistedBriefing();
 
@@ -1746,11 +1711,11 @@ class BriefingServiceTest {
                     jobRunService, briefingCacheRepository,
                     new ObjectMapper().findAndRegisterModules(),
                     new BriefingHeadlineGenerator(CLOCK), glossService,
-                    bluebellGlossService, auroraSummaryBuilder,
+                    auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, realAggregator,
                     evaluationViewService,
-                    BLUEBELL_WINDOW, nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
+                    nlc(), meteor(), surgeCurve(), CLOCK, marineWaveRefreshService,
                     snapshots(), assembler(CLOCK), rollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
             refreshWithOneLocation();
 
@@ -1838,7 +1803,6 @@ class BriefingServiceTest {
             assertThat(overlaid.headline()).isEqualTo(original.headline());
             assertThat(overlaid.days()).isEqualTo(original.days());
             assertThat(overlaid.stale()).isEqualTo(original.stale());
-            assertThat(overlaid.seasonalFeatures()).isEqualTo(original.seasonalFeatures());
         }
 
         /**
@@ -4109,9 +4073,9 @@ class BriefingServiceTest {
             return new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository,
                     new ObjectMapper().findAndRegisterModules(), new BriefingHeadlineGenerator(CLOCK),
-                    glossService, bluebellGlossService, auroraSummaryBuilder,
+                    glossService, auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator), slotBuilder, eventPublisher,
-                    hotTopicAggregator, evaluationViewService, BLUEBELL_WINDOW, nlcService, meteorService,
+                    hotTopicAggregator, evaluationViewService, nlcService, meteorService,
                     surgeService, CLOCK, marineWaveRefreshService, snapshots(), assembler(CLOCK),
                     rollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
         }

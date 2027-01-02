@@ -31,6 +31,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 class NorthernBluebellWoodsMigrationTest {
 
+    /** The last version that still has the type and column these assertions read; V257 removes both. */
+    private static final String PRE_REMOVAL = "255";
+
     /** Every name V169 inserts, in alphabetical order, mapped to the region it must land in. */
     private static final Map<String, String> EXPECTED_REGIONS = new TreeMap<>(Map.of(
             "Newton Wood, Roseberry Topping", "North York Moors & Coast",
@@ -97,7 +100,7 @@ class NorthernBluebellWoodsMigrationTest {
     @DisplayName("V169 adds all ten woods, each an enabled WOODLAND-exposure bluebell wood in its "
             + "region, typed BLUEBELL + WOODLAND (never LANDSCAPE), with both solar events")
     void v169_addsEveryWoodAsAnEnclosedBluebellWood() throws SQLException {
-        flywayTo(null).migrate();
+        flywayTo(PRE_REMOVAL).migrate();
 
         try (Connection conn = connect(); Statement st = conn.createStatement()) {
             for (Map.Entry<String, String> wood : EXPECTED_REGIONS.entrySet()) {
@@ -144,7 +147,7 @@ class NorthernBluebellWoodsMigrationTest {
                     + "VALUES (" + id + ", 'SUNSET')");
         }
 
-        flywayTo(null).migrate();
+        flywayTo(PRE_REMOVAL).migrate();
 
         try (Connection conn = connect(); Statement st = conn.createStatement()) {
             try (ResultSet rs = st.executeQuery("SELECT r.name, l.bluebell_exposure, l.lat "

@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.ask;
 
+import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingWindow;
@@ -8,7 +9,11 @@ import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static com.gregochr.goldenhour.service.ask.AskFixtures.TODAY;
 import static com.gregochr.goldenhour.service.ask.ClaudeAskEngineTest.todayThenDay2;
@@ -130,5 +135,281 @@ class QuestionWindowsTest {
                 .containsExactly(TODAY.plusDays(1));
         // A window with no spread (an id the snapshot lacks, or no region in scope) is not empty.
         assertThat(QuestionWindows.emptyCoveredDates(covered, todayThenDay2(null), AskScope.ALL)).isEmpty();
+    }
+
+    // -- which way "tonight" reads -----------------------------------------------------------
+
+    private static final String TODAY_SUNSET = "2026-10-05_sunset";
+    private static final LocalDateTime EVENT = TODAY.atTime(18, 0);
+    private static final AskScope TEESDALE = AskScope.of(List.of(5L), Set.of("Teesdale"));
+    private static final QuestionWindows.TonightReading NONE = QuestionWindows.TonightReading.NONE;
+    private static final QuestionWindows.TonightReading NIGHT = QuestionWindows.TonightReading.NIGHT_SKY;
+
+    private static QuestionWindows.TonightReading sunsetReading(boolean mentionNight) {
+        return new QuestionWindows.TonightReading(QuestionWindows.Tonight.SUNSET, TODAY_SUNSET, mentionNight);
+    }
+
+    /** Today's and tomorrow's sunsets (18:00 UTC) over Northumberland, with no nights. */
+    private static AskSnapshot solarSnapshot() {
+        BriefingRegion coast = AskFixtures.region("Northumberland", true,
+                AskFixtures.coastal(1L, "Bamburgh", 5, "HIGH", true));
+        return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(AskFixtures.sunsetDay(TODAY, null, coast),
+                AskFixtures.sunsetDay(TODAY.plusDays(1), null, coast)), List.of()));
+    }
+
+    /** The solar snapshot with tonight's (and tomorrow's) astro night over Northumberland. */
+    private static AskSnapshot withAstro(AskSnapshot base) {
+        return AskNightFixtures.withNights(base, null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)),
+                AskNightFixtures.astroNight(AskNightFixtures.TOMORROW_NIGHT,
+                        AskNightFixtures.astro(1L, "Bamburgh", "Northumberland", 5, 3)));
+    }
+
+    private static AskQuestion tonight() {
+        return question(null);
+    }
+
+    private static QuestionWindows.TonightReading read(AskSnapshot snapshot, AskScope scope,
+            AskSnapshot.Night contextNight, Clock clock) {
+        return QuestionWindows.tonightReading(tonight(), snapshot, scope, contextNight, AskThread.EMPTY, clock);
+    }
+
+    private static Clock at(LocalDateTime utc) {
+        return AskFixtures.clockAt(utc);
+    }
+
+    @Test
+    @DisplayName("a question without the whole word \"tonight\" has no reading")
+    void noTonightNoReading() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+        AskQuestion saturday = new AskQuestion("Best spot?", "best spot tonightly", null, AskScope.ALL, "plan");
+
+        assertThat(QuestionWindows.tonightReading(saturday, snapshot, AskScope.ALL, null, AskThread.EMPTY,
+                at(AskFixtures.NOW))).isEqualTo(NONE);
+        assertThat(QuestionWindows.saysTonight(saturday)).isFalse();
+        assertThat(QuestionWindows.saysTonight(tonight())).isTrue();
+    }
+
+    @Test
+    @DisplayName("today's sunset while ahead is the sunset, offering the night sky only when an astro spot is in "
+            + "scope")
+    void sunsetWhileAhead() {
+        assertThat(read(withAstro(solarSnapshot()), AskScope.ALL, null, at(AskFixtures.NOW)))
+                .isEqualTo(sunsetReading(true));
+        assertThat(read(solarSnapshot(), AskScope.ALL, null, at(AskFixtures.NOW))).isEqualTo(sunsetReading(false));
+    }
+
+    @Test
+    @DisplayName("ahead is before the event time: a second before is the sunset, at and after it the night sky")
+    void sunsetAheadBoundary() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+
+        assertThat(read(snapshot, AskScope.ALL, null, at(EVENT.minusSeconds(1)))).isEqualTo(sunsetReading(true));
+        assertThat(read(snapshot, AskScope.ALL, null, at(EVENT))).isEqualTo(NIGHT);
+        assertThat(read(snapshot, AskScope.ALL, null, at(EVENT.plusSeconds(1)))).isEqualTo(NIGHT);
+        assertThat(read(solarSnapshot(), AskScope.ALL, null, at(EVENT))).isEqualTo(NONE);
+    }
+
+    @Test
+    @DisplayName("a sunset with no event time is not ahead")
+    void nullEventTimeIsNotAhead() {
+        AskSnapshot base = solarSnapshot();
+        List<AskSnapshot.Window> windows = base.windows().stream()
+                .map(w -> new AskSnapshot.Window(w.id(), w.date(), w.targetType(), null, w.verdict(),
+                        w.bestRating(), w.pick(), w.regions()))
+                .toList();
+        AskSnapshot timeless = new AskSnapshot(base.generatedAt(), base.runLabel(), base.today(), windows,
+                base.hotTopics(), base.comingUp());
+
+        assertThat(read(timeless, AskScope.ALL, null, at(AskFixtures.NOW))).isEqualTo(NONE);
+        assertThat(read(withAstro(timeless), AskScope.ALL, null, at(AskFixtures.NOW))).isEqualTo(NIGHT);
+    }
+
+    @Test
+    @DisplayName("tomorrow's sunset, and a sunrise, never count as tonight's sunset")
+    void onlyTodaysSunsetCounts() {
+        AskSnapshot base = solarSnapshot();
+        AskSnapshot tomorrowOnly = new AskSnapshot(base.generatedAt(), base.runLabel(), base.today(),
+                base.windows().stream().filter(w -> !w.date().equals(TODAY)).toList(), base.hotTopics(),
+                base.comingUp());
+        AskSnapshot sunriseOnly = new AskSnapshot(base.generatedAt(), base.runLabel(), base.today(),
+                base.windows().stream().filter(w -> w.date().equals(TODAY))
+                        .map(w -> new AskSnapshot.Window(w.id(), w.date(), TargetType.SUNRISE, w.eventTime(),
+                                w.verdict(), w.bestRating(), w.pick(), w.regions()))
+                        .toList(), base.hotTopics(), base.comingUp());
+
+        assertThat(read(tomorrowOnly, AskScope.ALL, null, at(AskFixtures.NOW))).isEqualTo(NONE);
+        assertThat(read(sunriseOnly, AskScope.ALL, null, at(AskFixtures.NOW))).isEqualTo(NONE);
+    }
+
+    @Test
+    @DisplayName("a sunset and an astro night out of the question's scope count for nothing")
+    void outOfScope() {
+        assertThat(read(withAstro(solarSnapshot()), TEESDALE, null, at(AskFixtures.NOW))).isEqualTo(NONE);
+    }
+
+    @Test
+    @DisplayName("out-of-scope sunset with an in-scope astro night reads as the night sky")
+    void outOfScopeSunsetFallsThroughToTheNight() {
+        AskSnapshot snapshot = AskNightFixtures.withNights(solarSnapshot(), null,
+                AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                        AskNightFixtures.astro(9L, "Hamsterley", "Teesdale", 5, 3)));
+
+        assertThat(read(snapshot, TEESDALE, null, at(AskFixtures.NOW))).isEqualTo(NIGHT);
+    }
+
+    @Test
+    @DisplayName("with no nights and no sunset there is no reading")
+    void noNightsNoSunset() {
+        assertThat(solarSnapshot().nights()).isEqualTo(AskSnapshot.Nights.NONE);
+        assertThat(read(solarSnapshot(), AskScope.ALL, null, at(EVENT.plusHours(1)))).isEqualTo(NONE);
+    }
+
+    @Test
+    @DisplayName("the Map on tonight's night row reads as the night sky even while the sunset is ahead; "
+            + "tomorrow's row decides nothing")
+    void mapOnANightRow() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+        AskSnapshot.Night tonightRow = snapshot.nights().night("2026-10-05_astro").orElseThrow();
+        AskSnapshot.Night tomorrowRow = snapshot.nights().night("2026-10-06_astro").orElseThrow();
+
+        assertThat(read(snapshot, AskScope.ALL, tonightRow, at(AskFixtures.NOW))).isEqualTo(NIGHT);
+        assertThat(read(snapshot, TEESDALE, tonightRow, at(AskFixtures.NOW))).isEqualTo(NIGHT);
+        assertThat(read(snapshot, AskScope.ALL, tomorrowRow, at(AskFixtures.NOW))).isEqualTo(sunsetReading(true));
+    }
+
+    @Test
+    @DisplayName("before dawn, with the running night's spot in scope, the night sky beats today's sunset")
+    void beforeDawnIsTheRunningNight() {
+        LocalDate next = TODAY.plusDays(1);
+        LocalDateTime smallHours = next.atTime(2, 0);
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+        AskSnapshot bare = solarSnapshot();
+
+        // Today is now the 6th, whose sunset is ahead, but the night still running is the 5th's.
+        assertThat(read(snapshot, AskScope.ALL, null, at(smallHours))).isEqualTo(NIGHT);
+        // With nothing in scope for the running night, today's sunset is the reading.
+        assertThat(read(bare, AskScope.ALL, null, at(smallHours))).isEqualTo(
+                new QuestionWindows.TonightReading(QuestionWindows.Tonight.SUNSET, "2026-10-06_sunset", false));
+    }
+
+    private static AskQuestion typed(String text) {
+        return AskQuestion.of(text, null, AskScope.ALL, "plan");
+    }
+
+    @Test
+    @DisplayName("\"tonight's\", with a straight or a curly apostrophe, is a tonight question")
+    void tonightsCounts() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+
+        for (String text : List.of("Where's tonight's best spot?", "Where\u2019s tonight\u2019s best spot?")) {
+            assertThat(QuestionWindows.saysTonight(typed(text))).as(text).isTrue();
+            assertThat(QuestionWindows.tonightReading(typed(text), snapshot, AskScope.ALL, null, AskThread.EMPTY,
+                    at(AskFixtures.NOW))).as(text).isEqualTo(sunsetReading(true));
+        }
+    }
+
+    @Test
+    @DisplayName("a word that only contains \"tonight\" is not one")
+    void longerWordsDoNotCount() {
+        for (String text : List.of("Best spot tonightly?", "Best Stonight spot?", "Best tonightss spot?")) {
+            assertThat(QuestionWindows.saysTonight(typed(text))).as(text).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("a question naming sunset or sunrise has no reading, on the Map's night row too")
+    void explicitSolarWordsGiveNoReading() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+        AskSnapshot.Night tonightRow = snapshot.nights().night("2026-10-05_astro").orElseThrow();
+
+        for (String word : List.of("sunset", "sunsets", "sunrise", "sunrises", "sunset's", "sunrise\u2019s")) {
+            AskQuestion question = typed("Best " + word + " tonight?");
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, null, AskThread.EMPTY,
+                    at(AskFixtures.NOW))).as(word).isEqualTo(NONE);
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, tonightRow, AskThread.EMPTY,
+                    at(AskFixtures.NOW))).as(word).isEqualTo(NONE);
+        }
+        assertThat(QuestionWindows.tonightReading(typed("Best sunsetting spot tonight?"), snapshot, AskScope.ALL,
+                null, AskThread.EMPTY, at(AskFixtures.NOW))).isEqualTo(sunsetReading(true));
+    }
+
+    @Test
+    @DisplayName("a question naming a night subject has no reading, so the night tool's own rule takes it")
+    void nightSubjectsGiveNoReading() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+        AskSnapshot.Night tonightRow = snapshot.nights().night("2026-10-05_astro").orElseThrow();
+
+        for (String subject : List.of("night sky", "night skies", "star", "stars", "stargazing", "star gazing",
+                "star-gazing", "milky way", "dark sky", "dark skies", "clear sky", "clear skies", "Bortle",
+                "aurora", "northern lights", "astro", "astrophotography")) {
+            AskQuestion question = typed("Any " + subject + " tonight?");
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, null, AskThread.EMPTY,
+                    at(AskFixtures.NOW))).as(subject).isEqualTo(NONE);
+            assertThat(QuestionWindows.tonightReading(question, snapshot, AskScope.ALL, tonightRow, AskThread.EMPTY,
+                    at(AskFixtures.NOW))).as(subject).isEqualTo(NONE);
+        }
+        for (String invited : List.of("What about tonight's night sky?", "Ask about tonight’s night sky",
+                "What about the night sky tonight?")) {
+            assertThat(QuestionWindows.tonightReading(typed(invited), snapshot, AskScope.ALL, null,
+                    AskThread.EMPTY, at(AskFixtures.NOW))).as(invited).isEqualTo(NONE);
+        }
+        // Whole words only.
+        assertThat(QuestionWindows.tonightReading(typed("Best starter spot tonight?"), snapshot, AskScope.ALL,
+                null, AskThread.EMPTY, at(AskFixtures.NOW))).isEqualTo(sunsetReading(true));
+    }
+
+    // -- the latest exchange with picks (decided in code) ---------------------------------------
+
+    private static ThreadExchange exchange(String... windowIds) {
+        return new ThreadExchange("earlier question", "Earlier answer.",
+                java.util.Arrays.stream(windowIds).map(id -> new ThreadExchange.PickRef(1L, id)).toList(),
+                List.of(), AskFixtures.GENERATED_AT, false);
+    }
+
+    private static QuestionWindows.TonightReading readAfter(AskSnapshot snapshot, AskScope scope,
+            ThreadExchange... exchanges) {
+        return QuestionWindows.tonightReading(tonight(), snapshot, scope, null,
+                new AskThread(List.of(exchanges)), at(AskFixtures.NOW));
+    }
+
+    @Test
+    @DisplayName("a latest exchange with a pick on an astro or aurora window stays on the night sky")
+    void nightLatestExchangeIsTheNightSky() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+
+        for (String id : List.of("2026-10-05_astro", "2026-10-05_aurora", "2026-10-06_astro")) {
+            assertThat(readAfter(snapshot, AskScope.ALL, exchange(id))).as(id).isEqualTo(NIGHT);
+        }
+        assertThat(readAfter(snapshot, AskScope.ALL, exchange(TODAY_SUNSET, "2026-10-05_astro"))).isEqualTo(NIGHT);
+        // An exchange with no picks is passed over for the latest one that has them.
+        assertThat(readAfter(snapshot, AskScope.ALL, exchange("2026-10-05_astro"), exchange())).isEqualTo(NIGHT);
+    }
+
+    @Test
+    @DisplayName("a solar latest exchange after a night one, or a thread with no picks, falls through")
+    void solarOrPicklessThreadFallsThrough() {
+        AskSnapshot snapshot = withAstro(solarSnapshot());
+
+        assertThat(readAfter(snapshot, AskScope.ALL, exchange("2026-10-05_astro"), exchange("2026-10-06_sunrise")))
+                .isEqualTo(sunsetReading(true));
+        assertThat(readAfter(snapshot, AskScope.ALL, exchange(), exchange())).isEqualTo(sunsetReading(true));
+        assertThat(readAfter(snapshot, AskScope.ALL, exchange("not-a-window"))).isEqualTo(sunsetReading(true));
+    }
+
+    @Test
+    @DisplayName("a night latest exchange with no astro spot in scope falls through to the sunset")
+    void nightThreadWithNoAstroInScopeFallsThrough() {
+        assertThat(readAfter(solarSnapshot(), AskScope.ALL, exchange("2026-10-05_astro")))
+                .isEqualTo(sunsetReading(false));
+    }
+
+    @Test
+    @DisplayName("an explicit sunset still wins over a night thread")
+    void explicitWordBeatsTheThread() {
+        assertThat(QuestionWindows.tonightReading(typed("And sunset tonight?"), withAstro(solarSnapshot()),
+                AskScope.ALL, null, new AskThread(List.of(exchange("2026-10-05_astro"))), at(AskFixtures.NOW)))
+                .isEqualTo(NONE);
     }
 }

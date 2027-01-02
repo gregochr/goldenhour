@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildDateRail, chipCounts, chipCountsOf, buildEntryView, groupEntriesByMonth, buildChronology,
+  buildDateRail, chipCounts, buildEntryView, groupEntriesByMonth, buildChronology,
   FILTER_CHIPS, formatArrivalDate, MAX_CHIP_DAYS,
 } from '../utils/comingUpFeed.js';
 
@@ -120,38 +120,6 @@ describe('buildDateRail — the countdown', () => {
 
   it('says nothing when there is no usable today', () => {
     expect(buildDateRail('2026-08-16', '2026-08-18', '').countdown).toBeNull();
-  });
-});
-
-describe('chipCountsOf — the chips over what a section actually lists (one-screen-plan.md D5)', () => {
-  const coast = entry({ id: 'c', family: 'coastal' });
-  const night = entry({ id: 'n', family: 'night-sky' });
-  const merged = entry({ id: 'm', family: 'coastal', coincidence: [{ family: 'sun-moon', type: 'supermoon' }] });
-  const eclipse = entry({ id: 'e', family: 'eclipse' });
-  const air = entry({ id: 'a', family: 'air' });
-  const count = (chips, id) => chips.find((c) => c.id === id).count;
-
-  it('counts each chip by the list\'s own membership rule, so a chip and its rows agree', () => {
-    const chips = chipCountsOf([coast, night, eclipse, air]);
-    expect(chips.map((c) => c.id)).toEqual(FILTER_CHIPS.map((c) => c.id));
-    expect(count(chips, 'all')).toBe(4);
-    expect(count(chips, 'coastal')).toBe(1);
-    expect(count(chips, 'night-sky')).toBe(1);
-    expect(count(chips, 'sun-moon')).toBe(1);
-    expect(count(chips, 'air-dust')).toBe(1);
-  });
-
-  it('counts a merged card under every family it holds, and once in All', () => {
-    const chips = chipCountsOf([merged, night]);
-    expect(count(chips, 'all')).toBe(2);
-    expect(count(chips, 'coastal')).toBe(1);
-    expect(count(chips, 'sun-moon')).toBe(1);
-  });
-
-  it('is all zeros for an empty list, and for a list that has not arrived', () => {
-    for (const none of [[], undefined, null]) {
-      expect(chipCountsOf(none).every((c) => c.count === 0)).toBe(true);
-    }
   });
 });
 
@@ -499,11 +467,34 @@ describe('buildEntryView — a short run gets a door per day (plan §11.25)', ()
     expect(view.doorNoun).toBe('Coastal spots');
   });
 
-  it('flags a single-day chip today when it is today, and gone when it has passed', () => {
+  it('flags a single-day chip today when it is today', () => {
     expect(buildEntryView(meteor(), '2026-10-21', null, null).dayChips[0])
       .toMatchObject({ today: true, gone: false, live: true });
-    expect(buildEntryView(meteor(), '2026-10-22', null, ['2026-10-21']).dayChips[0])
-      .toMatchObject({ today: false, gone: true, live: false });
+  });
+
+  // A meteor shower stays listed after midnight until its best hours end (meteor-morning-after-plan.md).
+  it('gives a single-day entry that has passed no door at all, and reads it as now', () => {
+    const view = buildEntryView(meteor(), '2026-10-22', null, ['2026-10-21']);
+
+    expect(view).toMatchObject({
+      doorless: true, dayChips: null, doorNoun: null, interactive: false, actionWithheld: false, actionNote: null,
+      inNext4Days: false,
+    });
+    expect(view.rail).toMatchObject({ text: 'Wed 21 Oct', countdown: 'now' });
+  });
+
+  it('keeps the door of a run that has begun, and of anything on a today not yet known', () => {
+    expect(buildEntryView(meteor({ endDate: '2026-10-23' }), '2026-10-22', null, null))
+      .toMatchObject({ doorless: false, doorNoun: 'Dark-sky spots' });
+    expect(buildEntryView(meteor(), '', null, null).doorless).toBe(false);
+  });
+
+  it('groups a shower dated yesterday under its own month', () => {
+    const groups = buildChronology([meteor({ startDate: '2026-12-31', endDate: '2026-12-31' })],
+      '2027-01-01', 'all', null, null);
+
+    expect(groups.map((g) => [g.monthLabel, g.year])).toEqual([['Dec', '2026']]);
+    expect(groups[0].entries[0].rail.countdown).toBe('now');
   });
 
   it('makes a single-day chip live three-valued: unknown live, listed live, unlisted dimmed', () => {

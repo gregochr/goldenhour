@@ -1,18 +1,22 @@
 /**
- * The week's best, as the This week bar names it (docs/engineering/screen-spec.md D3): `Tomorrow sunrise, Crimdon Beach
- * Worth it →` (the day named by `dayNames.js`), from the served Best bet and nothing else.
+ * The week's best, as This week's line names it (docs/engineering/screen-spec.md D3): "Best: tomorrow sunset · Hasty
+ * Bank" (the day named by `dayNames.js`). The window is the served Best bet; the place is that card's own.
  *
  * <p>Nothing here ranks. The window is the card whose served {@code pick.kind} is {@code best} (the server serves
  * at most one, and withholds it from a Lite reader and from an origin that has scoped its region away), found by that
- * flag; the place is the pick's own {@code locationName}; the word is that of the served rating of that place's slot
- * ({@code pickRating}, read in {@code windowFirstCards}), which can sit below the card's best because the pick is the
- * best place of the top-ranked region, not of the week. No slot rating means no word, never a guess from the card.
+ * flag. The place is the card's {@code bestReach}, so the line and the card name one place. No rating is printed beside
+ * a place, so its word can never contradict the card's verdict. With no place (withheld, or nothing in reach) the line
+ * carries the pick's region and the verdict word the card itself prints.
  */
 
 import { eventName } from './dayNames.js';
+import { shortVerdictLabel } from './windowFirstCards.js';
 
 /** A target type's word in the line. */
 const EVENT_WORD = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
+
+/** The leading day words that read in lower case mid-line ("Best: tomorrow sunset"); a date ("Thu 31") keeps its own. */
+const RELATIVE_LEAD = /^(Today|Tomorrow|Tonight)\b/;
 
 /**
  * The week's best window, by the served flag.
@@ -20,9 +24,10 @@ const EVENT_WORD = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
  * @param {Array<object>} cards the strip's descriptors (`buildHeatStripCards`)
  * @param {?Array<string>} forecastDates the days the screen shows; null leaves every card eligible
  * @param {?string} todayStr the UK civil today, for the day name
- * @returns {?{date: string, eventType: string, locationId: ?number, place: string, rating: ?number,
- *   name: string}} what the bar draws, or null when no served Best
- *   pick sits in the four days (Lite, scoped away, none served)
+ * @returns {?{date: string, eventType: string, locationId: ?number, place: ?string,
+ *   region: ?string, word: ?string, name: string}} {@code place}, else {@code region} with the
+ *   card's {@code word}; null when no served Best pick sits in the four days (Lite, scoped away, none served) or there is
+ *   neither a place nor a region to name
  */
 export function weekBestOf(cards, forecastDates, todayStr = null) {
   const pool = Array.isArray(forecastDates)
@@ -33,16 +38,35 @@ export function weekBestOf(cards, forecastDates, todayStr = null) {
   const card = pool.find((c) => c?.pickKind === 'best' && !c.away);
   const eventWord = card ? EVENT_WORD[card.targetType] : null;
   if (!card || !eventWord) return null;
-  const place = card.pickLocationName || card.pickRegion;
-  if (!place) return null;
-  const rating = typeof card.pickRating === 'number' ? card.pickRating : null;
+  const subject = subjectOf(card);
+  if (!subject) return null;
+  // The window's own card label ("Tonight sunset", "Tomorrow sunrise", "Thu 17 sunset"): one name per window.
+  const label = card.label || eventName(card.date, eventWord, todayStr);
   return {
     date: card.date,
     eventType: card.targetType,
-    locationId: card.pickLocationId ?? null,
-    place,
-    rating,
-    // The window's own card label ("Tonight sunset", "Tomorrow sunrise", "Thu 17 sunset"): one name per window.
-    name: card.label || eventName(card.date, eventWord, todayStr),
+    ...subject,
+    name: label.replace(RELATIVE_LEAD, (word) => word.toLowerCase()),
+  };
+}
+
+/**
+ * What the line names on that card: its own best place, else the pick's region with the word the card
+ * prints, else nothing.
+ *
+ * @param {object} card the served Best bet's card
+ * @returns {?{locationId: ?number, place: ?string, region: ?string, word: ?string}}
+ */
+function subjectOf(card) {
+  const spot = card.bestReach;
+  if (spot) {
+    return { locationId: spot.locationId ?? null, place: spot.locationName, region: null, word: null };
+  }
+  if (!card.pickRegion) return null;
+  return {
+    locationId: null,
+    place: null,
+    region: card.pickRegion,
+    word: shortVerdictLabel(card.verdict, card.verdictLabel) ?? null,
   };
 }

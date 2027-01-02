@@ -155,7 +155,13 @@ describe('scoresClash', () => {
     ['Poor with no scores', 2, null, null, false],
     ['Worth it with both Weak', 4, 54, 54, true],
     ['Standout with both Weak', 5, 10, 10, true],
-    ['Worth it with one Moderate', 4, 55, 54, false],
+    ['Worth it with a Moderate Red Sky and a Weak Golden Hour', 4, 55, 54, true],
+    ['Worth it with a Weak Red Sky and a Moderate Golden Hour', 4, 52, 60, true],
+    ['Standout with Weak and Moderate', 5, 60, 40, true],
+    ['Worth it with both Moderate', 4, 60, 60, false],
+    ['Worth it with a Strong Red Sky and a Weak Golden Hour', 4, 72, 10, false],
+    ['Worth it with a Weak Red Sky and a Strong Golden Hour', 5, 10, 74, false],
+    ['Maybe with Weak and Moderate', 3, 52, 60, false],
     ['Worth it with one score missing', 4, 20, null, false],
     ['Maybe, whatever the words', 3, 90, 10, false],
     ['no rating', null, 90, 90, false],
@@ -178,7 +184,6 @@ describe('tideReason', () => {
 
   it.each([
     ['inland', { coastal: false }],
-    ['a bluebell place, whose stars the bluebells can move', { locationType: ['SEASCAPE', 'BLUEBELL'] }],
     ['no fact', { fact: null }],
     ['no sky score', { fact: fact({ skyRating: null }) }],
     ['a slot a payload apart from the printed star', { fact: fact({ slotRating: 4 }) }],
@@ -248,6 +253,42 @@ describe('the words around a window', () => {
     );
     expect(merged.entries).toEqual([{ type: 'KING_TIDE', label: 'King tide', detail: 'HW on the light' }]);
     expect(merged.extraMarks.map((m) => m.type)).toEqual(['MIST']);
+  });
+
+  const kind = (type, detail = null) => ({ type, name: type, detail });
+  const family = (type, kinds) => ({
+    type, name: type, detail: null, icon: kinds[0].type, kinds,
+  });
+  const badge = (type) => ({ type, label: `${type} badge` });
+  const snow = () => family('SNOW', [kind('SNOW_FRESH', '4 cm lying'), kind('SNOW_TOPS', 'above 600 m')]);
+
+  it('a family mark gives a named kind\'s detail to its badge and keeps the other kinds only', () => {
+    const merged = mergeTopics([badge('SNOW_FRESH')], [snow()]);
+    expect(merged.entries).toEqual([{ type: 'SNOW_FRESH', label: 'SNOW_FRESH badge', detail: '4 cm lying' }]);
+    expect(merged.extraMarks).toEqual([family('SNOW', [kind('SNOW_FRESH', '4 cm lying'), kind('SNOW_TOPS', 'above 600 m')])]
+      .map((m) => ({ ...m, kinds: [kind('SNOW_TOPS', 'above 600 m')] })));
+  });
+
+  it('a family mark whose every kind a badge names adds nothing of its own (the tops)', () => {
+    const merged = mergeTopics([badge('SNOW_TOPS')], [family('SNOW', [kind('SNOW_TOPS', 'above 600 m')])]);
+    expect(merged.entries).toEqual([{ type: 'SNOW_TOPS', label: 'SNOW_TOPS badge', detail: 'above 600 m' }]);
+    expect(merged.extraMarks).toEqual([]);
+  });
+
+  it('a MIST badge takes the mist kind\'s detail, not the family mark that shares its name', () => {
+    const merged = mergeTopics([badge('MIST')], [family('MIST', [kind('MIST', 'valley mist')])]);
+    expect(merged.entries).toEqual([{ type: 'MIST', label: 'MIST badge', detail: 'valley mist' }]);
+    expect(merged.extraMarks).toEqual([]);
+  });
+
+  it('a MIST badge leaves an unnamed SEA_MIST kind under the family mark', () => {
+    const merged = mergeTopics([badge('MIST')], [family('MIST', [kind('MIST', 'valley mist'), kind('SEA_MIST', 'haar')])]);
+    expect(merged.entries[0].detail).toBe('valley mist');
+    expect(merged.extraMarks.map((m) => m.kinds)).toEqual([[kind('SEA_MIST', 'haar')]]);
+  });
+
+  it('with no badge the family mark is kept whole', () => {
+    expect(mergeTopics([], [snow()])).toEqual({ entries: [], extraMarks: [snow()] });
   });
 });
 

@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service.evaluation;
 
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -13,7 +12,6 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellEvaluation;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.ModelUsage;
@@ -27,15 +25,14 @@ import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.entity.BatchState;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
-import com.gregochr.goldenhour.entity.InversionDetails;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
+import com.gregochr.goldenhour.repository.SlotAtmosphereRepository;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.ForecastDataAugmentor;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.batch.BatchTriggerSource;
 import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler.BatchSuccess;
 import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler.ForecastIdentity;
-import com.gregochr.goldenhour.service.evaluation.visitor.BluebellVisitor;
 import com.gregochr.goldenhour.service.evaluation.visitor.ComponentScore;
 import com.gregochr.goldenhour.service.evaluation.visitor.RatingCombiner;
 import com.gregochr.goldenhour.service.evaluation.visitor.WoodlandVisitor;
@@ -59,7 +56,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,6 +104,10 @@ class ForecastResultHandlerTest {
     private ForecastEvaluationRepository forecastEvaluationRepository;
     @Mock
     private SupersedingDispositionService supersedingDispositionService;
+    @Mock
+    private SlotAtmosphereRepository slotAtmosphereRepository;
+
+    private final WeakScoresCapProperties weakScoresCapProperties = new WeakScoresCapProperties();
 
     private ForecastResultHandler handler;
 
@@ -117,11 +117,12 @@ class ForecastResultHandlerTest {
                 briefingEvaluationService,
                 jobRunService, objectMapper,
                 new RatingCombiner(List.of(
-                        new SkyVisitor(), new TideVisitor(), new BluebellVisitor(),
+                        new SkyVisitor(), new TideVisitor(),
                         new WoodlandVisitor())),
                 forecastDataAugmentor, forecastScoreWriter, parser,
                 forecastEvaluationRepository, supersedingDispositionService, CLOCK,
-                new AppBuild(BUILD));
+                new AppBuild(BUILD),
+                new WeakScoresCap(weakScoresCapProperties, slotAtmosphereRepository));
     }
 
     @Test
@@ -198,6 +199,8 @@ class ForecastResultHandlerTest {
             + "agreeing with the cached_evaluation write")
     void parseBatchResponse_withEvalRowId_scoresRowInPlaceMatchingCacheWrite() {
         LocationEntity location = locationWithRegion(42L, "Castlerigg", "Lake District");
+        location.setElevationMetres(200);
+        location.setOverlooksWater(true);
         ForecastIdentity identity = new ForecastIdentity(42L, DATE, SUNRISE, 777L);
         ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
                 "fc-42-2026-04-16-SUNRISE-r777",
@@ -219,10 +222,8 @@ class ForecastResultHandlerTest {
                 .id(777L)
                 .forecastRunAt(submittedAt)
                 .batchState(BatchState.PENDING)
-                // Mimics PENDING-insert-time state for an inversion-eligible location: the
-                // embeddable already exists (InversionDetails.from gated on the real
-                // AtmosphericData at insert time), with placeholder null score/potential.
-                .inversion(InversionDetails.builder().score(null).potential(null).build())
+                // As production reloads it: the PENDING row's all-null embeddable is null.
+                .inversion(null)
                 .build();
         when(forecastEvaluationRepository.findById(777L)).thenReturn(Optional.of(pendingRow));
 
@@ -344,19 +345,18 @@ class ForecastResultHandlerTest {
     }
 
     @Test
-    @DisplayName("R5: an inversion-ineligible row's null embeddable stays null — never fabricated "
-            + "from Claude's inversion fields alone")
+    @DisplayName("R5: an inversion-ineligible location's stray inversion echo is not stored")
     void parseBatchResponse_withEvalRowId_inversionIneligible_embeddableStaysNull() {
         LocationEntity location = locationWithRegion(44L, "Grasmere", "Lake District");
+        location.setElevationMetres(199);
+        location.setOverlooksWater(true);
         ForecastIdentity identity = new ForecastIdentity(44L, DATE, SUNRISE, 779L);
         ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
                 "fc-44-2026-04-16-SUNRISE-r779",
                 "{\"rating\":3,\"fiery_sky\":50,\"golden_hour\":45,\"summary\":\"X\"}",
                 new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU);
-        // Claude's response happens to carry inversion fields (a malformed/unexpected reply, or a
-        // location misclassified upstream), but the PENDING row's own eligibility — fixed at
-        // insert time from the real AtmosphericData, which this test never gave an inversion
-        // score — says otherwise: the embeddable is null. It must stay null.
+        // Claude's output schema offers the inversion fields for every location, so an ineligible
+        // one can echo them. The location's own eligibility decides: nothing is stored.
         when(parser.parseEvaluationWithMetadata(outcome.rawText(), objectMapper))
                 .thenReturn(new SunsetEvaluationParser.ParseResult(
                         new SunsetEvaluation(3, 50, 45, "X",
@@ -534,28 +534,6 @@ class ForecastResultHandlerTest {
     }
 
     @Test
-    @DisplayName("a bluebell batch response whose identity carries forced=true (a WOODLAND-"
-            + "exposure or OPEN_FELL candidate the collector force-evaluated) stamps the result "
-            + "forced")
-    void parseBluebellBatchResponse_identityForced_stampsResultForced() {
-        LocationEntity location = canopyLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null, true);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE-f",
-                "{\"rating\":4,\"summary\":\"Blooming\"}",
-                new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Blooming", null));
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(
-                location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
-
-        assertThat(result).isPresent();
-        assertThat(result.get().result().forced()).isTrue();
-    }
-
-    @Test
     @DisplayName("a woodland batch response whose identity carries forced=true stamps the result "
             + "forced")
     void parseWoodlandBatchResponse_identityForced_stampsResultForced() {
@@ -578,7 +556,7 @@ class ForecastResultHandlerTest {
 
     @Test
     @DisplayName("parseWoodlandBatchResponse: woodland rating stands alone and is filed under "
-            + "WOODLAND, not BLUEBELL")
+            + "WOODLAND")
     void parseWoodlandBatchResponse_filesUnderWoodlandType() {
         LocationEntity location = canopyLocation(53L, "Bluebell Wood", "Lake District");
         ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
@@ -607,8 +585,7 @@ class ForecastResultHandlerTest {
         assertThat(r.summary()).isEqualTo("Mist through the trunks with a low sun.");
         assertThat(r.headline()).isEqualTo("Shafts through the beeches");
 
-        // Provenance is the point: this location is ALSO typed BLUEBELL, so filing the component
-        // under BLUEBELL would look right and make the two subjects indistinguishable.
+        // Provenance is the point: the component is filed under the woodland product, not the sky one.
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<ComponentScore>> captor = ArgumentCaptor.forClass(List.class);
         verify(forecastScoreWriter).writeComponents(
@@ -637,195 +614,6 @@ class ForecastResultHandlerTest {
                 ResultContext.forBatch(99L, "msgbatch_wd", BatchTriggerSource.SCHEDULED)))
                 .isEmpty();
         verify(forecastScoreWriter, never()).writeComponents(any(), any(), any(), anyList(), any());
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: woodland → bluebell IS the rating, no sky scores, "
-            + "BLUEBELL component dual-written")
-    void parseBluebellBatchResponse_woodland_bluebellIsRating() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE",
-                "{\"rating\":4,\"summary\":\"Bright still light if they are in flower.\","
-                        + "\"headline\":\"Soft canopy light\"}",
-                new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(
-                        4, "Bright still light if they are in flower.", "Soft canopy light"));
-
-        ResultContext context = ResultContext.forBatch(
-                99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED);
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(
-                location, identity, outcome, context);
-
-        assertThat(result).isPresent();
-        BriefingEvaluationResult r = result.get().result();
-        assertThat(result.get().cacheKey()).isEqualTo("Lake District|2026-04-16|SUNRISE");
-        assertThat(r.locationName()).isEqualTo("Bluebell Wood");
-        assertThat(r.rating()).isEqualTo(4);
-        // No sky scores behind a bluebell-only slot.
-        assertThat(r.fierySkyPotential()).isNull();
-        assertThat(r.goldenHourPotential()).isNull();
-        assertThat(r.summary()).isEqualTo("Bright still light if they are in flower.");
-        assertThat(r.headline()).isEqualTo("Soft canopy light");
-
-        // Dual-write persists ONLY the BLUEBELL component (writeComponents, not write).
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<ComponentScore>> captor = ArgumentCaptor.forClass(List.class);
-        verify(forecastScoreWriter).writeComponents(
-                eq(location), eq(DATE), eq(SUNRISE), captor.capture(), eq(null));
-        assertThat(captor.getValue())
-                .singleElement()
-                .satisfies(c -> {
-                    assertThat(c.type()).isEqualTo(ForecastType.BLUEBELL);
-                    assertThat(c.score()).isEqualTo(4);
-                });
-        verify(forecastScoreWriter, never()).write(any(), any(), any(), any(), anyList(), any());
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: coastal OPEN_FELL with the sky side already cached "
-            + "does NOT re-derive tide — recombineBluebell folds tide in via that sky rating; "
-            + "re-deriving it here would double-count it")
-    void parseBluebellBatchResponse_coastalOpenFell_skyAlreadyCached_doesNotDeriveTide() {
-        LocationEntity location = coastalOpenFellBluebellLocation(55L, "Rannerdale", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(55L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-55-2026-04-16-SUNRISE",
-                "{\"rating\":5,\"summary\":\"Golden light rakes the slope.\","
-                        + "\"headline\":\"Raking fell light\"}",
-                new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(
-                        5, "Golden light rakes the slope.", "Raking fell light"));
-        // The paired sky task's own batch already completed and flushed — the same signal
-        // recombineBluebell itself keys on (a non-null fierySkyPotential).
-        when(briefingEvaluationService.getCachedScores("Lake District", DATE, SUNRISE))
-                .thenReturn(Map.of("Rannerdale",
-                        new BriefingEvaluationResult("Rannerdale", 3, 60, 55, "Broken cloud")));
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(
-                location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED));
-
-        assertThat(result).isPresent();
-        // Bluebell alone (5), NOT averaged with a re-derived tide score here — that averaging
-        // happens once, at merge time, against the paired sky task's own sky+tide rating.
-        assertThat(result.get().result().rating()).isEqualTo(5);
-        // ⚠️ The rating assertion above is NOT load-bearing on its own: Mockito's default
-        // Optional-returning answer makes an unstubbed deriveTideContext(...) also yield
-        // Optional.empty(), so the rating would still read 5 even if the bug reappeared and this
-        // method re-derived tide again. The never() verification below is the actual regression
-        // guard — do not drop it.
-        verify(forecastDataAugmentor, never()).deriveTideContext(any(), any(), any());
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<ComponentScore>> captor = ArgumentCaptor.forClass(List.class);
-        verify(forecastScoreWriter).writeComponents(
-                eq(location), eq(DATE), eq(SUNRISE), captor.capture(), eq(null));
-        // Only the BLUEBELL component is recorded here — no TIDAL row, since it is already
-        // recorded (at the same forecast_score component key) by the paired sky combine.
-        assertThat(captor.getValue())
-                .singleElement()
-                .satisfies(c -> assertThat(c.type()).isEqualTo(ForecastType.BLUEBELL));
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: coastal OPEN_FELL with NO sky entry cached yet "
-            + "(race, or the paired sky task failed) DOES derive tide — the only signal available "
-            + "this cycle; dropping it would silently overrate a misaligned-tide coastal slot")
-    void parseBluebellBatchResponse_coastalOpenFell_noSkyEntryYet_derivesTideAsFallback() {
-        LocationEntity location = coastalOpenFellBluebellLocation(57L, "St Bees", "Cumbria Coast");
-        ForecastIdentity identity = new ForecastIdentity(57L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-57-2026-04-16-SUNRISE",
-                "{\"rating\":5,\"summary\":\"Golden light rakes the slope.\","
-                        + "\"headline\":\"Raking fell light\"}",
-                new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(
-                        5, "Golden light rakes the slope.", "Raking fell light"));
-        // No stub for getCachedScores — Mockito's default answer for a Map-returning method is
-        // an empty map, exactly matching "the sky task has not been cached yet" (whether it is
-        // still in flight, or has already failed permanently this cycle).
-        when(forecastDataAugmentor.deriveTideContext(location, DATE, SUNRISE))
-                .thenReturn(Optional.of(tideContext(false, false, LunarTideType.REGULAR_TIDE)));
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(
-                location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED));
-
-        assertThat(result).isPresent();
-        // avg(tide 1 [misaligned], bluebell 5) = 3 — tide contributes exactly once, as the sole
-        // fallback signal for a cycle where no sky rating is available to blend with instead.
-        assertThat(result.get().result().rating()).isEqualTo(3);
-        verify(forecastDataAugmentor).deriveTideContext(location, DATE, SUNRISE);
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<ComponentScore>> captor = ArgumentCaptor.forClass(List.class);
-        verify(forecastScoreWriter).writeComponents(
-                eq(location), eq(DATE), eq(SUNRISE), captor.capture(), eq(null));
-        assertThat(captor.getValue())
-                .extracting(ComponentScore::type)
-                .containsExactlyInAnyOrder(ForecastType.BLUEBELL, ForecastType.TIDAL);
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: coastal WOODLAND still derives tide — harmless to "
-            + "the rating (bluebell alone) and needed for the TIDAL forecast_score audit row, "
-            + "since an in-season WOODLAND site has no sky call to write it otherwise")
-    void parseBluebellBatchResponse_coastalWoodland_stillDerivesTide() {
-        LocationEntity location = coastalWoodlandBluebellLocation(56L, "Coastal Wood", "Northumberland");
-        ForecastIdentity identity = new ForecastIdentity(56L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-56-2026-04-16-SUNRISE",
-                "{\"rating\":4,\"summary\":\"Bright still light.\",\"headline\":\"Soft light\"}",
-                new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
-        when(forecastDataAugmentor.deriveTideContext(location, DATE, SUNRISE))
-                .thenReturn(Optional.of(tideContext(true, false, LunarTideType.REGULAR_TIDE)));
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(
-                location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED));
-
-        assertThat(result).isPresent();
-        // WOODLAND: bluebell IS the rating regardless of tide (selectRatingPeers excludes TIDAL).
-        assertThat(result.get().result().rating()).isEqualTo(4);
-        verify(forecastDataAugmentor).deriveTideContext(location, DATE, SUNRISE);
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<ComponentScore>> captor = ArgumentCaptor.forClass(List.class);
-        verify(forecastScoreWriter).writeComponents(
-                eq(location), eq(DATE), eq(SUNRISE), captor.capture(), eq(null));
-        // Both components are still RECORDED (Pass 2: every applied component is dual-written) —
-        // only the RATING excludes TIDAL for WOODLAND.
-        assertThat(captor.getValue())
-                .extracting(ComponentScore::type)
-                .containsExactlyInAnyOrder(ForecastType.BLUEBELL, ForecastType.TIDAL);
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: failed outcome → empty + failure log, no combine")
-    void parseBluebellBatchResponse_failedOutcome_returnsEmpty() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.failure(
-                "bb-53-2026-04-16-SUNRISE", "expired", "expired", "request expired");
-
-        ResultContext context = ResultContext.forBatch(
-                99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED);
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(
-                location, identity, outcome, context);
-
-        assertThat(result).isEmpty();
-        verifyNoInteractions(forecastScoreWriter);
     }
 
     @Test
@@ -1000,13 +788,11 @@ class ForecastResultHandlerTest {
                             && event.getFormattedMessage().contains("Castlerigg"));
             // …and it names the consequence. This message read "evaluation proceeds unaffected"
             // until 2026-08-27, which was true of the evaluation and misleading about everything
-            // else: ForecastDtoMapper serves the API's bluebell rating from forecast_score, so a
-            // lost write leaves that slot stale on a surface a reader can see. An operator
+            // else: forecast_score has its own readers, so a lost write leaves that slot stale. An operator
             // grepping ERROR should not have to already know that.
             assertThat(appender.list)
                     .filteredOn(event -> event.getLevel() == Level.ERROR)
-                    .anyMatch(event -> event.getFormattedMessage().contains("stale")
-                            && event.getFormattedMessage().contains("bluebell"));
+                    .anyMatch(event -> event.getFormattedMessage().contains("stale"));
         } finally {
             logger.detachAppender(appender);
         }
@@ -1152,6 +938,124 @@ class ForecastResultHandlerTest {
                         99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
 
         assertThat(result).isPresent();
+    }
+
+    // ── Weak-scores cap ──────────────────────────────────────────────────────
+
+    /** A 4/45/50 batch response for {@code location}, scored against pending row 900 when it exists. */
+    private BriefingEvaluationResult scoreWeak(LocationEntity location, int rating,
+            ForecastEvaluationEntity pendingRow) {
+        ForecastIdentity identity = new ForecastIdentity(location.getId(), DATE, SUNRISE, 900L);
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "fc-weak", "weak", new TokenUsage(500, 200, 0, 1000), EvaluationModel.HAIKU);
+        when(parser.parseEvaluationWithMetadata("weak", objectMapper))
+                .thenReturn(new SunsetEvaluationParser.ParseResult(
+                        new SunsetEvaluation(rating, 45, 50, "sky summary", null, null,
+                                "Fire over the fells", null), false));
+        when(forecastEvaluationRepository.findById(900L)).thenReturn(Optional.ofNullable(pendingRow));
+        return handler.parseBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED))
+                .orElseThrow().result();
+    }
+
+    private static ForecastEvaluationEntity pendingRow() {
+        return ForecastEvaluationEntity.builder()
+                .id(900L)
+                .forecastRunAt(LocalDateTime.of(2026, 4, 16, 3, 0))
+                .batchState(BatchState.PENDING)
+                .skyRatingUncapped(5)
+                .build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ComponentScore> writtenComponents(SunsetEvaluation expected) {
+        ArgumentCaptor<List<ComponentScore>> components = ArgumentCaptor.forClass(List.class);
+        verify(forecastScoreWriter).write(any(), eq(DATE), eq(SUNRISE), eq(expected), components.capture(), any());
+        return components.getValue();
+    }
+
+    @Test
+    @DisplayName("cap: an inland 4 star sky with both scores Weak is 3 in the cache, the row and forecast_score, "
+            + "with no headline and Claude's 4 kept on the row")
+    void weakScoresCap_inland_allSinksCapped() {
+        ForecastEvaluationEntity row = pendingRow();
+
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 4, row);
+
+        assertThat(result.rating()).isEqualTo(3);
+        assertThat(result.skyRating()).isEqualTo(3);
+        assertThat(result.headline()).isNull();
+        assertThat(result.summary()).isEqualTo("sky summary");
+        assertThat(row.getRating()).isEqualTo(3);
+        assertThat(row.getSkyRating()).isEqualTo(3);
+        assertThat(row.getHeadline()).isNull();
+        assertThat(row.getSkyRatingUncapped()).isEqualTo(4);
+        assertThat(writtenComponents(new SunsetEvaluation(3, 45, 50, "sky summary")))
+                .extracting(ComponentScore::type, ComponentScore::score)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(ForecastType.SKY, 3));
+    }
+
+    @Test
+    @DisplayName("cap: a spring tide cannot lift a capped coastal sky back to Worth it")
+    void weakScoresCap_coastalSpringTide_stays3() {
+        LocationEntity location = coastalLocation(50L, "Berwick", "Northumberland");
+        when(forecastDataAugmentor.deriveTideContext(location, DATE, SUNRISE))
+                .thenReturn(Optional.of(tideContext(true, true, LunarTideType.SPRING_TIDE)));
+
+        BriefingEvaluationResult result = scoreWeak(location, 4, pendingRow());
+
+        assertThat(result.rating()).isEqualTo(3);
+        assertThat(result.skyRating()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("cap: an uncapped result clears a stale sky_rating_uncapped and keeps its headline")
+    void weakScoresCap_notCapped_clearsUncapped() {
+        ForecastEvaluationEntity row = pendingRow();
+
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 3, row);
+
+        assertThat(result.rating()).isEqualTo(3);
+        assertThat(result.headline()).isEqualTo("Fire over the fells");
+        assertThat(row.getSkyRatingUncapped()).isNull();
+    }
+
+    @Test
+    @DisplayName("cap: a result with no evaluation row is still capped")
+    void weakScoresCap_noEvaluationRow_stillCaps() {
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 5, null);
+
+        assertThat(result.rating()).isEqualTo(3);
+        verify(forecastEvaluationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("cap: switched off, Claude's star, headline and null uncapped are kept")
+    void weakScoresCap_switchedOff_changesNothing() {
+        weakScoresCapProperties.setEnabled(false);
+        ForecastEvaluationEntity row = pendingRow();
+
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 4, row);
+
+        assertThat(result.rating()).isEqualTo(4);
+        assertThat(result.headline()).isEqualTo("Fire over the fells");
+        assertThat(row.getRating()).isEqualTo(4);
+        assertThat(row.getSkyRatingUncapped()).isNull();
+        verifyNoInteractions(slotAtmosphereRepository);
+    }
+
+    @Test
+    @DisplayName("cap: an out-of-range raw rating is still rejected, never turned into 3")
+    void weakScoresCap_outOfRangeRating_stillRejected() {
+        BriefingEvaluationResult result = scoreWeak(
+                locationWithRegion(42L, "Castlerigg", "Lake District"), 7, null);
+
+        assertThat(result.rating()).isNull();
+        verifyNoInteractions(slotAtmosphereRepository);
     }
 
     // ── v2.13.2: sky-tide decomposition ──────────────────────────────────────
@@ -1453,19 +1357,6 @@ class ForecastResultHandlerTest {
     }
 
     @Test
-    @DisplayName("mergeBluebellCacheKey hands results and the per-location exposures to mergeBluebellFromBatch")
-    void mergeBluebellCacheKey_delegates() {
-        List<BriefingEvaluationResult> results = List.of(
-                new BriefingEvaluationResult("Bluebell Wood", 4, null, null, "X", null, null, null));
-        Map<String, BluebellExposure> exposures = Map.of("Bluebell Wood", BluebellExposure.OPEN_FELL);
-
-        handler.mergeBluebellCacheKey("Lake District|2026-04-16|SUNRISE", results, exposures);
-
-        verify(briefingEvaluationService).mergeBluebellFromBatch(
-                "Lake District|2026-04-16|SUNRISE", results, exposures);
-    }
-
-    @Test
     @DisplayName("mergeWoodlandCacheKey hands the canopy results to mergeWoodlandFromBatch")
     void mergeWoodlandCacheKey_delegates() {
         List<BriefingEvaluationResult> results = List.of(
@@ -1646,160 +1537,6 @@ class ForecastResultHandlerTest {
         verifyNoInteractions(forecastDataAugmentor);
     }
 
-    // ── bluebell batch: failures and the dual-write gate ──────────────────────
-
-    private static String bluebellJson() {
-        return "{\"rating\":4,\"summary\":\"Bright still light.\",\"headline\":\"Soft light\"}";
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: a parser failure yields empty and logs a PARSE_FAILED row")
-    void parseBluebellBatchResponse_parserThrows_returnsEmptyAndLogsParseError() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", "garbage", new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation("garbage", objectMapper))
-                .thenThrow(new IllegalArgumentException("bad json"));
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED));
-
-        assertThat(result).isEmpty();
-        verify(jobRunService).logBatchResult(
-                eq(99L), eq("msgbatch_bb"), eq("bb-53-2026-04-16-SUNRISE"),
-                eq(new CallOutcome(false, "bad json", "parse_error")),
-                eq(ModelUsage.batch(null, null, null)),
-                eq(new TargetEvent(DATE, SUNRISE)), eq(null));
-        verifyNoInteractions(forecastScoreWriter);
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: a response with no rating is dropped, not defaulted")
-    void parseBluebellBatchResponse_missingRating_returnsEmpty() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", "{\"summary\":\"none\"}",
-                new TokenUsage(300, 80, 0, 900), EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(null, "none", null));
-
-        assertThat(handler.parseBluebellBatchResponse(location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED))).isEmpty();
-        // never(): no component row may be written at all, whatever its arguments.
-        verify(forecastScoreWriter, never()).writeComponents(any(), any(), any(), anyList(), any());
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: no context and no model still parses, with nothing logged")
-    void parseBluebellBatchResponse_noContextNoModel_stillParses() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900), null);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
-
-        Optional<BatchSuccess> result =
-                handler.parseBluebellBatchResponse(location, identity, outcome, null);
-
-        assertThat(result.orElseThrow().result().rating()).isEqualTo(4);
-        verifyNoInteractions(jobRunService);
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: a location with no region files under its own name")
-    void parseBluebellBatchResponse_noRegion_usesLocationName() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        location.setRegion(null);
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED));
-
-        assertThat(result.orElseThrow().cacheKey()).isEqualTo("Bluebell Wood|2026-04-16|SUNRISE");
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: a coastal site with a null tide-type set derives no tide")
-    void parseBluebellBatchResponse_nullTideTypes_noTideDerived() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        location.setTideType(null);
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
-
-        handler.parseBluebellBatchResponse(location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED));
-
-        verifyNoInteractions(forecastDataAugmentor);
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: a response reported superseded writes no forecast_score component")
-    void parseBluebellBatchResponse_superseded_noComponentWrite() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
-        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
-        when(supersedingDispositionService.isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt))
-                .thenReturn(true);
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", null, submittedAt, BatchTriggerSource.SCHEDULED));
-
-        assertThat(result.orElseThrow().result().rating()).isEqualTo(4);
-        // never(): a superseded response writes no component row, whatever its arguments.
-        verify(forecastScoreWriter, never()).writeComponents(any(), any(), any(), anyList(), any());
-    }
-
-    @Test
-    @DisplayName("parseBluebellBatchResponse: a failing component dual-write is isolated and logged at ERROR")
-    void parseBluebellBatchResponse_dualWriteThrows_evaluationProceedsAndLogsError() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
-        doThrow(new RuntimeException("DB down")).when(forecastScoreWriter)
-                .writeComponents(eq(location), eq(DATE), eq(SUNRISE),
-                        singleComponent(ForecastType.BLUEBELL, 4), eq(null));
-
-        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
-                LoggerFactory.getLogger(ForecastResultHandler.class);
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        appender.start();
-        logger.addAppender(appender);
-        try {
-            Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(
-                    location, identity, outcome,
-                    ResultContext.forBatch(99L, "msgbatch_bb", BatchTriggerSource.SCHEDULED));
-
-            assertThat(result.orElseThrow().result().rating()).isEqualTo(4);
-            assertThat(appender.list).anyMatch(event -> event.getLevel() == Level.ERROR
-                    && event.getFormattedMessage().contains("bluebell dual-write FAILED")
-                    && event.getFormattedMessage().contains("Bluebell Wood"));
-        } finally {
-            logger.detachAppender(appender);
-        }
-    }
-
     // ── woodland batch: failures, absent context, the dual-write gate ──────────
 
     /** Matches a component list holding exactly one component of the given lane type and score. */
@@ -1957,44 +1694,14 @@ class ForecastResultHandlerTest {
         return loc;
     }
 
-    private LocationEntity woodlandBluebellLocation(long id, String name, String regionName) {
-        LocationEntity loc = locationWithRegion(id, name, regionName);
-        loc.setLocationType(java.util.Set.of(LocationType.BLUEBELL));
-        loc.setBluebellExposure(BluebellExposure.WOODLAND);
-        return loc;
-    }
-
-    /** A coastal, OPEN_FELL-exposure bluebell site (e.g. Rannerdale Knotts, were it coastal). */
-    private LocationEntity coastalOpenFellBluebellLocation(long id, String name, String regionName) {
-        LocationEntity loc = locationWithRegion(id, name, regionName);
-        loc.setTideType(java.util.Set.of(TideType.HIGH));
-        loc.setLocationType(java.util.Set.of(LocationType.BLUEBELL));
-        loc.setBluebellExposure(BluebellExposure.OPEN_FELL);
-        return loc;
-    }
-
     /**
-     * A coastal, WOODLAND-exposure bluebell site — no production example today, but legal data.
-     * Carries both {@link LocationType#WOODLAND} and {@link LocationType#BLUEBELL}, matching the
-     * shape every real canopy site has (see {@link #canopyLocation}).
-     */
-    private LocationEntity coastalWoodlandBluebellLocation(long id, String name, String regionName) {
-        LocationEntity loc = locationWithRegion(id, name, regionName);
-        loc.setTideType(java.util.Set.of(TideType.HIGH));
-        loc.setLocationType(java.util.Set.of(LocationType.WOODLAND, LocationType.BLUEBELL));
-        loc.setBluebellExposure(BluebellExposure.WOODLAND);
-        return loc;
-    }
-
-    /**
-     * The production shape of a wood: typed WOODLAND <em>and</em> BLUEBELL, with no sky type. All
+     * The production shape of a wood: typed WOODLAND, with no sky type. All
      * 15 real canopy sites look like this, which is why {@code isWoodlandOnly()} is true for them
      * and both canopy visitors apply.
      */
     private LocationEntity canopyLocation(long id, String name, String regionName) {
         LocationEntity loc = locationWithRegion(id, name, regionName);
-        loc.setLocationType(java.util.Set.of(LocationType.WOODLAND, LocationType.BLUEBELL));
-        loc.setBluebellExposure(BluebellExposure.WOODLAND);
+        loc.setLocationType(java.util.Set.of(LocationType.WOODLAND));
         return loc;
     }
 
@@ -2031,28 +1738,6 @@ class ForecastResultHandlerTest {
 
         assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
         verify(supersedingDispositionService).isSuperseded("Castlerigg", DATE, SUNRISE, submittedAt);
-    }
-
-    @Test
-    @DisplayName("the bluebell lane hands the exact submission instant to the superseding check and stamps "
-            + "it on the result")
-    void parseBluebellBatchResponse_submissionInstant_reachesSupersedingCheckAndResult() {
-        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
-        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900),
-                EvaluationModel.HAIKU);
-        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
-        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
-        when(supersedingDispositionService.isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt))
-                .thenReturn(true);
-
-        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(location, identity, outcome,
-                ResultContext.forBatch(99L, "msgbatch_bb", null, submittedAt, BatchTriggerSource.SCHEDULED));
-
-        assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
-        verify(supersedingDispositionService).isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt);
     }
 
     @Test

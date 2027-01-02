@@ -19,8 +19,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The scoring half of an aurora NOTIFY: filters locations by Bortle class, triages them by cloud
@@ -70,20 +72,23 @@ class AuroraNotifyScorer {
      * Scores viable locations via Claude and caches results (including auto-1★ for
      * weather-rejected locations).
      *
-     * @param level         the alert level of the NOTIFY
-     * @param spaceWeather  the poll's NOAA snapshot
-     * @param triggerType   what drove the NOTIFY
-     * @param tonightWindow tonight's dark window, or {@code null} for a real-time alert
-     * @param triggerKp     the Kp value that drove the NOTIFY: the rest-of-tonight maximum for a
-     *                      forecast alert, the Kp for now for a real-time one
+     * <p>Cloud is judged over tonight's dark hours: for a forecast alert, the rest of the night from
+     * dusk or from now; for a real-time one, the coming hours, cut off at dawn.
+     *
+     * @param level        the alert level of the NOTIFY
+     * @param spaceWeather the poll's NOAA snapshot
+     * @param triggerType  what drove the NOTIFY
+     * @param promptWindow the dark window the Claude prompt prints, or {@code null} for a real-time alert
+     * @param night        tonight's dark window and the poll's instant, given for every trigger
+     * @param triggerKp    the Kp value that drove the NOTIFY: the rest-of-tonight maximum for a
+     *                     forecast alert, the Kp for now for a real-time one
      */
     void scoreAndCache(AlertLevel level, SpaceWeatherData spaceWeather,
-            TriggerType triggerType, TonightWindow tonightWindow, double triggerKp) {
+            TriggerType triggerType, TonightWindow promptWindow, PollNight night, double triggerKp) {
         stateCache.updateTrigger(triggerType, triggerKp);
         int threshold = bortleThreshold(level);
 
-        List<LocationEntity> candidates = locationRepository
-                .findByBortleClassLessThanEqualAndEnabledTrue(threshold);
+        List<LocationEntity> candidates = candidatesFor(level);
 
         if (candidates.isEmpty()) {
             LOG.info("Aurora NOTIFY ({}): no Bortle-eligible locations (threshold={})",
@@ -95,21 +100,71 @@ class AuroraNotifyScorer {
         LOG.info("Aurora NOTIFY ({}): {} candidate location(s) (Bortle ≤ {})",
                 level, candidates.size(), threshold);
 
-        WeatherTriageService.TriageResult triage = weatherTriage.triage(candidates);
+        WeatherTriageService.TriageResult triage = triage(candidates, night, triggerType);
         stateCache.updateLocationCounts(candidates.size(), triage.viable().size());
 
         warnUnsampled(triage, candidates.size());
-        List<AuroraForecastScore> allScores = overcastScores(triage, level);
-
-        if (!triage.viable().isEmpty()) {
-            allScores.addAll(claudeScores(level, spaceWeather, triggerType, tonightWindow, triage));
-        }
+        Scoring scoring = score(level, spaceWeather, triggerType, promptWindow, triage);
+        List<AuroraForecastScore> allScores = new ArrayList<>(scoring.overcast());
+        allScores.addAll(scoring.claude());
 
         stateCache.updateScores(allScores);
 
         int highestStars = allScores.stream().mapToInt(AuroraForecastScore::stars).max().orElse(0);
         LOG.info("Aurora scoring complete: {} location(s) scored, highest={}★",
                 allScores.size(), highestStars);
+    }
+
+    /** The enabled places dark enough (by Bortle class) for a scoring at this level. */
+    List<LocationEntity> candidatesFor(AlertLevel level) {
+        return locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(bortleThreshold(level));
+    }
+
+    /** Cloud triage of {@code candidates} over the hours a scoring for this trigger judges. */
+    WeatherTriageService.TriageResult triage(List<LocationEntity> candidates, PollNight night,
+            TriggerType trigger) {
+        return weatherTriage.triage(candidates, night.triagePeriod(trigger));
+    }
+
+    /**
+     * Works out the scores for a triage, writing nothing: the overcast stand-downs, and Claude's scores for
+     * the viable places (no call when there are none).
+     */
+    Scoring score(AlertLevel level, SpaceWeatherData spaceWeather, TriggerType triggerType,
+            TonightWindow promptWindow, WeatherTriageService.TriageResult triage) {
+        List<AuroraForecastScore> overcast = overcastScores(triage, level);
+        if (triage.viable().isEmpty()) {
+            return new Scoring(overcast, List.of(), false);
+        }
+        Optional<List<AuroraForecastScore>> claude =
+                claudeScores(level, spaceWeather, triggerType, promptWindow, triage);
+        return new Scoring(overcast, claude.orElse(List.of()), claude.isEmpty());
+    }
+
+    /**
+     * The scores a triage yields.
+     *
+     * @param overcast the 1★ stand-downs, in the triage's order
+     * @param claude   Claude's scores for the viable places; empty if it was not called or errored
+     * @param errored  whether Claude was called and did not score
+     */
+    record Scoring(List<AuroraForecastScore> overcast, List<AuroraForecastScore> claude, boolean errored) {
+    }
+
+    /**
+     * The night a poll is scoring, and the instant the poll read.
+     *
+     * @param window tonight's dark window
+     * @param now    the instant of the poll
+     */
+    record PollNight(TonightWindow window, Instant now) {
+
+        /** The hours a scoring for this trigger judges cloud over. */
+        TriagePeriod triagePeriod(TriggerType trigger) {
+            return trigger == TriggerType.REALTIME
+                    ? TriagePeriod.comingHours(now, window.dawn().toInstant())
+                    : TriagePeriod.restOfNight(now, window);
+        }
     }
 
     /** The highest Bortle class a NOTIFY at this level scores: STRONG reaches further than MODERATE. */
@@ -138,7 +193,7 @@ class AuroraNotifyScorer {
         for (LocationEntity rejected : triage.rejected()) {
             int cloud = triage.cloudByLocation().getOrDefault(rejected, 100);
             allScores.add(new AuroraForecastScore(rejected, 1, level, cloud,
-                    "★☆☆☆☆ Completely overcast — aurora obscured by cloud",
+                    AuroraForecastScore.OVERCAST_SUMMARY,
                     "✗ Cloud cover: Overcast every hour of the aurora window\n"
                             + "– Geomagnetic activity: " + level.description()));
         }
@@ -149,10 +204,10 @@ class AuroraNotifyScorer {
      * Claude call for viable locations — routed through EvaluationService for unified observability
      * (api_call_log + job_run rows). Closes the Pass 1 §6 aurora-real-time observability gap.
      *
-     * @return Claude's scores, or an empty list when the evaluation did not score (an errored
-     *         evaluation is logged)
+     * @return Claude's scores, or empty when the evaluation did not score (an errored evaluation is
+     *         logged)
      */
-    private List<AuroraForecastScore> claudeScores(AlertLevel level, SpaceWeatherData spaceWeather,
+    private Optional<List<AuroraForecastScore>> claudeScores(AlertLevel level, SpaceWeatherData spaceWeather,
             TriggerType triggerType, TonightWindow tonightWindow,
             WeatherTriageService.TriageResult triage) {
         EvaluationModel model =
@@ -179,11 +234,11 @@ class AuroraNotifyScorer {
             @SuppressWarnings("unchecked")
             List<AuroraForecastScore> claudeScores =
                     (List<AuroraForecastScore>) rawScores;
-            return claudeScores;
+            return Optional.of(claudeScores);
         } else if (result instanceof EvaluationResult.Errored err) {
             LOG.warn("Aurora {} scoring failed: {}: {}",
                     triggerType, err.errorType(), err.message());
         }
-        return List.of();
+        return Optional.empty();
     }
 }

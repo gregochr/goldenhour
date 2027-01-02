@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.aurora;
 
+import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.model.TonightWindow;
@@ -99,7 +100,8 @@ class NoaaEmptyReplyAlertTest {
         client = new NoaaSwpcClient(builder.build(), PROPERTIES, new ObjectMapper(), clock);
         stateCache = new AuroraStateCache(clock);
         orchestrator = new AuroraOrchestrator(client, weatherTriage, stateCache, locationRepository,
-                PROPERTIES, evaluationService, modelSelectionService, snapshotStore, clock);
+                PROPERTIES, evaluationService, modelSelectionService, snapshotStore,
+                new AuroraNightWindows(new SolarService()), clock);
     }
 
     @ParameterizedTest(name = "{0} then {2}")
@@ -243,7 +245,8 @@ class NoaaEmptyReplyAlertTest {
         // The restarted server: nothing kept, the alert restored.
         NoaaSwpcClient restarted = new NoaaSwpcClient(builder.build(), PROPERTIES, new ObjectMapper(), clock);
         AuroraOrchestrator after = new AuroraOrchestrator(restarted, weatherTriage, stateCache,
-                locationRepository, PROPERTIES, evaluationService, modelSelectionService, snapshotStore, clock);
+                locationRepository, PROPERTIES, evaluationService, modelSelectionService, snapshotStore,
+                new AuroraNightWindows(new SolarService()), clock);
         restarted.fetchKp();
         restarted.fetchKpForecast();
         restarted.getOrRefreshAsyncOvation();

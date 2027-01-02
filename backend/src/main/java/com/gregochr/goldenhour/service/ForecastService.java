@@ -12,6 +12,7 @@ import com.gregochr.goldenhour.entity.TideDetails;
 import com.gregochr.goldenhour.entity.TriageDetails;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.LowCloudBlendDetails;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.exception.WeatherDataFetchException;
@@ -23,6 +24,8 @@ import com.gregochr.goldenhour.model.InversionV2Result;
 import com.gregochr.goldenhour.model.ForecastRequest;
 import com.gregochr.goldenhour.model.LocationTaskEvent;
 import com.gregochr.goldenhour.model.LocationTaskState;
+import com.gregochr.goldenhour.model.LowCloudBlendRecord;
+import com.gregochr.goldenhour.model.LowCloudBlendSettings;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.model.TriageReason;
@@ -77,6 +80,7 @@ public class ForecastService {
             slotAtmosphereWriter;
     private final Clock clock;
     private final AppBuild appBuild;
+    private final LowCloudBlendStep lowCloudBlendStep;
 
     /**
      * Constructs a {@code ForecastService} with all required dependencies.
@@ -95,6 +99,8 @@ public class ForecastService {
      *                                {@code Europe/London} by {@link ForecastHorizon}
      * @param appBuild                the running build, stamped on every row that gets a rating or a
      *                                triage reason (V182)
+     * @param lowCloudBlendStep       records what the low-cloud blend said about a slot and, where its
+     *                                day's setting says so, uses it
      */
     public ForecastService(SolarService solarService, OpenMeteoService openMeteoService,
             ForecastDataAugmentor augmentor,
@@ -102,7 +108,7 @@ public class ForecastService {
             ApplicationEventPublisher eventPublisher, WeatherTriageEvaluator weatherTriageEvaluator,
             com.gregochr.goldenhour.service.evaluation.SlotAtmosphereWriter
                     slotAtmosphereWriter,
-            Clock clock, AppBuild appBuild) {
+            Clock clock, AppBuild appBuild, LowCloudBlendStep lowCloudBlendStep) {
         this.solarService = solarService;
         this.openMeteoService = openMeteoService;
         this.augmentor = augmentor;
@@ -112,6 +118,7 @@ public class ForecastService {
         this.slotAtmosphereWriter = slotAtmosphereWriter;
         this.clock = clock;
         this.appBuild = appBuild;
+        this.lowCloudBlendStep = lowCloudBlendStep;
     }
 
     /**
@@ -191,13 +198,104 @@ public class ForecastService {
             LocalDate date, TargetType targetType, Set<TideType> tideTypes,
             EvaluationModel model, JobRunEntity jobRun, PrefetchedInputs prefetched) {
         PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, jobRun);
+        Assembled assembled = assemble(slot, prefetched);
+        return triage(slot, assembled.azimuth(), assembled.data(), assembled.response());
+    }
+
+    /**
+     * As {@link #fetchWeatherAndTriage}, for a retried slot whose first request used the low-cloud
+     * blend (low-cloud-blend-rescue-plan.md §4, low-cloud-blend-all-days-plan.md §3). It is retried
+     * only where that cannot stand it down for lack of the blend; otherwise nothing is triaged and no
+     * row is saved, though the slot's readings are still recorded.
+     *
+     * <p>Today or tomorrow: the blend must be there, with any rescue it calls for applied. Two or three
+     * days ahead: a slot with no blend now is triaged on today's number, unless that number would stand
+     * it down on low cloud. Where the blend answers, triage answers as usual. A prefetched read with no
+     * directional reading (a partly failed cloud pre-fetch) is dropped and the slot read once on demand;
+     * with none there either, the slot is left alone, never rated without it.
+     *
+     * @param location   the location entity
+     * @param date       the target date
+     * @param targetType SUNRISE or SUNSET
+     * @param tideTypes  tide preferences for the location
+     * @param model      evaluation model to use
+     * @param prefetched the retry's prefetched inputs, with the four-model cloud cache, or
+     *                   {@link PrefetchedInputs#NONE} to read on demand, with no blend
+     * @return the pre-evaluation result, or empty when the slot must be left as it was
+     */
+    public Optional<ForecastPreEvalResult> fetchWeatherAndTriageRescued(LocationEntity location,
+            LocalDate date, TargetType targetType, Set<TideType> tideTypes,
+            EvaluationModel model, PrefetchedInputs prefetched) {
+        PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, null);
+        Assembled assembled = assemble(slot, prefetched);
+        if (LowCloudBlendSettings.isFurtherAhead(slot.daysAhead()) && assembled.data().directionalCloud() == null) {
+            assembled = readAgainOnDemand(slot, prefetched);
+        }
+        if (assembled == null || !retryAnswered(assembled.data(), slot.daysAhead())) {
+            return Optional.empty();
+        }
+        return Optional.of(triage(slot, assembled.azimuth(), assembled.data(), assembled.response()));
+    }
+
+    /**
+     * The one on-demand read of a further-ahead retried slot whose prefetched read had no directional
+     * reading.
+     *
+     * @return the read, or {@code null} when the first read was already on demand, this one fails or it
+     *         has no directional reading either
+     */
+    private Assembled readAgainOnDemand(PreEvalSlot slot, PrefetchedInputs first) {
+        if (PrefetchedInputs.NONE.equals(first)) {
+            return null;
+        }
+        try {
+            Assembled again = assemble(slot, PrefetchedInputs.NONE);
+            return again.data().directionalCloud() == null ? null : again;
+        } catch (WeatherDataFetchException e) {
+            // Caught so that the caller does not try the on-demand read a second time.
+            LOG.warn("On-demand re-read of {} failed: {}", slot.taskKey(), e.getMessage());
+            return null;
+        }
+    }
+
+    /** Whether a retried slot that used the blend may be triaged on what has now been read. */
+    private boolean retryAnswered(AtmosphericData data, int daysAhead) {
+        if (LowCloudBlendSettings.isFurtherAhead(daysAhead)) {
+            return usedBlend(data) || !weatherTriageEvaluator.refusesLowCloud(data, daysAhead);
+        }
+        LowCloudBlendRecord blend = data.lowCloudBlend();
+        if (blend == null || blend.blendSolarLowCloud() == null) {
+            return false;
+        }
+        return !Boolean.TRUE.equals(blend.rescue()) || usedBlend(data);
+    }
+
+    /** {@link LowCloudBlendRecord#usedBlend} for data that has been through the blend step. */
+    private static boolean usedBlend(AtmosphericData data) {
+        LowCloudBlendRecord blend = data.lowCloudBlend();
+        return blend != null && LowCloudBlendRecord.usedBlend(blend.used(), blend.rescue(),
+                data.directionalCloud().solarLowCloudPercent(), blend.metSolarLowCloud());
+    }
+
+    /** Fetches and assembles the slot's data, records its readings and applies the blend step. */
+    private Assembled assemble(PreEvalSlot slot, PrefetchedInputs prefetched) {
         WeatherExtractionResult extraction = fetchWeather(slot, prefetched.weather());
-        int azimuth = targetType == TargetType.SUNRISE
-                ? solarService.sunriseAzimuthDeg(slot.lat(), slot.lon(), date)
-                : solarService.sunsetAzimuthDeg(slot.lat(), slot.lon(), date);
-        AtmosphericData forecastData = augment(slot, azimuth, extraction, prefetched);
-        recordReading(slot, forecastData);
-        return triage(slot, azimuth, forecastData, extraction.forecastResponse());
+        int azimuth = slot.targetType() == TargetType.SUNRISE
+                ? solarService.sunriseAzimuthDeg(slot.lat(), slot.lon(), slot.date())
+                : solarService.sunsetAzimuthDeg(slot.lat(), slot.lon(), slot.date());
+        // Read once: the cloud approach and the blend's upwind point must agree on "now".
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        ForecastDataAugmentor.SolarPoint sunPoint = new ForecastDataAugmentor.SolarPoint(
+                slot.lat(), slot.lon(), azimuth, slot.eventTime());
+        AtmosphericData augmented = augment(slot, sunPoint, now, extraction, prefetched);
+        recordReading(slot, augmented);
+        AtmosphericData data = lowCloudBlendStep.apply(augmented, slot.location(), slot.daysAhead(),
+                sunPoint, now, prefetched.cloudCache());
+        return new Assembled(azimuth, data, extraction.forecastResponse());
+    }
+
+    /** One slot's assembled data, with the solar azimuth and the forecast response behind it. */
+    private record Assembled(int azimuth, AtmosphericData data, OpenMeteoForecastResponse response) {
     }
 
     /** Computes the per-call context once: horizon, task key, run id and the solar event time. */
@@ -260,9 +358,9 @@ public class ForecastService {
         return extraction;
     }
 
-    /** Layers cloud, tide, orientation, surge, inversion, mist and bluebell conditions onto the base data. */
-    private AtmosphericData augment(PreEvalSlot slot, int azimuth, WeatherExtractionResult extraction,
-            PrefetchedInputs prefetched) {
+    /** Layers cloud, tide, orientation, surge, inversion and mist conditions onto the base data. */
+    private AtmosphericData augment(PreEvalSlot slot, ForecastDataAugmentor.SolarPoint sunPoint,
+            LocalDateTime now, WeatherExtractionResult extraction, PrefetchedInputs prefetched) {
         LocationEntity location = slot.location();
         double lat = slot.lat();
         double lon = slot.lon();
@@ -274,10 +372,9 @@ public class ForecastService {
         // Augment with directional cloud and cloud approach
         publishEvent(slot, LocationTaskState.FETCHING_CLOUD);
         AtmosphericData withDirectional = augmentor.augmentWithDirectionalCloud(
-                extraction.atmosphericData(), lat, lon, azimuth, eventTime, jobRun, cloudCache);
+                extraction.atmosphericData(), lat, lon, sunPoint.solarAzimuth(), eventTime, jobRun, cloudCache);
         AtmosphericData withApproach = augmentor.augmentWithCloudApproach(
-                withDirectional, new ForecastDataAugmentor.SolarPoint(lat, lon, azimuth, eventTime),
-                LocalDateTime.now(ZoneOffset.UTC), jobRun, cloudCache);
+                withDirectional, sunPoint, now, jobRun, cloudCache);
 
         // Augment with tide data (skip state transition for non-coastal locations)
         Set<TideType> tideTypes = slot.tideTypes();
@@ -305,9 +402,7 @@ public class ForecastService {
         // Coastal mist (coastal-mist-plan Phase 1): a coastal (tide types) non-mist_prone site only,
         // gated on the LOCATION, never data.tide(). Here for the same reason as the valley mist above: before
         // the readings write and triage, so a stood-down candidate still records it.
-        AtmosphericData withCoastalMist = augmentor.augmentWithCoastalMist(withMist, location, slot.date());
-        return augmentor.augmentWithBluebellConditions(
-                withCoastalMist, location.getLocationType(), location.getBluebellExposure(), slot.date());
+        return augmentor.augmentWithCoastalMist(withMist, location, slot.date());
     }
 
     /**
@@ -395,8 +490,8 @@ public class ForecastService {
      * {@link com.gregochr.goldenhour.repository.ForecastEvaluationRepository}.
      *
      * <p>Scope is the {@code fc-} sky lane only (R8) — callers are the sky-lane batch task
-     * construction seams (scheduled, region-filtered admin, JFDI, force-submit, retry). Bluebell
-     * and woodland tasks do not call this.
+     * construction seams (scheduled, region-filtered admin, JFDI, force-submit, retry). Woodland
+     * tasks do not call this.
      *
      * @param preEval the pre-evaluation result about to be submitted for Claude evaluation
      * @return the persisted row's primary key, embedded in the batch custom_id (R3)
@@ -541,6 +636,7 @@ public class ForecastService {
                 .dewPointCelsius(data.weather().dewPointCelsius())
                 .tide(TideDetails.from(data.tide()))
                 .directionalCloud(DirectionalCloudDetails.from(data.directionalCloud()))
+                .lowCloudBlend(LowCloudBlendDetails.from(data.lowCloudBlend()))
                 .evaluationModel(slot.model())
                 .rating(evaluation.rating())
                 .fierySkyPotential(evaluation.fierySkyPotential())

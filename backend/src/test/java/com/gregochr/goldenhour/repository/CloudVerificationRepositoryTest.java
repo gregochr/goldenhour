@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.repository;
 
+import static org.assertj.core.api.Assertions.tuple;
+import com.gregochr.goldenhour.entity.LowCloudBlendDetails;
 import com.gregochr.goldenhour.entity.CloudApproachDetails;
 import com.gregochr.goldenhour.entity.CloudVerificationEntity;
 import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
@@ -260,6 +262,38 @@ class CloudVerificationRepositoryTest {
         assertThat(repository.countVerifiedInWindow(DATE, DATE)).isEqualTo(1);
         assertThat(repository.findVerifiedPairs(DATE, DATE.plusDays(30))).hasSize(2);
         assertThat(repository.countVerifiedInWindow(DATE, DATE.plusDays(30))).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("findVerifiedPairs projects the blend columns, null on a row without them")
+    void findVerifiedPairs_projectsTheBlend() {
+        ForecastEvaluationEntity rescuedRow = evaluation(DATE, 40, true);
+        rescuedRow.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(85).blendSolarLowCloud(40)
+                .blendFarSolarLowCloud(22).rescue(true).build());
+        rescuedRow = evaluationRepository.save(rescuedRow);
+        repository.save(verification(rescuedRow.getId(), 80, 55, 40));
+        ForecastEvaluationEntity plain = evaluationRepository.save(evaluation(DATE, 30, true));
+        repository.save(verification(plain.getId(), 10, 55, 40));
+
+        List<CloudVerificationPair> pairs = repository.findVerifiedPairs(DATE, DATE);
+
+        assertThat(pairs).extracting(CloudVerificationPair::forecastGapLow,
+                        CloudVerificationPair::blendRescue, CloudVerificationPair::metSolarLowCloud,
+                        CloudVerificationPair::usedBlend)
+                .containsExactlyInAnyOrder(tuple(40, true, 85, true), tuple(30, null, null, false));
+    }
+
+    @Test
+    @DisplayName("findVerifiedPairs projects the used flag, which answers for an equal figure and no rescue")
+    void findVerifiedPairs_projectsTheUsedFlag() {
+        ForecastEvaluationEntity swapped = evaluation(DATE, 40, true);
+        swapped.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(40).used(true).build());
+        swapped = evaluationRepository.save(swapped);
+        repository.save(verification(swapped.getId(), 80, 55, 40));
+
+        assertThat(repository.findVerifiedPairs(DATE, DATE))
+                .extracting(CloudVerificationPair::blendUsed, CloudVerificationPair::usedBlend)
+                .containsExactly(tuple(true, true));
     }
 
     /** Same shape as the default evaluation, but at the given location. */

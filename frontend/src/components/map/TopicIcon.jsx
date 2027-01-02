@@ -34,7 +34,6 @@ const ICONS = {
       <path d="M2 10.5h.01M5 10.5h.01M8 10.5h.01M11 10.5h.01M14 10.5h.01M3.5 13.5h.01M6.5 13.5h.01M9.5 13.5h.01M12.5 13.5h.01" />
     </>
   ),
-  BLUEBELL: <path d="M3 14.5C4 8 7 4.5 11 3.5M8.8 8c0-2 .9-3.6 2.2-3.6s2.2 1.6 2.2 3.6l.9 1.4H7.9Z" />,
   SPRING_TIDE: (
     <>
       <path d="M1.5 10c2.2-2.6 4.4-2.6 6.5 0s4.3 2.6 6.5 0M3.5 14.8h9" />
@@ -75,15 +74,13 @@ const ICONS = {
     </>
   ),
   LUNAR_ECLIPSE: <path d="M10 2.2a6 6 0 1 0 0 11.6 7 7 0 0 1 0-11.6Z" />,
+  // This week's dark-sky card: a crescent moon.
+  DARK_SKY: <path d="M12.5 10.5A5.5 5.5 0 0 1 5.5 3.5a5.5 5.5 0 1 0 7 7Z" />,
   dot: <circle cx="8" cy="8" r="2" />,
 };
 
-/** The types that have a drawn icon, in the order the design lists them. */
-export const TOPIC_ICON_TYPES = Object.freeze([
-  'SNOW_FRESH', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_POSSIBLE', 'MIST', 'SEA_MIST', 'FROST_MIST', 'INVERSION',
-  'CLEARANCE', 'DUST', 'BLUEBELL', 'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'BIG_SEAS',
-  'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
-]);
+/** The types that have a drawn icon. */
+export const TOPIC_ICON_TYPES = Object.freeze(Object.keys(ICONS).filter((key) => key !== 'dot'));
 
 /**
  * The identity of the icon drawn for a topic type: the type itself, or 'dot' for an unknown type.

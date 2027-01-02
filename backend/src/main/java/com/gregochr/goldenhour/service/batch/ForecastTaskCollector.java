@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.batch;
 
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.CandidateDisposition;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
@@ -80,9 +79,10 @@ public class ForecastTaskCollector {
      * The days-ahead threshold separating near-term from far-term batches.
      * Tasks with {@code daysAhead <= NEAR_TERM_MAX_DAYS} go to the near-term
      * batch; tasks with {@code daysAhead > NEAR_TERM_MAX_DAYS} go to the
-     * far-term batch (subject to stability gating).
+     * far-term batch (subject to stability gating). Public because the run-cost profile
+     * attributes a logged call to the same two lanes.
      */
-    static final int NEAR_TERM_MAX_DAYS = 1;
+    public static final int NEAR_TERM_MAX_DAYS = 1;
 
     private final CollectorParts parts;
 
@@ -106,9 +106,6 @@ public class ForecastTaskCollector {
      * @param minPrefetchSuccessRatio   minimum prefetch ratio to proceed (scheduled path)
      * @param forceEvalCap              max force-evaluated headline candidates per cycle
      * @param clock                     UTC clock supplying "now" and (via London) "today"
-     * @param bluebellSeason               the configured bluebell season window, tested
-     *                                     directly so the woodland/bluebell fork does not
-     *                                     hang off an augmentor side effect
      * @param recentForecastCache          handed to the weather prefetcher so the briefing can reuse its fetch
      * @param recentCloudCache             handed to the weather prefetcher so the briefing can reuse its cloud cells
      * @param recentAirQualityCache     handed to the weather prefetcher so a cycle can reuse held air quality
@@ -130,14 +127,13 @@ public class ForecastTaskCollector {
             @Value("${photocast.batch.force-eval-cap:6}")
             int forceEvalCap,
             java.time.Clock clock,
-            SeasonalWindow bluebellSeason,
             RecentForecastCache recentForecastCache,
             RecentCloudCache recentCloudCache,
             RecentAirQualityCache recentAirQualityCache) {
         this.parts = new CollectorParts(locationService, briefingService, briefingEvaluationService,
                 evaluationViewService, forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
-                travelDayService, minPrefetchSuccessRatio, forceEvalCap, clock, bluebellSeason,
+                travelDayService, minPrefetchSuccessRatio, forceEvalCap, clock,
                 recentForecastCache, recentCloudCache, recentAirQualityCache);
     }
 

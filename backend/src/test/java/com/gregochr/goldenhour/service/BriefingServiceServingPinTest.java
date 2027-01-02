@@ -15,10 +15,8 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.HotTopic;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import com.gregochr.goldenhour.util.CapturedLog;
 import org.junit.jupiter.api.AfterEach;
@@ -146,9 +144,9 @@ class BriefingServiceServingPinTest {
     private BriefingService newService() {
         return new BriefingService(locationService, mock(BriefingWeatherLoader.class), jobRunService, repository,
                 new ObjectMapper().findAndRegisterModules(), mock(BriefingHeadlineGenerator.class),
-                mock(BriefingGlossService.class), mock(BluebellGlossService.class), auroraSummaryBuilder,
+                mock(BriefingGlossService.class), auroraSummaryBuilder,
                 hierarchyBuilder, slotBuilder, mock(ApplicationEventPublisher.class), hotTopicAggregator,
-                evaluationViewService, mock(SeasonalWindow.class), mock(NlcClarityService.class),
+                evaluationViewService, mock(NlcClarityService.class),
                 mock(MeteorClarityService.class), mock(SurgeCurveService.class), clock,
                 mock(MarineWaveRefreshService.class), mock(BriefingRegionSnapshotService.class), assembler,
                 rollup, eclipse, epoch);
@@ -186,11 +184,11 @@ class BriefingServiceServingPinTest {
 
     private static BriefingService.BriefingBuild build(String headline, List<BriefingDay> days, int ok, int bad) {
         return new BriefingService.BriefingBuild(JobRunEntity.builder().id(9L).build(), List.of(TODAY), days,
-                headline, null, null, List.of(), List.of("BLUEBELL"), ok, bad, "CLOSED", 5L);
+                headline, null, null, List.of(), ok, bad, "CLOSED", 5L);
     }
 
     private static DailyBriefingResponse response(String headline) {
-        return new DailyBriefingResponse(GENERATED, headline, List.of(), null, null, false, List.of(), List.of());
+        return new DailyBriefingResponse(GENERATED, headline, List.of(), null, null, false, List.of());
     }
 
     private void cache(DailyBriefingResponse response) {
@@ -547,7 +545,7 @@ class BriefingServiceServingPinTest {
         simulateEclipse();
         when(auroraSummaryBuilder.buildAuroraTonightCached()).thenThrow(new IllegalStateException("aurora down"));
         cache(new DailyBriefingResponse(GENERATED, "a", List.of(day(TODAY, TargetType.SUNRISE, TargetType.SUNSET),
-                day(TODAY.plusDays(1), TargetType.SUNRISE)), null, null, false, List.of(), List.of()));
+                day(TODAY.plusDays(1), TargetType.SUNRISE)), null, null, false, List.of()));
 
         try (CapturedLog log = new CapturedLog(BriefingService.class)) {
             DailyBriefingResponse served = service.getCachedBriefing();

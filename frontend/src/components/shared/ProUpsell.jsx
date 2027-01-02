@@ -14,6 +14,11 @@ export const SCORES_UPSELL_HEADING = 'Red Sky and Golden Hour';
 export const SCORES_UPSELL_BODY = 'See how promising the colour and light look at each location, with an explanation of why. '
   + 'You can also see how the forecast has changed and compare a few places before heading out.';
 
+export const HIGHLIGHTS_UPSELL_LABEL = 'Highlights';
+export const HIGHLIGHTS_UPSELL_HEADING = 'Highlights';
+export const HIGHLIGHTS_UPSELL_BODY = 'See what a place is known for, and when something special is in season there, '
+  + 'such as bluebells or autumn colour.';
+
 export const BEST_BETS_UPSELL_LABEL = 'Best bets';
 export const BEST_BETS_UPSELL_HEADING = 'Best bets';
 export const BEST_BETS_UPSELL_BODY = "See the forecast's two best windows, and where to go for each.";
@@ -220,22 +225,19 @@ function useUpsellDismiss({
  * focusable ancestor before the nodes go, so it does not fall to <body>. A layout cleanup runs while the nodes
  * are still attached.
  *
- * <p>A host may name where focus goes instead ({@code unmountFocusRef}: the aurora door's window pill) or opt out
- * so focus falls to <body> and the host's own focus rescue runs ({@code skipUnmountHandoff}: the phone peek
- * sheet's fallback only acts on <body>). Read through a ref so the cleanup sees the latest values.
+ * <p>A host may name where focus goes instead ({@code unmountFocusRef}). Read through a ref so the cleanup sees the
+ * latest value.
  *
  * @param {{current: ?Element}} rootRef - the door's wrapper
  * @param {?{current: ?Element}} unmountFocusRef - where focus goes instead
- * @param {boolean} skipUnmountHandoff - leave focus to fall to <body>
  */
-function useUnmountHandoff(rootRef, unmountFocusRef, skipUnmountHandoff) {
-  const handoffRef = useRef({ unmountFocusRef, skipUnmountHandoff });
-  useEffect(() => { handoffRef.current = { unmountFocusRef, skipUnmountHandoff }; });
+function useUnmountHandoff(rootRef, unmountFocusRef) {
+  const handoffRef = useRef(unmountFocusRef);
+  useEffect(() => { handoffRef.current = unmountFocusRef; });
   useLayoutEffect(() => () => {
     const root = rootRef.current;
     if (!root?.contains(document.activeElement)) return;
-    const { unmountFocusRef: target, skipUnmountHandoff: skip } = handoffRef.current;
-    if (skip) return;
+    const target = handoffRef.current;
     (target?.current ?? root.parentElement?.closest(FOCUSABLE_ANCESTOR))?.focus({ preventScroll: true });
   }, [rootRef]);
 }
@@ -254,9 +256,10 @@ function useUnmountHandoff(rootRef, unmountFocusRef, skipUnmountHandoff) {
  * @param {?object} props.guide - see the door's own prop
  * @param {string} props.testIdPrefix - see the door's own prop
  * @param {Function} props.onDismiss - "Not now"
+ * @param {boolean} props.mapObstacle - see the door's {@code popoverIsMapObstacle}
  */
 function UpsellPopover({
-  ids, popRef, headingRef, triggerRef, heading, body, note, guide, testIdPrefix, onDismiss,
+  ids, popRef, headingRef, triggerRef, heading, body, note, guide, testIdPrefix, onDismiss, mapObstacle,
 }) {
   return (
     <div
@@ -268,6 +271,7 @@ function UpsellPopover({
       aria-describedby={note ? `${ids.body} ${ids.note}` : ids.body}
       className="wf-pro-upsell"
       data-testid={`${testIdPrefix}-popover`}
+      data-map-obstacle={mapObstacle ? 'box' : undefined}
     >
       <ProUpsellContent
         heading={heading}
@@ -318,6 +322,7 @@ UpsellPopover.propTypes = {
   guide: PropTypes.shape({ section: PropTypes.string, page: PropTypes.string }),
   testIdPrefix: PropTypes.string.isRequired,
   onDismiss: PropTypes.func.isRequired,
+  mapObstacle: PropTypes.bool.isRequired,
 };
 
 /**
@@ -342,8 +347,8 @@ UpsellPopover.propTypes = {
  * two-dialog count.
  */
 export default function ProUpsellDoor({
-  label, heading, body, testIdPrefix, className = '', unmountFocusRef = null, skipUnmountHandoff = false,
-  note = null, guide = null,
+  label, heading, body, testIdPrefix, className = '', unmountFocusRef = null,
+  note = null, guide = null, popoverIsMapObstacle = false,
 }) {
   const [open, setOpen] = useState(false);
   const uid = useId();
@@ -359,7 +364,7 @@ export default function ProUpsellDoor({
   useUpsellDismiss({
     open, setOpen, rootRef, headingRef, popRef,
   });
-  useUnmountHandoff(rootRef, unmountFocusRef, skipUnmountHandoff);
+  useUnmountHandoff(rootRef, unmountFocusRef);
 
   function close(returnFocus) {
     setOpen(false);
@@ -408,6 +413,7 @@ export default function ProUpsellDoor({
           guide={guide}
           testIdPrefix={testIdPrefix}
           onDismiss={() => close(true)}
+          mapObstacle={popoverIsMapObstacle}
         />
       )}
     </div>
@@ -423,7 +429,6 @@ ProUpsellDoor.propTypes = {
   /** Where focus goes if the door unmounts while focused, instead of the nearest focusable ancestor. */
   unmountFocusRef: PropTypes.shape({ current: PropTypes.any }),
   /** Leave focus to fall to {@code <body>} on such an unmount, for a host whose own rescue acts on that. */
-  skipUnmountHandoff: PropTypes.bool,
   /** One extra line under the body, described with it (`aria-describedby` names both). */
   note: PropTypes.string,
   /**
@@ -431,4 +436,6 @@ ProUpsellDoor.propTypes = {
    * Pass it only where the door is the lock, which is the only place this component is rendered.
    */
   guide: PropTypes.shape({ section: PropTypes.string, page: PropTypes.string }),
+  /** The open popover hides map labels (it stands over the map): it declares itself to the label placer. */
+  popoverIsMapObstacle: PropTypes.bool,
 };

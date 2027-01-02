@@ -19,8 +19,7 @@ import {
  *       evening, so reach is held with the day it was made on and stops matching at the roll.
  *       "I only care about Worth it" is taste — re-asking it every morning would be the same
  *       nagging in the other direction.</li>
- *   <li><b>No derived default.</b> There is no weekday/weekend answer to a taste question, so the
- *       default is simply "Any", and a reader who has never touched the control sees exactly
+ *   <li><b>The default is "Any"</b>, and a reader who has never touched the control sees exactly
  *       the page they saw before it existed.</li>
  *   <li><b>No "today only" pill and no reset button.</b> Reach needs both because its choice
  *       silently expires and a statement with no route back is a shape this project has already had

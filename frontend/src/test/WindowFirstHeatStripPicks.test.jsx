@@ -108,7 +108,7 @@ function shapedProps({
   const days = [{ date: TODAY, eventSummaries: [sum] }];
   const allowedIds = new Set(allowed);
   const cards = buildWindowCards(EVENTS, days, TODAY, TOMORROW, new Set(), new Map(), {
-    limitMinutes: null, defaultLimitMinutes: null, allowedIds, origin, locations: LOCATIONS,
+    limitMinutes: null, allowedIds, origin, locations: LOCATIONS,
   });
   const stripCards = buildHeatStripCards(EVENTS, cards, new Set(), days, TODAY, TOMORROW);
   const spots = buildHeatSpots(LOCATIONS, scores ?? scoreRows({ rated, stood }), EVENTS, allowedIds);
@@ -241,7 +241,7 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
 
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh');
     expect(screen.getByTestId('wf-heat-best')).not.toHaveTextContent('Malham');
-    expect(nameOf()).toContain('best Bamburgh, Worth it');
+    expect(nameOf()).toContain('best place Bamburgh');
   });
 
   it('says none of the sub-regions is rated, in the row and in the sentence, when places exist but none is', async () => {
@@ -413,7 +413,7 @@ describe('F3: a reader with sub-regions whose pool the honesty filter emptied', 
     const days = [{ date: TODAY, eventSummaries: [summary({ mine: [] })] }];
     days[0].eventSummaries[0].regions[0].slots = [];
     const cards = buildWindowCards(EVENTS, days, TODAY, TOMORROW, new Set(), new Map(), {
-      limitMinutes: null, defaultLimitMinutes: null,
+      limitMinutes: null, 
     });
     const stripCards = buildHeatStripCards(EVENTS, cards, new Set(), days, TODAY);
     expect(stripCards[0]).not.toHaveProperty('emptyPicksRow');

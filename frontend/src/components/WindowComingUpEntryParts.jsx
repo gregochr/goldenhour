@@ -292,7 +292,7 @@ export function EntryRow({ entry, panelId, open, watched, onToggleOpen }) {
       aria-controls={panelId}
       onClick={onToggleOpen}
     >
-      <FamilyTile family={entry.family} type={entry.type} />
+      <FamilyTile family={entry.family} type={entry.type} icon={entry.seasonIcon} />
       <span className="wf-cu-main" data-testid="coming-up-main">
         {watched && (
           <>
@@ -323,6 +323,7 @@ EntryRow.propTypes = {
     rail: PropTypes.object.isRequired,
     title: PropTypes.string.isRequired,
     metric: PropTypes.string,
+    seasonIcon: PropTypes.string,
   }).isRequired,
   panelId: PropTypes.string.isRequired,
   open: PropTypes.bool.isRequired,
@@ -463,9 +464,10 @@ CoincidenceBlock.propTypes = {
   }).isRequired,
 };
 
-/** The door beside the panel: the day chips, the withheld note, the quiet action button or a plain label. */
+/** The door beside the panel: the day chips, the withheld note, the quiet action button, a plain label or nothing. */
 function EntryDoor({ entry, onGoToPlan, onShowOnMap }) {
   const kind = doorKind(entry);
+  if (kind === 'none') return null;
   if (kind === 'chips') return <DayChips entry={entry} onShowOnMap={onShowOnMap} />;
   if (kind === 'withheld') {
     return (
@@ -475,6 +477,8 @@ function EntryDoor({ entry, onGoToPlan, onShowOnMap }) {
     );
   }
   if (kind === 'static') {
+    // A season serves no action, so it has no door.
+    if (!entry.action.label) return null;
     return <span className="wf-cu-action" data-testid="coming-up-action">{entry.action.label}</span>;
   }
   /** The one destination a single-action entry's quiet button can carry (dispatches on the served kind). */

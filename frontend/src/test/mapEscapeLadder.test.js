@@ -17,7 +17,6 @@ const closed = (extra = {}) => ({
   mapPaneRef: { current: document.createElement('div') },
   selectedLocationName: null,
   setSelectedLocationName: vi.fn(),
-  arrivalOpenNameRef: { current: null },
   placeOpenerRef: { current: null },
   clearSelectionKeepingFocus: vi.fn(),
   spendTopicDoor: vi.fn(),

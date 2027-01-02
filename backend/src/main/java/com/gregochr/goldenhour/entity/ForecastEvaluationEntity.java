@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.entity;
 
+import com.gregochr.goldenhour.model.LowCloudBlendRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -179,6 +180,13 @@ public class ForecastEvaluationEntity {
     @Column(name = "sky_rating")
     private Integer skyRating;
 
+    /**
+     * Claude's sky rating (4 or 5) when {@code WeakScoresCap} cut it to 3, otherwise null (V252). Never
+     * served: it exists so a capped 3 can be told from a real one and the cap measured.
+     */
+    @Column(name = "sky_rating_uncapped")
+    private Integer skyRatingUncapped;
+
     /** Dramatic colour potential score (0–100). Requires clouds to catch and reflect light. */
     @Column(name = "fiery_sky_potential")
     private Integer fierySkyPotential;
@@ -210,6 +218,10 @@ public class ForecastEvaluationEntity {
     /** Directional cloud sampling (solar/antisolar/far-field), or null if unavailable. */
     @Embedded
     private DirectionalCloudDetails directionalCloud;
+
+    /** What the low-cloud blend said (V258, V260, V261), or {@code null} when not recorded. Never served. */
+    @Embedded
+    private LowCloudBlendDetails lowCloudBlend;
 
     /** No longer written (basic-tier-removal-plan.md); kept for history. */
     @Column(name = "basic_fiery_sky_potential")
@@ -292,7 +304,7 @@ public class ForecastEvaluationEntity {
      * the batch is submitted. The system prompt rather than the whole user message, because the user
      * message embeds the slot's own weather and would differ on every row. {@code null} for a row
      * with no batch request behind it (the synchronous engine, a triage row, a comfort row), for a
-     * woodland or bluebell request and for every row written before V182.
+     * woodland request and for every row written before V182.
      */
     @Column(name = "prompt_hash", length = 64)
     private String promptHash;
@@ -304,5 +316,17 @@ public class ForecastEvaluationEntity {
      */
     public String getLocationName() {
         return location != null ? location.getName() : null;
+    }
+
+    /**
+     * Whether this row's low-cloud readings are the blend's
+     * ({@link com.gregochr.goldenhour.model.LowCloudBlendRecord#usedBlend}).
+     *
+     * @return true for a row whose sun-side low cloud is the blend's
+     */
+    public boolean usedLowCloudBlend() {
+        return lowCloudBlend != null && LowCloudBlendRecord.usedBlend(lowCloudBlend.getUsed(),
+                lowCloudBlend.getRescue(), directionalCloud == null ? null : directionalCloud.getSolarLow(),
+                lowCloudBlend.getMetSolarLowCloud());
     }
 }

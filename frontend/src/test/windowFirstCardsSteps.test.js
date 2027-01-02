@@ -42,7 +42,6 @@ describe('readLensContext', () => {
       limitMinutes: null,
       minRating: null,
       origin: null,
-      defaultLimitMinutes: null,
       measured: false,
       scopedWindows: null,
       allowedIds: null,
@@ -54,12 +53,11 @@ describe('readLensContext', () => {
     const origin = { name: 'Cumbria', baseName: 'Keswick' };
     const allowedIds = new Set([1, 2]);
     const ctx = readLensContext({
-      limitMinutes: 45, minRating: 3, origin, defaultLimitMinutes: 60, reachMeasured: true, allowedIds,
+      limitMinutes: 45, minRating: 3, origin, reachMeasured: true, allowedIds,
     }, null);
     expect(ctx.limitMinutes).toBe(45);
     expect(ctx.minRating).toBe(3);
     expect(ctx.origin).toBe(origin);
-    expect(ctx.defaultLimitMinutes).toBe(60);
     expect(ctx.measured).toBe(true);
     expect(ctx.allowedIds).toBe(allowedIds);
   });
@@ -72,7 +70,6 @@ describe('readLensContext', () => {
       limitMinutes: 45,
       minRating: 3,
       origin,
-      defaultLimitMinutes: 60,
       reachMeasured: true,
       allowedIds,
       reachVerdicts: { 45: [entry] },
@@ -80,7 +77,6 @@ describe('readLensContext', () => {
       limitMinutes: 45,
       minRating: 3,
       origin,
-      defaultLimitMinutes: 60,
       measured: true,
       scopedWindows: new Map([['2026-08-04:SUNSET', entry]]),
       allowedIds,
@@ -224,7 +220,7 @@ describe('spotPopulationsOf', () => {
     [4, { driveMinutes: 30, distanceMiles: 12, driveStatus: 'MEASURED' }],
   ]);
   const ctxOf = (overrides) => ({
-    limitMinutes: null, minRating: null, origin: null, defaultLimitMinutes: null, measured: true, allowedIds: null,
+    limitMinutes: null, minRating: null, origin: null, measured: true, allowedIds: null,
     ...overrides,
   });
   const ids = (spots) => spots.map((s) => s.locationId);
@@ -318,7 +314,6 @@ describe('servedHotRegionNameOf', () => {
 });
 
 describe('servedPickOf', () => {
-  const es = summary([region({ regionName: 'Cumbria', slots: [slot(7, { claudeRating: 4 })] })]);
   const win = {
     pick: {
       kind: 'BEST', regionName: 'Cumbria', headline: 'Fiery', detail: 'Open sky', locationName: 'Place 7', locationId: 7,
@@ -331,28 +326,27 @@ describe('servedPickOf', () => {
     detail: 'Open sky',
     locationName: 'Place 7',
     locationId: 7,
-    rating: 4,
   };
 
-  it('carries the served pick in card shape, with its own slot\'s rating, when nothing withholds it', () => {
-    expect(servedPickOf(win, es, null, false)).toStrictEqual(card);
+  it('carries the served pick in card shape when nothing withholds it', () => {
+    expect(servedPickOf(win, null, false)).toStrictEqual(card);
   });
 
   it('is null for a reader without best bets', () => {
-    expect(servedPickOf(win, es, null, true)).toBeNull();
+    expect(servedPickOf(win, null, true)).toBeNull();
   });
 
   it('is null when the window has no pick', () => {
-    expect(servedPickOf({ pick: null }, es, null, false)).toBeNull();
-    expect(servedPickOf(undefined, es, null, false)).toBeNull();
+    expect(servedPickOf({ pick: null }, null, false)).toBeNull();
+    expect(servedPickOf(undefined, null, false)).toBeNull();
   });
 
   it('is null when the pick names a region the origin has scoped away', () => {
-    expect(servedPickOf(win, es, { name: 'Northumberland' }, false)).toBeNull();
+    expect(servedPickOf(win, { name: 'Northumberland' }, false)).toBeNull();
   });
 
   it('keeps the pick when it names the origin\'s own region', () => {
-    expect(servedPickOf(win, es, { name: 'Cumbria' }, false)).toStrictEqual(card);
+    expect(servedPickOf(win, { name: 'Cumbria' }, false)).toStrictEqual(card);
   });
 });
 
@@ -493,36 +487,6 @@ describe('buildWindowCards details', () => {
     };
   }
 
-  it('says no rating for a pick naming no place at all, even beside a slot with no name and no id', () => {
-    const regions = [region({ slots: [slot(null, { locationName: null, claudeRating: 4 })] })];
-    const [card] = cardsFor(regions, { pick: pickOf({ locationName: null, locationId: null }) });
-    expect(card.pick.rating).toBeNull();
-  });
-
-  it('says no rating for a pick with an empty name and no id, even beside a slot with an empty name', () => {
-    const regions = [region({ slots: [slot(9, { locationName: '', claudeRating: 4 })] })];
-    const [card] = cardsFor(regions, { pick: pickOf({ locationName: '', locationId: null }) });
-    expect(card.pick.rating).toBeNull();
-  });
-
-  it('reads the pick place rating by id when the pick carries an id but no name', () => {
-    const regions = [region({ slots: [slot(3, { claudeRating: 4 }), slot(4, { claudeRating: 2 })] })];
-    const [card] = cardsFor(regions, { pick: pickOf({ locationName: null, locationId: 3 }) });
-    expect(card.pick.rating).toBe(4);
-  });
-
-  it('reads the pick place rating by id zero', () => {
-    const regions = [region({ slots: [slot(0, { claudeRating: 5 }), slot(1, { claudeRating: 2 })] })];
-    const [card] = cardsFor(regions, { pick: pickOf({ locationName: 'Place 0', locationId: 0 }) });
-    expect(card.pick.rating).toBe(5);
-  });
-
-  it('reads the pick place rating by name when the pick carries no id', () => {
-    const regions = [region({ slots: [slot(3, { claudeRating: 4 }), slot(4, { claudeRating: 2 })] })];
-    const [card] = cardsFor(regions, { pick: pickOf({ locationName: 'Place 4', locationId: null }) });
-    expect(card.pick.rating).toBe(2);
-  });
-
   it('lists only the places that have an id in placeIds', () => {
     const regions = [region({ slots: [slot(1), slot(null, { locationName: 'Nameless' }), slot(2)] })];
     const [card] = cardsFor(regions, {});
@@ -536,7 +500,7 @@ describe('buildWindowCards details', () => {
     expect(card.verdict).toBe('WORTH_IT');
   });
 
-  it('carries the tier pick with no rating when the briefing holds no summary for that window', () => {
+  it('carries the tier pick when the briefing holds no summary for that window', () => {
     const entry = {
       date: TODAY,
       targetType: 'SUNSET',
@@ -549,7 +513,6 @@ describe('buildWindowCards details', () => {
     );
     expect(card.pick).toStrictEqual({
       kind: 'best', regionName: 'Cumbria', headline: 'h', detail: null, locationName: 'Beach', locationId: 1,
-      rating: null,
     });
   });
 });
@@ -580,7 +543,6 @@ describe('whole cards through buildWindowCards', () => {
     detail: 'Open sky',
     locationName: 'Place 1',
     locationId: 1,
-    rating: 4,
   };
   const BASE_KEYS = [
     'key', 'date', 'targetType', 'lead', 'kicker', 'when', 'time', 'verdict', 'verdictLabel', 'bestRating',
@@ -625,7 +587,7 @@ describe('whole cards through buildWindowCards', () => {
   }
 
   it('builds an unscoped card with no region fields, outsideCount or picksScoped keys at all', () => {
-    const [card] = build({ limitMinutes: null, defaultLimitMinutes: null });
+    const [card] = build({ limitMinutes: null });
     expect(card).toStrictEqual({
       key: '2026-08-04:SUNSET',
       date: '2026-08-04',
@@ -687,7 +649,6 @@ describe('whole cards through buildWindowCards', () => {
     };
     const [card] = build({
       limitMinutes: 45,
-      defaultLimitMinutes: 60,
       reachMeasured: true,
       allowedIds: new Set([1]),
       reachVerdicts: { 45: [entry] },

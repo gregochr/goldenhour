@@ -118,7 +118,7 @@ const HOT_TOPICS = [
   topic(),
   topic({ date: SAT }),
   topic({ type: 'DUST', label: 'Dust', eventType: 'SUNSET' }),
-  topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT', regions: [], locationNames: [] }),
+  topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT', regions: [], locationNames: [] }),
 ];
 
 /**
@@ -187,7 +187,7 @@ describe('MapView: the chips', () => {
     const group = within(toolbar).getByRole('group', { name: 'Hot topics on this window' });
     expect(group).toHaveAttribute('data-layout', 'row');
     expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-topic-type')))
-      .toEqual(['KING_TIDE', 'DUST', 'AURORA']);
+      .toEqual(['KING_TIDE', 'DUST', 'NLC']);
     // The chips are the toolbar's LAST item: after Regions, List, Tide and Filters.
     expect(toolbar.lastElementChild).toBe(group);
     expect(chip('KING_TIDE')).toHaveAttribute('aria-label', 'King tide, 1 coastal place');
@@ -200,7 +200,7 @@ describe('MapView: the chips', () => {
     await renderMap({ bigSeas: [SEAS_TODAY] }, { open: true });
     const pulldown = screen.getByTestId('wf-pulldown');
     expect(within(pulldown).queryByTestId('wf-topics')).toBeNull();
-    expect(within(pulldown).queryByRole('button', { name: /King tide|Dust|Aurora/ })).toBeNull();
+    expect(within(pulldown).queryByRole('button', { name: /King tide|Dust|NLC/ })).toBeNull();
     expect(within(pulldown).getByRole('heading', { name: 'Tide this window' })).toBeInTheDocument();
     expect(within(pulldown).getByTestId('wf-big-seas')).toBeInTheDocument();
   });
@@ -218,7 +218,7 @@ describe('MapView: the chips', () => {
     const column = screen.getByTestId('wf-topics-column');
     expect(column).toHaveClass('wf-topics--column');
     expect(within(column).getAllByRole('button').map((b) => b.getAttribute('data-topic-type')))
-      .toEqual(['KING_TIDE', 'DUST', 'AURORA']);
+      .toEqual(['KING_TIDE', 'DUST', 'NLC']);
     expect(screen.getByTestId('wf-map-chrome-tl').contains(column)).toBe(false);
     expect(column.parentElement).toBe(screen.getByTestId('wf-map-chrome-tl').parentElement);
     expect(screen.queryByTestId('wf-topics')).toBeNull();
@@ -302,11 +302,11 @@ describe('MapView: the selection', () => {
     await renderMap({
       hotTopics: [
         topic({ locationNames: [] }),
-        topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT', regions: [], locationNames: [] }),
+        topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT', regions: [], locationNames: [] }),
       ],
     });
-    await press('AURORA');
-    expect(chip('AURORA')).toHaveAttribute('aria-pressed', 'true');
+    await press('NLC');
+    expect(chip('NLC')).toHaveAttribute('aria-pressed', 'true');
     expect(pane()).not.toHaveAttribute('data-topic-selected');
     await press('KING_TIDE');
     expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
@@ -421,24 +421,24 @@ describe('MapView: the announcement', () => {
   it('a whole-sky topic prints its one-line notice under the toolbar, with no symbols', async () => {
     await renderMap();
     // Aurora is a NIGHT topic: it sits on this evening's sunset window.
-    await press('AURORA');
-    expect(status()).toBe('Aurora on. Showing Aurora.');
+    await press('NLC');
+    expect(status()).toBe('NLC on. Showing NLC.');
     const line = screen.getByTestId('wf-topic-skywide');
-    expect(line.textContent).toContain('Aurora possible · sky-wide — every location in range sees it or none does');
+    expect(line.textContent).toContain('NLC · sky-wide — every location in range sees it or none does');
     // Under the toolbar row, inside the top-left group; not in the chips and not on the bottom-left stack.
     expect(screen.getByTestId('wf-map-chrome-tl').contains(line)).toBe(true);
     expect(screen.getByTestId('wf-map-toolbar').contains(line)).toBe(false);
     expect(markedNow()).toHaveLength(0);
-    await press('AURORA');
+    await press('NLC');
     expect(screen.queryByTestId('wf-topic-skywide')).toBeNull();
   });
 
   it('phone: the whole-sky line is the short form, in the bottom-left stack', async () => {
     mockIsMobile = true;
     await renderMap();
-    await press('AURORA');
+    await press('NLC');
     const line = screen.getByTestId('wf-topic-skywide');
-    expect(line.textContent).toContain('Aurora possible · sky-wide');
+    expect(line.textContent).toContain('NLC · sky-wide');
     expect(line.textContent).not.toContain('every location');
     expect(screen.getByTestId('wf-map-chrome-bl').contains(line)).toBe(true);
     expect(screen.getByTestId('wf-map-chrome-tl').contains(line)).toBe(false);
@@ -448,12 +448,12 @@ describe('MapView: the announcement', () => {
     await renderMap({
       hotTopics: [
         ...HOT_TOPICS,
-        topic({ type: 'METEOR', label: 'Meteors', eventType: 'NIGHT', regions: [], locationNames: [] }),
+        topic({ type: 'SUPERMOON', label: 'Supermoon', eventType: 'NIGHT', regions: [], locationNames: [] }),
       ],
     });
-    await press('METEOR');
-    await press('AURORA');
-    expect(screen.getAllByTestId('wf-topic-skywide').map((l) => l.dataset.topicType)).toEqual(['METEOR', 'AURORA']);
+    await press('SUPERMOON');
+    await press('NLC');
+    expect(screen.getAllByTestId('wf-topic-skywide').map((l) => l.dataset.topicType)).toEqual(['SUPERMOON', 'NLC']);
   });
 
   it('a located topic with no place that joined speaks the same sentence (no "N marked" clause any more)', async () => {
@@ -518,6 +518,35 @@ describe('MapView: a second sentence', () => {
     await press('DUST');
     await act(async () => { vi.advanceTimersByTime(3000); });
     expect(status()).toContain('Dust on.');
+  });
+});
+
+describe('MapView: chips grouped by served family', () => {
+  const snow = (type, date) => topic({
+    type, label: type, family: 'SNOW', familyLabel: 'Snow', date, eventType: 'SUNSET',
+  });
+  const HOT = [snow('SNOW_TOPS', TODAY), snow('SNOW_POSSIBLE', SAT)];
+
+  it('a selection survives a step to a window with another kind of snow', async () => {
+    await renderMap({ hotTopics: HOT });
+    await press('SNOW');
+    await act(async () => { fireEvent.click(screen.getByTestId('go-sat')); });
+    expect(chip('SNOW')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('SNOW')).toHaveAttribute('aria-label', 'Snow, 1 place');
+    expect(status()).not.toContain('not on this window');
+  });
+
+  it('a door naming a member type presses the family chip', async () => {
+    const result = await renderMap({ hotTopics: HOT });
+    result.rerender(ui({
+      hotTopics: HOT,
+      planHandoff: {
+        source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 11, topicType: 'SNOW_TOPS',
+      },
+    }));
+    await act(async () => {});
+    expect(chip('SNOW')).toHaveAttribute('aria-pressed', 'true');
+    expect(status()).toContain('Snow on.');
   });
 });
 
@@ -597,9 +626,9 @@ describe('MapView: Escape', () => {
     await renderMap();
     await press('KING_TIDE');
     await press('DUST');
-    await press('AURORA');
+    await press('NLC');
     fireEvent.keyDown(pane(), { key: 'Escape' });
-    for (const type of ['KING_TIDE', 'DUST', 'AURORA']) {
+    for (const type of ['KING_TIDE', 'DUST', 'NLC']) {
       expect(chip(type)).toHaveAttribute('aria-pressed', 'false');
     }
     expect(pane()).not.toHaveAttribute('data-topic-selected');
@@ -714,7 +743,7 @@ describe('MapView: the scope is the Plan tab\'s own list', () => {
     expect(screen.queryByTestId('wf-topic-chip-DUST')).toBeNull();
     expect(screen.queryByTestId('wf-topic-chip-KING_TIDE')).toBeNull();
     // Whole-sky topics are exempt from the scope.
-    expect(screen.getByTestId('wf-topic-chip-AURORA')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-topic-chip-NLC')).toBeInTheDocument();
   });
 
   it('at home the North East topics show', async () => {
@@ -745,7 +774,7 @@ describe('MapView: the scope at home follows the reader’s drive times', () => 
     });
 
     expect(screen.queryByTestId('wf-topic-chip-DUST')).toBeNull();
-    expect(screen.getByTestId('wf-topic-chip-AURORA')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-topic-chip-NLC')).toBeInTheDocument();
   });
 });
 
@@ -828,7 +857,7 @@ describe('MapView: the marked places are named (topic-ring-names-plan.md)', () =
     topic({
       type: 'STORM_SURGE', label: 'Storm surge', eventType: 'SUNSET', locationNames: names,
     }),
-    topic({ type: 'AURORA', label: 'Aurora', eventType: 'NIGHT', regions: [], locationNames: [] }),
+    topic({ type: 'NLC', label: 'NLC', eventType: 'NIGHT', regions: [], locationNames: [] }),
   ];
   const withHidden = (names = [SPOT.name, HIDDEN.name]) => ({
     hotTopics: surge(names), spots: [SPOT, HIDDEN], extraLocations: [hiddenLocation()],
@@ -891,7 +920,7 @@ describe('MapView: the marked places are named (topic-ring-names-plan.md)', () =
 
   it('a whole-sky topic (no symbols drawn) leaves the spots untouched', async () => {
     await renderMap(withHidden());
-    await press('AURORA');
+    await press('NLC');
     expect(lastLabels().some((sp) => sp.topicMarks || sp.topicMarkAdded)).toBe(false);
   });
 });

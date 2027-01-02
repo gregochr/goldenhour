@@ -198,33 +198,20 @@ class HotTopicJsonTest {
     @Test
     @DisplayName("expandedDetail round-trips through JSON")
     void expandedDetail_roundTrips() throws Exception {
-        var metrics = new ExpandedHotTopicDetail.BluebellMetrics(4, "Good", 3);
-        var locMetrics = new ExpandedHotTopicDetail.BluebellLocationMetrics(
-                4, "WOODLAND", "Misty and still");
         var locEntry = new ExpandedHotTopicDetail.LocationEntry(
-                "Rannerdale Knotts", "Woodland", "Best", locMetrics, null);
-        var regionGroup = new ExpandedHotTopicDetail.RegionGroup(
-                "Lake District", "Misty dawn light", null, null, List.of(locEntry));
-        var detail = new ExpandedHotTopicDetail(List.of(regionGroup), metrics, null);
+                "Saltwick Bay", "Coastal", new ExpandedHotTopicDetail.TideLocationMetrics("HIGH"));
+        var regionGroup = new ExpandedHotTopicDetail.RegionGroup("Yorkshire", null, List.of(locEntry));
+        var detail = new ExpandedHotTopicDetail(List.of(regionGroup),
+                new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 3, 2));
 
         HotTopic original = new HotTopic(
-                "BLUEBELL", "Bluebell conditions", "Good today",
-                LocalDate.of(2026, 4, 25), 1, "BLUEBELL",
-                List.of("Lake District"), "desc", detail);
+                "KING_TIDE", "King tide", "Big water today",
+                LocalDate.of(2026, 4, 25), 1, "KING_TIDE",
+                List.of("Yorkshire"), "desc", detail);
 
         HotTopic restored = mapper.readValue(mapper.writeValueAsString(original), HotTopic.class);
 
-        assertThat(restored.expandedDetail()).isNotNull();
-        assertThat(restored.expandedDetail().regionGroups()).hasSize(1);
-        assertThat(restored.expandedDetail().regionGroups().get(0).regionName())
-                .isEqualTo("Lake District");
-        assertThat(restored.expandedDetail().regionGroups().get(0).glossHeadline())
-                .isEqualTo("Misty dawn light");
-        assertThat(restored.expandedDetail().regionGroups().get(0).locations()).hasSize(1);
-        assertThat(restored.expandedDetail().regionGroups().get(0).locations().get(0)
-                .bluebellLocationMetrics().score()).isEqualTo(4);
-        assertThat(restored.expandedDetail().bluebellMetrics().bestScore()).isEqualTo(4);
-        assertThat(restored.expandedDetail().bluebellMetrics().qualityLabel()).isEqualTo("Good");
+        assertThat(restored.expandedDetail()).isEqualTo(detail);
     }
 
     @Test
@@ -530,7 +517,6 @@ class HotTopicJsonTest {
         assertThat(base.withLocations(List.of("A")).glance()).isSameAs(glance);
         assertThat(base.withNlcWindows(null, null).glance()).isSameAs(glance);
         assertThat(base.withScience(null, null).glance()).isSameAs(glance);
-        assertThat(base.withExpandedDetail(null).glance()).isSameAs(glance);
         assertThat(base.withTideRun(null).glance()).isSameAs(glance);
         assertThat(base.withSurgeRun(null).glance()).isSameAs(glance);
         assertThat(base.withRarity("r").glance()).isSameAs(glance);
@@ -540,5 +526,79 @@ class HotTopicJsonTest {
     private static HotTopic surgeTopic() {
         return new HotTopic("STORM_SURGE", "Storm surge", "High surge risk",
                 LocalDate.of(2026, 6, 17), 1, null, List.of("Northumberland"), "desc", null);
+    }
+
+    // ── Derived family and night fields ─────────────────────────────────────
+
+    private static HotTopic dated(String type) {
+        return new HotTopic(type, type, "d", LocalDate.of(2026, 4, 28), 1, null, List.of(), null, null);
+    }
+
+    private static tools.jackson.databind.ObjectMapper httpMapper() {
+        return tools.jackson.databind.json.JsonMapper.builder().build();
+    }
+
+    @Test
+    @DisplayName("both mappers serve family, familyLabel and night, and omit a null family")
+    void familyFields_servedByBothMappers() throws Exception {
+        for (String json : List.of(mapper.writeValueAsString(dated("SNOW_TOPS")),
+                httpMapper().writeValueAsString(dated("SNOW_TOPS")))) {
+            assertThat(json).contains("\"family\":\"SNOW\"", "\"familyLabel\":\"Snow\"", "\"night\":false");
+        }
+        for (String json : List.of(mapper.writeValueAsString(dated("AURORA")),
+                httpMapper().writeValueAsString(dated("AURORA")))) {
+            assertThat(json).contains("\"night\":true").doesNotContain("family");
+        }
+    }
+
+    @Test
+    @DisplayName("both mappers read JSON with and without the derived fields, deriving them from the type")
+    void familyFields_readByBothMappers() throws Exception {
+        String old = """
+                {"type":"MIST","label":"Valley mist","date":"2026-04-28","priority":2,"regions":[]}
+                """;
+        String stale = """
+                {"type":"MIST","label":"Valley mist","date":"2026-04-28","priority":2,"regions":[],
+                 "family":"WRONG","familyLabel":"Wrong","night":true,
+                 "glance":{"weather":true,"inFamily":"dawn likely, 1 site"}}
+                """;
+        for (HotTopic topic : List.of(mapper.readValue(old, HotTopic.class),
+                httpMapper().readValue(old, HotTopic.class), mapper.readValue(stale, HotTopic.class),
+                httpMapper().readValue(stale, HotTopic.class))) {
+            assertThat(topic.family()).isEqualTo("MIST");
+            assertThat(topic.familyLabel()).isEqualTo("Mist");
+            assertThat(topic.night()).isFalse();
+        }
+        assertThat(mapper.readValue(stale, HotTopic.class).glance().inFamily()).isEqualTo("dawn likely, 1 site");
+        assertThat(httpMapper().readValue(stale, HotTopic.class).glance().inFamily())
+                .isEqualTo("dawn likely, 1 site");
+    }
+
+    @Test
+    @DisplayName("a glance round-trips, with a null inFamily omitted")
+    void glanceInFamily_roundTripsAndOmitsNull() throws Exception {
+        GlanceLine with = new GlanceLine("v", null, true, "lying");
+        assertThat(mapper.readValue(mapper.writeValueAsString(with), GlanceLine.class)).isEqualTo(with);
+        assertThat(httpMapper().writeValueAsString(with)).contains("\"inFamily\":\"lying\"");
+        GlanceLine without = new GlanceLine("v", null, true);
+        assertThat(mapper.writeValueAsString(without)).doesNotContain("inFamily");
+        assertThat(httpMapper().writeValueAsString(without)).doesNotContain("inFamily");
+    }
+
+    @Test
+    @DisplayName("showerName round-trips, is omitted when absent, and older cached JSON without it loads")
+    void showerName_roundTripsOmitsNullAndLoadsOldJson() throws Exception {
+        HotTopic topic = new HotTopic("METEOR", "Meteor shower", "x", LocalDate.of(2027, 1, 3), 7, null,
+                List.of(), null, null).withShowerName("Quadrantids");
+
+        String json = httpMapper().writeValueAsString(topic);
+
+        assertThat(json).contains("\"showerName\":\"Quadrantids\"");
+        assertThat(mapper.readValue(mapper.writeValueAsString(topic), HotTopic.class).showerName())
+                .isEqualTo("Quadrantids");
+        assertThat(httpMapper().writeValueAsString(topic.withShowerName(null))).doesNotContain("showerName");
+        String old = "{\"type\":\"METEOR\",\"label\":\"Meteor shower\",\"date\":\"2027-01-03\","
+                + "\"priority\":7}";
+        assertThat(mapper.readValue(old, HotTopic.class).showerName()).isNull();
     }
 }

@@ -144,8 +144,8 @@ class RatingCombinerTest {
     @DisplayName("plain average of two applied visitors (5 and 1 -> 3), no weakest-link")
     void average_twoVisitors_noWeakestLink() {
         RatingCombiner combiner = new RatingCombiner(
-                List.of(stub(true, 5, ForecastType.SKY), stub(true, 1, ForecastType.BLUEBELL)));
-        // Sky + bluebell peers: the tide clamp does not apply, so the plain average stands.
+                List.of(stub(true, 5, ForecastType.SKY), stub(true, 1, ForecastType.WOODLAND)));
+        // Sky + woodland peers: the tide clamp does not apply, so the plain average stands.
         assertThat(combiner.combine(location("X"), contextWithRating(5)).rating()).isEqualTo(3);
     }
 
@@ -242,106 +242,39 @@ class RatingCombinerTest {
                 .containsExactly(ForecastType.SKY);
     }
 
-    // ── Pass 3: exposure-differentiated bluebell rating role ──────────────────
+    // ── Which lane rates each kind of place ────────────────────────────────────────────
 
-    private static LocationEntity bluebell(String name,
-            com.gregochr.goldenhour.entity.BluebellExposure exposure) {
-        LocationEntity loc = new LocationEntity();
-        loc.setName(name);
-        loc.setLocationType(Set.of(
-                com.gregochr.goldenhour.entity.LocationType.LANDSCAPE,
-                com.gregochr.goldenhour.entity.LocationType.BLUEBELL));
-        loc.setBluebellExposure(exposure);
-        return loc;
-    }
-
-    private static VisitorContext skyAndBluebell(Integer skyRating, Integer bluebellRating) {
-        return new VisitorContext(
-                skyRating == null ? null : new SunsetEvaluation(skyRating, 50, 55, "sky"),
-                null,
-                bluebellRating == null ? null
-                        : new com.gregochr.goldenhour.model.BluebellEvaluation(
-                                bluebellRating, "bluebell prose", null));
-    }
-
-    @Test
-    @DisplayName("WOODLAND in season: rating IS the bluebell score — sky is not a peer")
-    void woodland_bluebellIsTheRating() {
+    @ParameterizedTest(name = "{0} [{1}]: sky {2} wood {3} -> {4} from {5}")
+    @CsvSource({
+        "wood,       WOODLAND,                    ,  4, 4, WOODLAND",
+        "mixed wood, WOODLAND LANDSCAPE,          3, 5, 3, SKY",
+        "hillside,   LANDSCAPE,                   2, 5, 2, SKY",
+        "coast,      SEASCAPE,                    3,  , 3, SKY TIDAL",
+        "inland,     LANDSCAPE,                   5,  , 5, SKY"
+    })
+    @DisplayName("each place is rated by its own lane's result alone")
+    void combinedRating_perPlace(String name, String types, Integer sky, Integer wood, int expected,
+            String components) {
+        LocationEntity loc = location(name);
+        loc.setLocationType(java.util.Arrays.stream(types.trim().split(" "))
+                .map(com.gregochr.goldenhour.entity.LocationType::valueOf)
+                .collect(java.util.stream.Collectors.toSet()));
+        if (name.equals("coast")) {
+            loc.setTideType(Set.of(TideType.HIGH));
+        }
         RatingCombiner combiner = new RatingCombiner(
-                List.of(new SkyVisitor(), new BluebellVisitor()));
-        // Sky 2 (calm bright overcast scores low as a sky) + bluebell 5: averaging would give 4
-        // (the cap the rule exists to avoid). The rule takes bluebell alone → 5.
-        RatingCombiner.CombinedRating result = combiner.combine(
-                bluebell("Hardcastle Crags", com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND),
-                skyAndBluebell(2, 5));
+                List.of(new SkyVisitor(), new TideVisitor(), new WoodlandVisitor()));
+        VisitorContext context = new VisitorContext(
+                sky == null ? null : new SunsetEvaluation(sky, 50, 55, "sky"),
+                alignedSpringTide(),
+                wood == null ? null : new com.gregochr.goldenhour.model.WoodlandEvaluation(wood, "mist", null));
 
-        assertThat(result.rating()).as("woodland rating == bluebell score").isEqualTo(5);
-        // Both components are still RECORDED for the dual-write, even though sky is not a peer.
+        RatingCombiner.CombinedRating result = combiner.combine(loc, context);
+
+        assertThat(result.rating()).isEqualTo(expected);
         assertThat(result.components())
-                .extracting(ComponentScore::type)
-                .containsExactlyInAnyOrder(ForecastType.SKY, ForecastType.BLUEBELL);
-    }
-
-    @Test
-    @DisplayName("WOODLAND bluebell-only (no sky call): rating is the bluebell score")
-    void woodland_bluebellOnly_noSkyEvaluation() {
-        RatingCombiner combiner = new RatingCombiner(
-                List.of(new SkyVisitor(), new BluebellVisitor()));
-        // The in-season woodland path runs the bluebell prompt alone — no SunsetEvaluation.
-        RatingCombiner.CombinedRating result = combiner.combine(
-                bluebell("Hardcastle Crags", com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND),
-                skyAndBluebell(null, 4));
-
-        assertThat(result.rating()).isEqualTo(4);
-        assertThat(result.components())
-                .extracting(ComponentScore::type)
-                .containsExactly(ForecastType.BLUEBELL);
-    }
-
-    @Test
-    @DisplayName("OPEN_FELL in season: rating == round(avg(sky, bluebell)) — bluebell is a peer")
-    void openFell_averagesSkyAndBluebell() {
-        RatingCombiner combiner = new RatingCombiner(
-                List.of(new SkyVisitor(), new BluebellVisitor()));
-        // Sky 2 + bluebell 5 → avg 3.5 → 4 (half-up). Bluebell is a peer on open fell.
-        RatingCombiner.CombinedRating result = combiner.combine(
-                bluebell("Rannerdale Knotts",
-                        com.gregochr.goldenhour.entity.BluebellExposure.OPEN_FELL),
-                skyAndBluebell(2, 5));
-
-        assertThat(result.rating()).isEqualTo(4);
-        assertThat(result.components())
-                .extracting(ComponentScore::type)
-                .containsExactlyInAnyOrder(ForecastType.SKY, ForecastType.BLUEBELL);
-    }
-
-    @Test
-    @DisplayName("OPEN_FELL averaging rounds half up (sky 4 + bluebell 5 → 4.5 → 5)")
-    void openFell_roundsHalfUp() {
-        RatingCombiner combiner = new RatingCombiner(
-                List.of(new SkyVisitor(), new BluebellVisitor()));
-        RatingCombiner.CombinedRating result = combiner.combine(
-                bluebell("Rannerdale Knotts",
-                        com.gregochr.goldenhour.entity.BluebellExposure.OPEN_FELL),
-                skyAndBluebell(4, 5));
-
-        assertThat(result.rating()).isEqualTo(5);
-    }
-
-    @Test
-    @DisplayName("out of season (bluebell abstains): WOODLAND site rated on sky alone")
-    void outOfSeason_woodland_skyOnly() {
-        RatingCombiner combiner = new RatingCombiner(
-                List.of(new SkyVisitor(), new BluebellVisitor()));
-        // No bluebell evaluation → BluebellVisitor abstains → only SKY applies, rating == sky.
-        RatingCombiner.CombinedRating result = combiner.combine(
-                bluebell("Hardcastle Crags", com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND),
-                skyAndBluebell(3, null));
-
-        assertThat(result.rating()).isEqualTo(3);
-        assertThat(result.components())
-                .extracting(ComponentScore::type)
-                .containsExactly(ForecastType.SKY);
+                .extracting(c -> c.type().name())
+                .containsExactly(components.split(" "));
     }
 
     // ── Tide clamp: a good sky is needed always ────────────────────────────────────────────────
@@ -373,22 +306,10 @@ class RatingCombinerTest {
     }
 
     @Test
-    @DisplayName("WOODLAND bluebell with tide present: bluebell is the sole peer, no clamp")
-    void tideLift_woodlandBluebellSolePeer_notClamped() {
+    @DisplayName("tide + woodland with no sky: uncapped average")
+    void tideLift_tideAndWoodlandNoSky_uncapped() {
         RatingCombiner combiner = new RatingCombiner(List.of(
-                stub(true, 1, ForecastType.SKY), stub(true, 5, ForecastType.TIDAL),
-                stub(true, 5, ForecastType.BLUEBELL)));
-        assertThat(combiner.combine(
-                bluebell("Hardcastle Crags",
-                        com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND),
-                skyAndBluebell(1, 5)).rating()).isEqualTo(5);
-    }
-
-    @Test
-    @DisplayName("tide + bluebell with no sky: uncapped average")
-    void tideLift_tideAndBluebellNoSky_uncapped() {
-        RatingCombiner combiner = new RatingCombiner(List.of(
-                stub(true, 5, ForecastType.TIDAL), stub(true, 5, ForecastType.BLUEBELL)));
+                stub(true, 5, ForecastType.TIDAL), stub(true, 5, ForecastType.WOODLAND)));
         assertThat(combiner.combine(location("X"), contextWithRating(null)).rating())
                 .isEqualTo(5);
     }

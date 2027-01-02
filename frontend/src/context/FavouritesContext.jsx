@@ -239,8 +239,8 @@ function useStarWrites({ sessionRef, bodyRef, setBody, watchHomeRef, show }) {
  * @param {React.ReactNode} props.children
  */
 export function FavouritesProvider({ pro, children }) {
-  // Where a date about to be watched will live: registered by the This week strip, which owns the one-home rule (a lane
-  // on its day, or Watching), so the toast can say where the date went. Read at press time.
+  // Where a date about to be watched will live: registered by the This week strip, which knows whether the date gets a
+  // lane, so the toast can say where the date went. Read at press time.
   const watchHomeRef = useRef(null);
   const registerWatchHome = useCallback((resolve) => {
     watchHomeRef.current = resolve;

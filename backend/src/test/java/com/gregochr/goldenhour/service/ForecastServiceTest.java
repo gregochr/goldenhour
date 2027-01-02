@@ -55,6 +55,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.off;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -123,6 +124,10 @@ class ForecastServiceTest {
     @Spy
     private AppBuild appBuild = new AppBuild(BUILD);
 
+    @org.mockito.Spy
+    private LowCloudBlendStep lowCloudBlendStep =
+            new LowCloudBlendStep(off(), new WeatherTriageEvaluator());
+
     @InjectMocks
     private ForecastService forecastService;
 
@@ -146,8 +151,6 @@ class ForecastServiceTest {
         lenient().when(augmentor.augmentWithStormSurge(any(), any(), any(), any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithInversionScore(any(), any(), anyBoolean()))
-                .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(augmentor.augmentWithBluebellConditions(any(), any(), any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithValleyMist(any(), anyBoolean()))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -408,7 +411,6 @@ class ForecastServiceTest {
                 .thenReturn(new WeatherExtractionResult(data, null));
         when(augmentor.augmentWithValleyMist(any(), eq(true))).thenReturn(scored);
         passCoastalMist(scored, mistProne, date);
-        when(augmentor.augmentWithBluebellConditions(eq(scored), any(), any(), any())).thenReturn(scored);
         when(weatherTriageEvaluator.evaluate(scored, PAST_DAYS_AHEAD))
                 .thenReturn(Optional.of(new TriageResult("Low cloud 85%", TriageRule.HIGH_CLOUD)));
         when(repository.save(any())).thenReturn(savedEntity);
@@ -443,8 +445,6 @@ class ForecastServiceTest {
                 eq(sunrise), isNull()))
                 .thenReturn(new WeatherExtractionResult(data, null));
         when(augmentor.augmentWithCoastalMist(eq(data), eq(coastal), eq(date))).thenReturn(banded);
-        when(augmentor.augmentWithBluebellConditions(eq(banded), eq(coastal.getLocationType()),
-                eq(coastal.getBluebellExposure()), eq(date))).thenReturn(banded);
         when(weatherTriageEvaluator.evaluate(banded, PAST_DAYS_AHEAD)).thenReturn(Optional.empty());
 
         ForecastPreEvalResult result = forecastService.fetchWeatherAndTriage(
@@ -520,7 +520,7 @@ class ForecastServiceTest {
                         realRepo, clock, false);
         ForecastService serviceWithFlagOff = new ForecastService(
                 solarService, openMeteoService, augmentor, repository, eventPublisher,
-                weatherTriageEvaluator, flagOffWriter, clock, new AppBuild(BUILD));
+                weatherTriageEvaluator, flagOffWriter, clock, new AppBuild(BUILD), lowCloudBlendStep);
 
         when(solarService.sunsetUtc(DURHAM_LAT, DURHAM_LON, date)).thenReturn(sunset);
         when(solarService.sunsetAzimuthDeg(DURHAM_LAT, DURHAM_LON, date)).thenReturn(310);
@@ -1226,7 +1226,7 @@ class ForecastServiceTest {
 
             ForecastService service = new ForecastService(
                     solarService, openMeteoService, augmentor, repository, eventPublisher,
-                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD));
+                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD), lowCloudBlendStep);
 
             service.fetchWeatherAndTriage(DURHAM_LOCATION, date, TargetType.SUNSET,
                     Set.of(), EvaluationModel.SONNET, null);
@@ -1254,7 +1254,7 @@ class ForecastServiceTest {
 
             ForecastService service = new ForecastService(
                     solarService, openMeteoService, augmentor, repository, eventPublisher,
-                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD));
+                    weatherTriageEvaluator, slotAtmosphereWriter, at, new AppBuild(BUILD), lowCloudBlendStep);
 
             return service.fetchWeatherAndTriage(DURHAM_LOCATION, date, TargetType.SUNSET,
                     Set.of(), EvaluationModel.SONNET, null);

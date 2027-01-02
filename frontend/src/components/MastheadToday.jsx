@@ -3,30 +3,7 @@ import PropTypes from 'prop-types';
 import { watchDeparture } from '../utils/watchDeparture.js';
 import { SET_POSTCODE_DESKTOP, SET_POSTCODE_SHORT } from '../utils/postcodeNudge.js';
 import useDisclosureDismiss from '../hooks/useDisclosureDismiss.js';
-
-/** The sun-up glyph (the drawing's `i-rise`): decoration, so hidden from assistive technology. */
-function SunUp({ className = '' }) {
-  return (
-    <svg className={`wf-today-glyph ${className}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M4 18h16M7 18a5 5 0 0 1 10 0M12 2.5v7M8.5 6L12 2.5L15.5 6"
-        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** The sun-down glyph (the drawing's `i-set`). */
-function SunDown({ className = '' }) {
-  return (
-    <svg className={`wf-today-glyph ${className}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M4 18h16M7 18a5 5 0 0 1 10 0M12 2.5v7M8.5 6L12 9.5L15.5 6"
-        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+import { SunDown, SunUp } from './shared/SunGlyphs.jsx';
 
 /** The pin in the nudge. */
 function Pin() {
@@ -39,9 +16,6 @@ function Pin() {
     </svg>
   );
 }
-
-SunUp.propTypes = { className: PropTypes.string };
-SunDown.propTypes = { className: PropTypes.string };
 
 /**
  * The desktop and tablet "Today" strip (Fell F5c; the drawing's `.tdyd`): a NON-interactive statement after the wordmark.

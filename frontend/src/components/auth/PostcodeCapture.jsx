@@ -143,7 +143,7 @@ LocateArea.propTypes = {
 };
 
 /** Save and the secondary action, with the failed-save line between them. */
-function CaptureActions({ tid, hasResult, primaryRef, primaryLabel, secondaryLabel, writes }) {
+function CaptureActions({ tid, hasResult, canSave, primaryRef, primaryLabel, secondaryLabel, writes }) {
   return (
     <div className="flex flex-col gap-2.5">
       <button
@@ -151,7 +151,7 @@ function CaptureActions({ tid, hasResult, primaryRef, primaryLabel, secondaryLab
         type="button"
         className="btn-primary w-full"
         onClick={writes.save}
-        disabled={!hasResult || writes.writing}
+        disabled={!canSave || writes.writing}
         aria-describedby={hasResult ? tid('found') : undefined}
         data-testid={tid('primary')}
       >
@@ -159,7 +159,7 @@ function CaptureActions({ tid, hasResult, primaryRef, primaryLabel, secondaryLab
       </button>
       {writes.saveError && (
         <p className="text-xs text-danger text-center" role="alert" data-testid={tid('save-error')}>
-          {SAVE_FAILED}
+          {typeof writes.saveError === 'string' ? writes.saveError : SAVE_FAILED}
         </p>
       )}
       <button
@@ -178,12 +178,13 @@ function CaptureActions({ tid, hasResult, primaryRef, primaryLabel, secondaryLab
 CaptureActions.propTypes = {
   tid: PropTypes.func.isRequired,
   hasResult: PropTypes.bool.isRequired,
+  canSave: PropTypes.bool.isRequired,
   primaryRef: PropTypes.shape({ current: PropTypes.object }).isRequired,
   primaryLabel: PropTypes.string.isRequired,
   secondaryLabel: PropTypes.string.isRequired,
   writes: PropTypes.shape({
     writing: PropTypes.bool.isRequired,
-    saveError: PropTypes.bool.isRequired,
+    saveError: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]).isRequired,
     save: PropTypes.func.isRequired,
     skip: PropTypes.func.isRequired,
   }).isRequired,
@@ -195,7 +196,11 @@ CaptureActions.propTypes = {
  * field with its Look up button and the "Use my location" link, the confirmation row a lookup
  * produces, the Pro line, and the two actions.
  *
- * <p><b>The consumer never saves.</b> Save calls {@code saveHome(postcode, lat, lon, null)} in
+ * <p>A consumer with a second question to save with the home passes {@code extra} (drawn above the actions),
+ * {@code extraDirty} (Save is then live without a place) and {@code commit}, which saves both
+ * ({@code useFirstVisitWrites}).
+ *
+ * <p><b>Without {@code commit} the consumer never saves.</b> Save calls {@code saveHome(postcode, lat, lon, null)} in
  * {@code useCaptureSave} (the null radius keeps the column NULL, as {@code UserSettingsModal} does) and then
  * tells the consumer through {@code onSaved(response)}, a notification. The response is the server's settings
  * answer with the looked-up place name put back on it ({@code PUT /home} does not geocode, so its
@@ -222,9 +227,14 @@ export default function PostcodeCapture({
   onSkip,
   autoFocus = false,
   testIdPrefix = 'postcode',
+  extra = null,
+  extraDirty = false,
+  commit,
 }) {
   const [result, setResult] = useState(null);
-  const writes = useCaptureSave({ result, onSaved, onSkip });
+  const writes = useCaptureSave({
+    result, onSaved, onSkip, commit, canSaveWithout: extraDirty,
+  });
   const { writing, saveError, clearSaveError } = writes;
   const { inputRef, primaryRef, refocusFieldRef } = useCaptureFocus({ autoFocus, result, saveError });
   const lookup = usePostcodeLookup({ setResult, inputRef, writing });
@@ -282,9 +292,12 @@ export default function PostcodeCapture({
         <span>Also gives you drive times from home to every location.</span>
       </div>
 
+      {extra?.(writing)}
+
       <CaptureActions
         tid={tid}
         hasResult={!!result}
+        canSave={!!result || extraDirty}
         primaryRef={primaryRef}
         primaryLabel={primaryLabel}
         secondaryLabel={secondaryLabel}
@@ -299,8 +312,12 @@ PostcodeCapture.propTypes = {
   sub: PropTypes.string.isRequired,
   primaryLabel: PropTypes.string.isRequired,
   secondaryLabel: PropTypes.string.isRequired,
-  onSaved: PropTypes.func.isRequired,
+  onSaved: PropTypes.func,
   onSkip: PropTypes.func.isRequired,
   autoFocus: PropTypes.bool,
   testIdPrefix: PropTypes.string,
+  /** Given whether a write is out; returns what stands above the actions. */
+  extra: PropTypes.func,
+  extraDirty: PropTypes.bool,
+  commit: PropTypes.func,
 };

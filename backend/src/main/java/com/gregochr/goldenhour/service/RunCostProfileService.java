@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.config.CostProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.model.ApiCallCostRow;
@@ -10,6 +9,7 @@ import com.gregochr.goldenhour.model.RunCostProfile.TokenRates;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.JobRunRepository;
+import com.gregochr.goldenhour.service.batch.ForecastTaskCollector;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.util.Rewind;
 import org.slf4j.Logger;
@@ -62,15 +62,12 @@ public class RunCostProfileService {
     private static final String AURORA_BATCH_PREFIX = "au-";
     private static final List<String> FORECAST_BATCH_PREFIXES = List.of("fc-", "bb-", "wd-");
 
-    /** A request this many days ahead or further belongs to the far-term model. */
-    private static final int FAR_TERM_FROM_DAYS_AHEAD = 2;
-
     private static final double MICRO = 1_000_000.0;
 
     /** Days in the month a projection covers, the same length as the window it is measured over. */
     private static final int DAYS_PER_MONTH = WINDOW_DAYS;
 
-    /** The custom id prefix of a sky (colour) rating request; bluebell and woodland ones differ. */
+    /** The custom id prefix of a sky (colour) rating request; woodland ones differ. */
     private static final String SKY_BATCH_PREFIX = "fc-";
 
     /**
@@ -97,7 +94,6 @@ public class RunCostProfileService {
     private final ApiCallLogRepository apiCallLogRepository;
     private final JobRunRepository jobRunRepository;
     private final CostCalculator costCalculator;
-    private final CostProperties costProperties;
     private final Clock clock;
     private final AtomicReference<Memo> memo = new AtomicReference<>();
 
@@ -107,15 +103,13 @@ public class RunCostProfileService {
      * @param apiCallLogRepository source of the logged calls
      * @param jobRunRepository     source of the latest exchange rate
      * @param costCalculator       prices the estimates
-     * @param costProperties       the configured token prices
      * @param clock                the application clock
      */
     public RunCostProfileService(ApiCallLogRepository apiCallLogRepository, JobRunRepository jobRunRepository,
-            CostCalculator costCalculator, CostProperties costProperties, Clock clock) {
+            CostCalculator costCalculator, Clock clock) {
         this.apiCallLogRepository = apiCallLogRepository;
         this.jobRunRepository = jobRunRepository;
         this.costCalculator = costCalculator;
-        this.costProperties = costProperties;
         this.clock = clock;
     }
 
@@ -191,25 +185,10 @@ public class RunCostProfileService {
     public Map<String, TokenRates> tokenRates() {
         Map<String, TokenRates> rates = new LinkedHashMap<>();
         for (EvaluationModel model : EvaluationModel.selectable()) {
-            rates.put(model.name(), ratesFor(model));
+            CostCalculator.ModelRates priced = costCalculator.ratesFor(model);
+            rates.put(model.name(), new TokenRates(priced.inputUsdPerMtok(), priced.outputUsdPerMtok()));
         }
         return rates;
-    }
-
-    private TokenRates ratesFor(EvaluationModel model) {
-        return switch (model.pricingTier()) {
-            case HAIKU -> new TokenRates(costProperties.getHaikuInputUsdPerMtok(),
-                    costProperties.getHaikuOutputUsdPerMtok());
-            case SONNET -> new TokenRates(costProperties.getSonnetInputUsdPerMtok(),
-                    costProperties.getSonnetOutputUsdPerMtok());
-            case SONNET_55 -> new TokenRates(costProperties.getSonnet55InputUsdPerMtok(),
-                    costProperties.getSonnet55OutputUsdPerMtok());
-            case HAIKU_55 -> new TokenRates(costProperties.getHaiku55InputUsdPerMtok(),
-                    costProperties.getHaiku55OutputUsdPerMtok());
-            case OPUS -> new TokenRates(costProperties.getOpusInputUsdPerMtok(),
-                    costProperties.getOpusOutputUsdPerMtok());
-            case FREE -> new TokenRates(0, 0);
-        };
     }
 
     private Snapshot snapshot() {
@@ -328,7 +307,8 @@ public class RunCostProfileService {
         }
         LocalDate submitted = ForecastHorizon.civilDate(reference);
         long daysAhead = row.targetDate().toEpochDay() - submitted.toEpochDay();
-        return daysAhead >= FAR_TERM_FROM_DAYS_AHEAD ? RunType.BATCH_FAR_TERM : RunType.BATCH_NEAR_TERM;
+        return daysAhead > ForecastTaskCollector.NEAR_TERM_MAX_DAYS
+                ? RunType.BATCH_FAR_TERM : RunType.BATCH_NEAR_TERM;
     }
 
     /** Whether the row is a forecast request a pipeline cycle submitted for a date. */

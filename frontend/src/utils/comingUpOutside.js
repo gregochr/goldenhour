@@ -42,13 +42,13 @@ export function comingUpOutsideFacts(locations, allowedLocationIds) {
 
 /**
  * The subject a Coming up entry's door row is about, or null when the entry has no such row. A door that is
- * withheld (no forecast on its date) has no row, so no line.
+ * withheld (no forecast on its date), or absent (a one-day entry that has passed), has no row, so no line.
  *
- * @param {{action?: {kind?: string}, dayChips?: *, actionWithheld?: boolean}} entry
+ * @param {{action?: {kind?: string}, dayChips?: *, actionWithheld?: boolean, doorless?: boolean}} entry
  * @returns {?('coastal'|'darkSky')}
  */
 export function entrySubject(entry) {
-  if (entry?.actionWithheld && !entry?.dayChips) return null;
+  if (entry?.doorless || (entry?.actionWithheld && !entry?.dayChips)) return null;
   if (entry?.action?.kind === COASTAL_KIND) return 'coastal';
   if (entry?.action?.kind === DARK_SKY_KIND) return 'darkSky';
   return null;

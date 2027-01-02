@@ -176,12 +176,11 @@
   --color-nudge-2: var(--color-ink);
   /* The eclipse chip's lifted text. */
   --color-eclipse-ink: #E3AEB3;
-  /* The condition badges' fact tones (amber, violet, blue, indigo). */
+  /* The condition badges' fact tones (amber, violet, blue). */
   --color-tone-amber: #F59E0B;
   --color-tone-violet: #AB47BC;
   --color-tone-violet-deep: #7B1FA2;
   --color-tone-blue: #1976D2;
-  --color-tone-indigo: #6366F1;
   /* The aurora lane's plate and edge, the aurora thumbnail's pending top, and the aurora bar's first three stops
      (its last two are `aurora` and `aurora-strong`). */
   --color-aurora-plate: #241F33;
@@ -334,6 +333,10 @@
   --color-topic-sun-moon-ink: #F2A94B;
   --color-topic-dust-ink: #C48E5F;
   --color-topic-eclipse-ink: var(--color-eclipse-ink);
+  /* The Further ahead figure for the two families whose ink differs from the raw colour in dark: the figure keeps the raw
+     colour in dark and takes the ink in light. Hex, not aliases, so the light block can override them. */
+  --color-topic-dust-figure: #C08552;
+  --color-topic-eclipse-figure: #CC8088;
 
   /* Badge TEXT variants. A badge is ~10px type on a 12–14% tint of its own hue, and at that size
      the full-strength channel colour does not carry — these are the lifted versions that do. Two
@@ -515,7 +518,6 @@
   --color-tone-violet: #9F3BB0;
   --color-tone-violet-deep: #7B1FA2;
   --color-tone-blue: #0068C1;
-  --color-tone-indigo: #5655DF;
   --color-heat-sea-top: #CBD6E1;
   --color-outside-ink: #5C6670;
   --color-rare: #685DAE;
@@ -572,6 +574,8 @@
   --color-topic-night-sky-ink: #5B47B0;
   --color-topic-sun-moon-ink: #844D08;
   --color-topic-dust-ink: #735621;
+  --color-topic-dust-figure: #735621;
+  --color-topic-eclipse-figure: #8F3F4C;
   --color-badge-nlc: #5B4FA0;
   --color-badge-snow: #46687F;
   --color-badge-eclipse: #9A4553;
@@ -685,7 +689,6 @@
   --color-tone-violet: #AB47BC;
   --color-tone-violet-deep: #7B1FA2;
   --color-tone-blue: #1976D2;
-  --color-tone-indigo: #6366F1;
   --color-heat-sea-top: #151B1A;
   --color-outside-ink: #BEC6CE;
   --color-rare: #A79FE4;
@@ -743,6 +746,8 @@
   --color-topic-sun-moon-ink: #F2A94B;
   --color-topic-dust-ink: #C48E5F;
   --color-topic-eclipse-ink: var(--color-eclipse-ink);
+  --color-topic-dust-figure: #C08552;
+  --color-topic-eclipse-figure: #CC8088;
   --color-badge-nlc: #BFB6E8;
   --color-badge-snow: #C6D8E3;
   --color-badge-eclipse: #D79AA0;
@@ -1458,17 +1463,14 @@
        not pinned and never was (see `.wf-mast`), so that term is gone here exactly as it is gone
        from the desktop value.
 
-       Fell F5d: the phone's Drive and Rating are two disclosure buttons on ONE 30px row (a popover holds each group), so the
-       lens is 41px at rest (one row, 5px padding twice, 1px border) and the override's marks (`today only`, `Back to X`) add
-       a row of their own only when they do not fit beside the buttons. Measured at 390x844 on the seeded stack (Pro; Lite
-       is the same, its Pro pill lives inside the Drive button): 41px at rest, 61.5-64px with a non-default tier (the marks
-       row); the tallest state the query can see is 320px, where "Drive 1h 30min" and "Rated Any" no longer share a
-       row AND the marks wrap: lens 95.5px, with the 29px This week bar and the 6px ring = 131px. `--wf-bar-h` is the lens
-       alone (96px). The measured heights overwrite these literals within a frame. The plan-conflict verdict could not be
-       reached (the seed has no drive times), so it is unmeasured: it owns a row below and may wrap, the one case allowed
-       past the band. Both literals were 128 and 122 when the lens was two 30px chip rows (main measured 75px at rest). */
-    --wf-lens-reserve: 131px;
-    --wf-bar-h: 96px;
+       The phone lens is one 44px button and the `?` on one row: 49px with 2px padding twice and the 1px border, the
+       override's "today only" being words on the button. Measured at 390x844 and 320x700 on the seeded stack (Pro and
+       Lite): 49px in every state reached. So the reserve is 49px, the 29px This week bar and the 6px ring = 84px, and
+       `--wf-bar-h` is the lens alone. The measured heights overwrite these literals within a frame. The plan-conflict
+       verdict could not be reached (the seed has no drive times), so it is unmeasured: it owns a row below and may wrap,
+       the one case allowed past the band. */
+    --wf-lens-reserve: 84px;
+    --wf-bar-h: 49px;
   }
   /* The compact phone masthead (map-mobile-compact README §1; plan C1): 8px above ONE 34px line, then
      the 2px rule. Every phone tab, since a header that changes shape with the tab is worse than either
@@ -1665,8 +1667,9 @@
   .wf-mast-status-word[data-status='UP'] { color: var(--color-ok); }
   .wf-mast-status-word[data-status='DEGRADED'] { color: var(--color-caution); }
   .wf-mast-status-word[data-status='DOWN'] { color: var(--color-danger); }
-  /* 8px on a phone (screen-spec.md section 4); `<main>` gives no top padding there either (AppMain.jsx). */
-  .wf-body { padding: 8px var(--wf-gutter) 18px; }
+  /* 4px on a phone (screen-spec.md section 4): the lens above grew with its 44px button, and the first day must start no
+     lower for it. `<main>` gives no top padding there either (AppMain.jsx). */
+  .wf-body { padding: 4px var(--wf-gutter) 18px; }
   /* The banner block above the masthead (`components/app/AppBannerBlock.jsx`) is `mt-4` plus an empty `mt-2` row, which is 16px of nothing at the top
      of a phone whenever no banner is showing (screen-spec.md P4 measured it). With no non-empty descendant it is not drawn;
      the moment a banner (aurora, a sighting) renders, it is. Without `:has` support the old margin simply stays. */
@@ -1811,8 +1814,8 @@
 .wf-hstrip.wf-hstrip-rows .wf-hcards > * {
   grid-column: var(--c);
 }
-/* `.wf-lanes` shares the grid below (same `--dc` tracks and the same column gap as the date chips and the cards, so a
-   lane sits under its day) but NOT the `grid-column: var(--c)` rule above: on a lane `--c` is the topic's colour, and
+/* `.wf-lanes` (the warnings above the cards) shares the grid below (same `--dc` tracks and the same column gap as the date
+   chips and the cards, so a lane sits under its day) but NOT the `grid-column: var(--c)` rule above: on a lane `--c` is the topic's colour, and
    each lane places itself inline from its own `startCol` / `endCol` / `row`. */
 .wf-hstrip.wf-hstrip-rows .wf-dhrow,
 .wf-hstrip.wf-hstrip-rows .wf-lanes,
@@ -1984,18 +1987,19 @@
   color: var(--color-close-to-home);
 }
 /* The day lanes (days-ahead-lanes-plan.md; design handoff "This week as lanes"): one
-   compact row per RUN of a topic, under its day and spanning the columns it covers. Desktop and tablet draw them in
-   `.wf-lanes`, a NON-sticky grid between `.wf-dhrow` and the first card row, with the same `--dc` tracks and column gap as
-   both (see the shared rule above), so a day stays one column. ⚠️ It must stay outside `.wf-dhrow`: that row is sticky
+   compact row per RUN of a topic, under its day and spanning the columns it covers. Desktop and tablet draw them in one
+   `.wf-lanegrid` after the last card row, NOT sticky, with the same `--dc` tracks and column gap as `.wf-dhrow` and the
+   cards, so a day stays one column. ⚠️ It must stay outside `.wf-dhrow`: that row is sticky
    and its height is measured into `--wf-dh-h` for the rails' pin, so taller lanes inside it would pin a much taller band
-   over the cards. The lanes scroll away under the pinned date chips, which is intended. The phone flows each day's own
-   lanes in a full-width `.wf-lanecell` after its header instead (phone rules below).
-   Rows are assigned by `buildGlanceLanes` (first fit) and placed inline with `grid-row`, NOT left to
-   `grid-auto-flow: row dense`: dense packing would draw a later DOM lane to the left of an earlier one, and Tab would
-   run right-then-left (WCAG 2.4.3). `--c` on a LANE is the topic's colour, set from `utils/topicPalette.js` — never a
+   over the cards. The warnings above the cards use their own `.wf-lanes` grid. The phone flows each day's own
+   lanes in a full-width `.wf-lanecell` after its cards instead (phone rules below).
+   Rows are assigned by `assignRows` (first fit) in `layoutBlocks` and placed inline with `grid-row`. Never add
+   `grid-auto-flow: dense`: it would draw a later DOM lane left of an earlier one, so Tab would run right-then-left
+   (WCAG 2.4.3), and it cannot keep a night under its own day, since grid rows share one height across columns. `--c` on a
+   LANE is the topic's colour, set from `utils/topicPalette.js` — never a
    literal here. Ink steps are the app's own tokens (`--color-ink-2` is the handoff's `--ink-2`; its
    `--ink-3`, `--color-ink-3`, fails AA as text and is used only for the hover border). `.wf-hstrip-rows` is a
-   flex column with a 7px gap, so the 3px top margin lands the lanes 10px under the date chips. */
+   flex column with a 7px gap. */
 .wf-lanes {
   margin: 0;
   padding: 0;
@@ -2008,11 +2012,88 @@
 .wf-lane-item {
   min-width: 0;
 }
-/* Desktop / tablet placement from the item's own custom properties (`--ls` start track, `--le` end line, `--lr` row),
-   set inline by `WindowGlanceLanes`; the phone's items set none and flow in their cell. */
+/* The small label over a day's lanes: "Also tomorrow", "Tonight". */
+.wf-lanelabel {
+  margin: 0;
+  padding: 0 2px;
+  font-size: var(--fs-row);
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+/* "+2 more ⌄": a quiet button under its own day's lanes. */
+.wf-btn.wf-lanemore-btn {
+  align-self: flex-start;
+  justify-self: start;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--color-ink-2);
+}
+/* Desktop / tablet placement from the item's own custom properties (`--ls` start track, `--le` end line, `--lr` row,
+   `--lrs` rows spanned), set inline by `WindowGlanceLanes`; the phone's items set none and flow in their cell. */
 .wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-lane-item {
   grid-column: var(--ls) / var(--le);
+  grid-row: var(--lr) / span var(--lrs, 1);
+}
+/* "Nights under their own day" (days-ahead-lanes-plan.md). No row gap: spacing is margins, so an empty row costs nothing.
+   The day rows are `auto`; the last, flexible row takes what a night stack needs beyond them, so a night never moves a
+   day lane, and the grid is as tall as its tallest column. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid {
+  /* A "+N more" button's height here, and what a night under one stands clear of. */
+  --more-h: 44px;
+  display: grid;
+  grid-template-columns: repeat(var(--dc, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--lrows, 1), auto) minmax(auto, 1fr);
+  column-gap: 8px;
+  row-gap: 0;
+}
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanes,
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid > [role='list'] {
+  display: contents;
+}
+/* Label to first lane 10px (5px + 5px), lane to lane 5px, lane to "+N more" 7px, and 7px over a night. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanelabel {
+  grid-column: var(--ls);
+  grid-row: 1;
+  margin-bottom: 5px;
+}
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lane-item {
+  margin-top: 5px;
+}
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid > .wf-lanemore-btn,
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanemore-item {
+  grid-column: var(--ls);
   grid-row: var(--lr);
+  margin-top: 7px;
+}
+/* A fixed height (its label never wraps, `.wf-btn`), so that a night can reserve exactly it. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanemore-btn {
+  height: var(--more-h);
+  min-height: var(--more-h);
+}
+/* A day's button runs to the end of the grid, so it grows no row another column's lanes sit on. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid > .wf-lanemore-btn[data-to-end] {
+  grid-row: var(--lr) / -1;
+  align-self: start;
+}
+/* A night: its own grid of its columns, from where their day content ends to the end of the grid. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack {
+  display: grid;
+  grid-template-columns: repeat(var(--sc), minmax(0, 1fr));
+  column-gap: 8px;
+  align-content: start;
+  align-self: start;
+  grid-column: var(--ls) / span var(--sc);
+  grid-row: var(--lr) / -1;
+  min-width: 0;
+  margin-top: 7px;
+}
+/* Under such a button the night starts on the button's row, and clears its gap, its height and the block gap. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-under-more] {
+  margin-top: calc(7px + var(--more-h) + 7px);
+}
+/* With no day content over it, a night starts on row 1 with nothing to stand clear of. */
+.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-top] {
+  margin-top: 0;
 }
 .wf-lane {
   /* ⚠️ The fill, the border and the ends-after fade live on `::before` (below), never on the button: a `mask-image`
@@ -2101,7 +2182,7 @@
   flex: none;
   font-size: 10px;
   font-weight: 600;
-  /* Pulled toward the ink so every palette colour (BLUEBELL violet is ~3.95:1 raw) reaches 4.5:1 as text,
+  /* Pulled toward the ink so every palette colour (some violets are under 4.5:1 raw) reaches 4.5:1 as text,
      while still reading as the topic's colour. */
   color: color-mix(in oklch, var(--c) 70%, var(--color-ink));
 }
@@ -2114,7 +2195,12 @@
   overflow-wrap: anywhere;
   color: var(--color-ink-2);
 }
-/* A focused lane is never left under the sticky date row (the cards' own reservation, `.wf-hc`). */
+/* A focused lane, warning, warning credit or stale-line link or "+N more" is never left under the sticky date row (the
+   cards' own reservation, `.wf-hc`). */
+.wf-hstrip.wf-hstrip-rows .wf-lanemore-btn,
+.wf-hstrip.wf-hstrip-rows button.wf-wlane,
+.wf-hstrip.wf-hstrip-rows .wf-wcredit a,
+.wf-hstrip.wf-hstrip-rows .wf-warnfoot a,
 .wf-hstrip.wf-hstrip-rows .wf-lane {
   scroll-margin-top: calc(var(--wf-lens-reserve, 98px) + var(--wf-dh-h, 45px) + 17px + var(--safe-t));
 }
@@ -2128,12 +2214,13 @@
   .wf-lane:focus-visible { outline: 2px solid Highlight; }
   .wf-lane:where(button):hover { outline: 1px solid Highlight; }
 }
-/* Phone only: each day's lanes are a full-width cell of the flowing grid directly under its day's header, one lane per
+/* Phone only: each day's lanes are a full-width cell of the flowing grid after that day's cards, one lane per
    row (no spanning). Desktop and tablet are untouched. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-hstrip > .wf-lanecell { grid-column: 1 / -1; }
   .wf-hstrip > .wf-day-body > .wf-lanecell { grid-column: 1 / -1; }
   .wf-lanecell { min-width: 0; }
+  .wf-lanecell,
   .wf-lanecell .wf-lanes {
     display: flex;
     flex-direction: column;
@@ -2198,9 +2285,9 @@
   .wf-quiet-fold:focus-visible { outline: 2px solid Highlight; }
 }
 
-/* The week's best, a sibling of the This week heading (screen-spec.md D3): `best Fri sunrise, Crimdon Beach, Worth it ›`. It
-   gives way before the Further ahead jump does (an ellipsis on the words, the arrow stays), and its accessible name
-   carries the full text. */
+/* The week's best, a sibling of the This week heading (screen-spec.md D3): `Best: tomorrow sunset · Hasty Bank ›`. It
+   gives way before the Further ahead jump does (ellipses on the window then the place; an area's word and the arrow stay), and
+   its accessible name carries the full text. */
 .wf-sec-bar-week > .wf-guide-link { margin: 0 2px 0 -4px; }
 .wf-sec-best {
   display: inline-flex;
@@ -2216,16 +2303,17 @@
   color: var(--color-ink);
   cursor: pointer;
 }
-/* A row: the name and place (`-n`) take the ellipsis, the rating (`-r`) is never cut. `clip` on the inline axis only, so
-   the 16px mark is not shaved top or bottom. */
-.wf-sec-best-t { display: inline-flex; align-items: center; min-width: 0; overflow-x: clip; white-space: nowrap; }
-.wf-sec-best-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A row: the window (`-w`) and place (`-n`) take the ellipsis, the word and arrow (`-r`) are never cut. `clip` on the inline axis
+   only. */
+.wf-sec-best-t { display: inline-flex; min-width: 0; overflow-x: clip; white-space: nowrap; }
+/* The window gives way first (a far larger shrink), the place only once the window has nothing left to give. */
+.wf-sec-best-w, .wf-sec-best-n { overflow: hidden; text-overflow: ellipsis; }
+.wf-sec-best-w { flex-shrink: 999; min-width: 3em; }
 .wf-sec-best-r { flex: none; white-space: pre; }
 /* The button AND its clipped text are positioned. The spoken parts (`.sr-only`, absolutely positioned) sit at their static
    position at the END of the text; with no positioned ancestor of their own they escape this clip, and when a wider font
    pushes that point past the viewport they widen the page (a phone's layout viewport grew to 379px in CI). */
 .wf-sec-best, .wf-sec-best-t { position: relative; }
-.wf-sec-best > [aria-hidden='true']:last-child { flex: none; white-space: pre; }
 .wf-sec-best:hover .wf-sec-best-t { text-decoration: underline; }
 .wf-sec-best:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
 .wf-sec-bar-week > .wf-sec-jump { margin-left: auto; }
@@ -2495,9 +2583,10 @@ div.wf-hc:where([data-control]):hover {
   > .wf-day-cell:not([data-quiet]) > .wf-day-body > .wf-hc-away { align-self: stretch; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-top { display: none; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-pls { column-gap: 8px; }
-/* Met Office warning lanes (weather-warnings-plan.md W3; Fell F5d), first in the stack: a filled level chip (the official
+/* Met Office warning lanes (weather-warnings-plan.md W3; Fell F5d), above the day's sunrise and sunset cards (Yellow
+   ones lead the day block under them): a filled level chip (the official
    colour and ink from `utils/warnings.js`, Tailwind classes on the chip, the level word always printed, no icon or triangle:
-   style guide v1.4) followed by the hazard in plain ink ("Warning of rain"). The lane itself carries no fill. Not a
+   style guide v1.4) followed by the hazard in plain ink ("Warning: rain"). The lane itself carries no fill. Not a
    `.wf-lane`: that class paints its fill on a `::before` layer. */
 .wf-wlane {
   display: flex;
@@ -2547,15 +2636,26 @@ button.wf-wlane:focus-visible {
   font-size: var(--fs-kicker);
   font-weight: 700;
 }
-/* The source line is a quiet caption under the warning lanes, in the warnings' own columns (`--ls` / `--le` set by
-   `WindowGlanceLanes`; a stale-only line spans the grid). 1px tighter to the warning above, 7px before the next lane. */
+/* The lane and, on the day's last one, the licence's credit beside it (never inside the button: a link does not nest in
+   one). The line wraps where it must; the lane stays the whole row when it carries no credit. */
+.wf-wline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  column-gap: 8px;
+  height: 100%;
+}
+.wf-wline > .wf-wlane { height: auto; }
+.wf-wline > .wf-wlane:not(:only-child) { width: auto; }
+/* The stale line is a quiet caption under the warning lanes, in the warnings' own columns (`--ls` / `--le` set by
+   `WindowWarningLanes`; a stale-only line spans the grid). 1px tighter to the warning above, 7px before the cards. */
 .wf-warnfoot {
   min-width: 0;
   margin: -1px 0 7px;
 }
-/* The text marker on a Plan window card (never a glyph). One line in the top row, clipped with an ellipsis rather than
-   wrapping, so the card's rows keep their baselines; the title carries the full phrase and the sentence names every
-   warning. */
+/* The text marker on a Plan window card (never a glyph), in the top row, wrapping where the card is narrow; the title
+   carries the full phrase and the sentence names every warning. */
 .wf-hc-wm {
   display: inline-flex;
   align-items: baseline;
@@ -2569,12 +2669,11 @@ button.wf-wlane:focus-visible {
   font-size: 10px;
   font-weight: 700;
   line-height: 1.3;
-  white-space: nowrap;
 }
+/* The hazard wraps and is never cut: a 320px card, or 200% text, is narrower than "Warning: thunderstorm". */
 .wf-hc-wm-t {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .wf-hc-wm-n {
   flex: none;
@@ -2589,14 +2688,21 @@ button.wf-wlane:focus-visible {
   gap: 5px;
   min-height: 19px;
 }
-/* The best window of the week (Fell, README "best-window ring"): a 2px ring in `ring-best` and its glow, the only card
-   that glows; its notch tag reads "Best this week" in the accent (`.wf-hc-lg[data-best-week]`). The ring is the card's own border plus an inset
+/* The week's best window: a 2px ring. Worth it (amber means worth going): `ring-best` and its glow, the only card that
+   glows, its notch in the accent (`.wf-hc-bestweek > .wf-hc-lg`). The ring is the card's own border plus an inset
    1px, so the card's box does not move. The selectors out-rank every hover arm above, so the ring survives a pointer. */
 .wf-hc.wf-hc.wf-hc-bestweek,
-div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
+div.wf-hc.wf-hc.wf-hc-bestweek:hover {
   border-color: var(--color-ring-best);
   box-shadow: inset 0 0 0 1px var(--color-ring-best), 0 0 22px var(--color-ring-best-glow);
 }
+/* Any other week's best: the same ring in grey `edge`, no glow; (0,3,0) also beats the control card's hover. Its notch
+   has no fill above the border line (7px of its 8px overhang), so no tab shows outside the card. */
+.wf-hc.wf-hc.wf-hc-bestquiet {
+  border-color: var(--color-edge);
+  box-shadow: inset 0 0 0 1px var(--color-edge);
+}
+.wf-hc-bestquiet > .wf-hc-lg { background: linear-gradient(transparent 7px, var(--color-surface) 0); }
 /* The event as a WORD — now a tinted chip stating which end of the day this is (matrix-axis plan
    D13), so a card read alone, or on the phone where the row rails are dropped, still states its
    axis. Measured (getComputedStyle + manual ratio, browser-verified 2026-08-30): `am` chip ink on
@@ -2635,27 +2741,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   background: color-mix(in srgb, var(--color-sun) 15%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-sun) 30%, transparent);
 }
-/* map-tab-v2-plan.md §3 P6 — the window control's night kind, astro only (violet; the README's
-   kind-colours table). Aurora has its own green rule below. Same idiom as `.am`/`.pm` two rules up. */
-.wf-hc-sun.night {
-  color: var(--color-astro-bright);
-  background: color-mix(in srgb, var(--color-astro) 18%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-astro) 34%, transparent);
-}
-/* The aurora kind chip, in the aurora banner's Moderate green (owner request 2026-10-31); on the
-   night the alert describes, at a strong level, in the banner's Strong green (`data-aurora-level`). */
-.wf-hc-sun.aurora {
-  color: var(--color-aurora-bright);
-  background: color-mix(in srgb, var(--color-aurora) 18%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-aurora) 34%, transparent);
-}
-.wf-hc-sun.aurora[data-aurora-level="strong"] {
-  color: var(--color-aurora-strong-bright);
-  background: color-mix(in srgb, var(--color-aurora-strong) 18%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-aurora-strong) 34%, transparent);
-}
 /* hot-topics-by-day-plan §3 M3 — the daylight High-water row's kind chip, in the tide light (16% fill, 34%
-   inset border; docs/design/hot-topics-by-day/README.md §2D). Same idiom as `.night` above. */
+   inset border; docs/design/hot-topics-by-day/README.md §2D). Same idiom as `.am` above. */
 .wf-hc-sun.hw {
   color: var(--color-tide-light);
   background: color-mix(in srgb, var(--color-tide-light) 16%, var(--color-surface));
@@ -2963,8 +3050,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    topic keeps one colour across the arm. `plain` takes chrome ink rather than being forced into the
    nearest channel — a colour names a claim.
 
-   ⚠️ `plain` is NOT "shouldn't happen". `badgeChannel` matches by SUBSTRING, so seven recognised,
-   badge-capable kinds land there — INVERSION, MIST, DUST, BLUEBELL, EQUINOX, METEOR, SUPERMOON — including
+   ⚠️ `plain` is NOT "shouldn't happen". `badgeChannel` matches by SUBSTRING, so six recognised,
+   badge-capable kinds land there — INVERSION, MIST, DUST, EQUINOX, METEOR, SUPERMOON — including
    two of the rarest things this app can show. The deleted `.wf-promo[data-channel='plain']` block
    carried that warning and M5 moved it here rather than letting it go with the strip, because the
    misreading it corrects ("unrecognised, so give supermoon a hue of its own") is the one a future
@@ -3093,11 +3180,12 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   line-height: 16px;
   white-space: nowrap;
 }
-.wf-hc-lg[data-pick="best"] { color: var(--color-verdict-5); }
-.wf-hc-lg[data-pick="also"] { color: var(--color-verdict-5); font-weight: 600; }
-.wf-hc-lg[data-early] { color: var(--color-ink-2); font-weight: 600; }
-/* The week's best window: its notch says "Best this week" in the ring's own colour (14:1 on the card), not the green. */
-.wf-hc-lg[data-best-week] { color: var(--color-accent); }
+.wf-hc-lg[data-pick] { color: var(--color-verdict-5); }
+.wf-hc-lg[data-early], .wf-hc-lg[data-pick="also"] { font-weight: 600; }
+/* The week's best window: its notch says "Best this week", quiet (11/700 ink-2) unless the card wears the ring (Worth it),
+   where it takes the ring's own colour (14:1 on the card). */
+.wf-hc-lg[data-early], .wf-hc-lg[data-best-week] { color: var(--color-ink-2); }
+.wf-hc-bestweek > .wf-hc-lg { color: var(--color-accent); }
 .wf-hstrip-foot:empty { display: none; }
 .wf-hstrip-foot {
   display: flex;
@@ -3247,6 +3335,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-hstrip > * { grid-column: auto; grid-row: auto; }
   .wf-hstrip > .wf-hday { grid-column: 1 / -1; margin-top: 4px; }
   .wf-hstrip > .wf-quiet-fold { grid-column: 1 / -1; margin-top: 4px; }
+  /* The first day needs no gap above it: the This week bar is the line above, and the four pixels pay for the lens. */
+  .wf-hstrip > :first-child { margin-top: 0; }
   /* The empty slot ("this morning has gone") no longer sets its row's height: the base `.wf-hgap` carries a 110px
      minimum, which beside a short "Not forecast" card forced the whole row to 110px. It still stretches (the grid
      default, no `align-self: start`) to its neighbour, so it is that card's height beside a short one and matches a
@@ -3708,18 +3798,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   gap: 8px;
   margin-top: 10px;
 }
-/* The aligned count (collapse-and-topic-pips-plan.md §4): its own `flex: none` span so it never truncates. */
-.wf-tide-strip-count {
-  flex: none;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-badge-tide);
-  white-space: nowrap;
-}
-.wf-tide-strip-count[data-kind='none'] {
-  font-weight: 400;
-  color: var(--color-ink-3);
-}
 
 /* ── Phone chrome re-arrangement (map-tab-v2-plan.md §3 P12, README "Responsive" table) ─────────
    Everything in this block is scoped to `.wf-map-tab` — the TAB's own root wrapper
@@ -3957,7 +4035,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   --wf-psheet-roomy: 380px;
 }
 .wf-psheet[data-view='full'] {
-  /* Never less than the first view's cap: with warning rows up on a short phone, "More" shrank the sheet. */
+  /* Never less than the first view's cap: with warning chips up on a short phone, "More" shrank the sheet. */
   max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, var(--wf-psheet-roomy, 340px));
 }
 /* Everything but the body is rigid: the squeeze of a capped sheet lands on the body alone. */
@@ -4608,129 +4686,65 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
      Focus Not Obscured (Minimum) and the precise defect this reservation exists to prevent. */
   scroll-margin-top: calc(var(--wf-lens-reserve, 98px) + var(--safe-t));
 }
+/* The phone's filter sheet (`WindowFirstLensSheet`, only mounted in the phone layout): the two groups, each a caption over
+   its chips at a 44px touch height, wrapping rather than overflowing at large text. */
+.wf-lens-sheet-title { margin: 0; font-size: var(--fs-ctl); font-weight: 700; color: var(--color-ink); }
+.wf-lens-sheet { display: flex; flex-direction: column; gap: 16px; }
+.wf-lens-sheet .wf-lens-group { flex-direction: column; align-items: stretch; gap: 6px; }
+.wf-lens-sheet .wf-seg { flex-wrap: wrap; }
+/* The top border, pulled up 1px (the group clips the first row's), draws the line between rows when the chips wrap. */
+.wf-lens-sheet .wf-seg-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  margin-top: -1px;
+  border-top: 1px solid var(--color-edge);
+}
+.wf-lens-sheet .wf-lens-k { white-space: normal; }
+.wf-lens-sheet-upsell { margin: 0; font-size: var(--fs-read); color: var(--color-ink-2); }
+.wf-lens-sheet .wf-guide-why { align-self: flex-start; min-height: 44px; }
+.wf-lens-sheet-override { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-lens-sheet-override .wf-lens-reset { min-height: 44px; }
 /* The app's own phone boundary, as the deleted `.wf-spots` states it — 639px, not the handoff's 620px, because
    a second breakpoint 19px away would be one more thing to keep in step with the deleted `.wf-spots`, the
    sheet and `useIsMobile`, which the bar's own captions now switch on.
 
-   ⚠️ THE PHONE BAR NO LONGER SCROLLS, AND MUST NOT BE MADE TO AGAIN. P14 made `nowrap` +
-   `overflow-x: auto` the base rule, having measured that wrapping grew a sticky bar to 77.3px in
-   the 640–781px band. That was right about the tablet band and wrong about the phone: with the
-   full fifteen-character caption inline — `HOW FAR TONIGHT` when P14 measured, `DRIVE FROM HOME`
-   since 2026-09-05, two captions of the same length (the kicker is sentence case in Figtree now) — four tiers on a 390px screen simply did not fit, so the last
-   two lived off the right edge of a scroller with a hidden scrollbar — invisible, and unreachable
-   by anything but a horizontal drag on a sticky element. The handoff's answer is layout rather than
-   an affordance ("a fade would advertise a scroll that shouldn't need to exist"), and the room
-   comes from the caption: `Drive` instead of the fifteen-character label buys back about 120px, very
-   close to what the four chips were short by.
-
-   The base rule wraps at every width; what is phone-specific is that each group claims a WHOLE row
-   rather than its natural one, so the four chips divide the full width at a 40px touch height. The
-   height cost is real and is the trade — measured 130px, or 153.5px once a non-default tier adds
-   its two marks — and it is why `--wf-lens-reserve` is measured from the bar rather than written
-   down: a literal would have to be right at all four of the bar's heights. */
+   ⚠️ THE PHONE BAR DOES NOT SCROLL, AND MUST NOT. P14 made `nowrap` + `overflow-x: auto` the base rule; on a 390px
+   screen the last two tiers lived off the right edge of a scroller with a hidden scrollbar. The base rule wraps at every
+   width; on a phone the bar holds one button whose words may wrap, and the groups live in the sheet (C5). The bar's
+   height is measured into `--wf-lens-reserve`, never written down. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
-  /* screen-spec.md section 4 / plan section 2: the phone lens is about 90px (it was 130): two 30px chip rows, 5px of
-     padding, a 4px row gap and a 14px count line, with the override's marks folded into the count's row (the
-     component renders them after the count on a phone). */
+  /* screen-spec.md section 4: the phone lens is one 44px button and the guide's `?`, 49px with the padding and the
+     border. It holds its own words; the sheet behind it (`.wf-lens-sheet`) holds the groups. */
   .wf-lens {
-    padding: 5px var(--wf-gutter);
+    padding: 2px var(--wf-gutter);
     gap: 4px 8px;
   }
-  /* Each control owns a row; `flex: 1` inside it hands the chips everything the caption leaves. */
-  .wf-lens-group { flex: 1 1 100%; }
-  .wf-lens-group > .wf-seg { flex: 1; }
-  .wf-lens .wf-seg-btn {
-    flex: 1;
-    padding: 0 4px;
-    /* 28px button inside the segment's 1px borders = a 30px chip row, from the handoff's 40: the spec's 80px band overrides the thumb choice, and 30 is above the 24px WCAG 2.5.8
-       floor with roughly 80px of horizontal target per chip. Scoped to the bar rather than to `.wf-seg-btn` at large,
-       so the drill-down's own three controls keep the geometry they were measured at. */
-    min-height: 28px;
-  }
-  .wf-lens-rule { display: none; }
-  /* Fell F5d: the phone's Drive and Rating are two disclosure buttons on ONE row (a segmented group is not drawn here), so
-     the two groups give back the full-row claim the rule above makes; the second sits at the row's end. `.wf-lens-k` and the
-     `?` keep their sizes. */
-  .wf-lens-group.wf-lens-disc-group { flex: 0 1 auto; min-width: 0; }
-  .wf-lens-rule + .wf-lens-disc-group { margin-left: auto; }
-  .wf-lens-disc-group > .wf-guide-link { flex: none; }
-  .wf-lens-disc { position: relative; min-width: 0; }
-  .wf-lens-disc-btn {
-    display: inline-flex;
+  .wf-lens-filters {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    min-height: 30px;
-    padding: 0 10px;
+    gap: 8px;
+    padding: 0 12px;
     border: 1px solid var(--color-edge);
     border-radius: var(--r-ctl);
     background: var(--color-chip);
     color: var(--color-ink);
     font-variant-numeric: tabular-nums;
-    font-size: var(--fs-row);
+    font-size: var(--fs-ctl);
+    line-height: 1.3;
     font-weight: 600;
-    white-space: nowrap;
+    text-align: left;
     cursor: pointer;
   }
-  .wf-lens-disc-btn[data-open='true'] { border-color: var(--color-ink-3); }
-  .wf-lens-disc-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  .wf-lens-disc-val { display: inline-flex; align-items: center; gap: 6px; }
-  /* Non-modal, like the masthead's light popover: the catcher swallows the press that dismisses it. */
-  .wf-lens-disc-catcher { position: fixed; inset: 0; z-index: 1; background: transparent; }
-  /* The bleed is for a browser that confines a fixed box to a size container, which the lens is. */
-  .wf-lens-disc-catcher::before { content: ''; position: absolute; inset: -100vh 0; }
-  .wf-lens-disc-pop {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    z-index: 2;
-    min-width: 150px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--r-ctl);
-    box-shadow: 0 18px 40px color-mix(in srgb, var(--color-shade) 60%, transparent);
-    font-size: 1rem;
-  }
-  .wf-lens-rule + .wf-lens-disc-group .wf-lens-disc-pop { left: auto; right: 0; }
-  /* Away, "From <place>" pushes the Drive button along the row and its popover off the screen. So only then (a caption,
-     on the group before the rule: Drive) the disc is not its containing block: the popover takes the lens's left gutter,
-     at the height it had (`top: auto` is where it falls after the button). At home nothing moves. */
-  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) > .wf-lens-disc { position: static; }
-  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) .wf-lens-disc-pop {
-    top: auto;
-    left: var(--wf-gutter);
-    max-width: calc(100% - 2 * var(--wf-gutter));
-    margin-top: 4px;
-  }
-  .wf-lens-disc-seg { flex-direction: column; border: 0; border-radius: var(--r-ctl); }
-  .wf-lens .wf-lens-disc-seg .wf-seg-btn {
-    flex: none;
-    min-height: 40px;
-    padding: 0 14px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-edge);
-    text-align: left;
-  }
-  .wf-lens .wf-lens-disc-seg .wf-seg-btn:last-child { border-bottom: 0; }
-  .wf-lens-disc-pop:has(> .wf-lens-disc-upsell) { width: min(260px, calc(100vw - 2 * var(--wf-gutter))); padding: 10px 12px; }
-  .wf-lens-disc-upsell { margin: 0 0 6px; font-size: var(--fs-read); color: var(--color-ink-2); }
-  /* The verdict (the readout's only content now) owns a row below both controls, on a 14px line. */
+  .wf-lens-filters-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .wf-lens-filters > .wf-lens-pro,
+  .wf-lens-filters > .wf-chev { flex: none; }
+  .wf-lens-filters[aria-expanded='true'] { border-color: var(--color-ink-3); }
+  .wf-lens-filters:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  /* The verdict (the readout's only content now) owns a row below the button, on a 14px line. */
   .wf-lens-count { flex: 1 1 100%; line-height: 14px; }
-  .wf-lens-k { font-size: 10px; }
-  /* The override's marks (today only, Pro pill, Back to X): rendered after the two chip rows on a phone. `flex: 0 0 auto`
-     keeps them their natural width. */
-  .wf-lens-stick,
-  .wf-lens-pro,
-  .wf-lens-reset { flex: 0 0 auto; }
-  /* 200% text at 320px, planning away from home: the caption ("From <place>") and the Drive button are wider than the
-     page, so they stack. A size container whose em follows the text size; the 23em gate is 253px at the normal 11px
-     text, so normal text does not wrap at a 320px layout width or wider (the lens is 260px); a narrower layout, such as
-     305px, does. */
-  .wf-lens { container: wf-lensphone / inline-size; font-size: var(--fs-meta); }
-  @container wf-lensphone (max-width: 23em) {
-    .wf-lens-group.wf-lens-disc-group { flex-wrap: wrap; max-width: 100%; }
-    .wf-lens-disc-group > .wf-lens-k { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-    .wf-lens-disc-group > .wf-lens-disc { flex: none; }
-  }
   /* Two stacked actions at 11px/1.7 put their centres 23.7px apart — 0.3px inside WCAG 2.2 SC
      2.5.8's 24px circle, and a real regression rather than an inherited one: the state they replace
      was an inline link inside a `<p>`, where that criterion's inline exception applied. Both loosen
@@ -4770,9 +4784,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.14s ease;
 }
-/* The design's `far` card (:212, :217) — a spot beyond what today's default reach allows, which is
-   to say one the user only sees because they widened the lens. `isFarSpot` carries why it measures
-   against the default rather than the selection.
+/* The design's `far` card (:212, :217): a spot whose drive is over `FAR_DRIVE_MINUTES` (`isFarSpot`), whichever
+   drive tier is picked.
 
    Teal is NOT an overload of the tide channel here, which is the objection worth answering: within
    this strip teal is already the interactive accent — `.wf-spot:hover .wf-spot-open` below is
@@ -5175,8 +5188,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* ── Further ahead: one-line rows (strip-back-plan.md, SB3; Fell F5h) ──
    Every entry is ONE LINE (`tile, name + date, metric, chevron`), and the whole line is the button. The box (border, tint)
    belongs to `.wf-cu-ent`, so a row and the panel it opens read as one thing. There is no left-edge rule any more (Fell
-   F5h): the family is carried by the tile. `--wf-cu-accent` is still the family's hue, for the tile, the metric and the
-   accent fact tone. The grid's tracks are `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the
+   F5h): the family is carried by the tile. `--wf-cu-accent` is still the family's hue, for the tile and the accent fact
+   tone; the figure is type on a twice-tinted hovered row, so it takes `--wf-cu-ink`: in light the family's text ink, in
+   dark the raw hue. The grid's tracks are `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the
    row (a bare `1fr` is `minmax(auto, 1fr)`). */
 .wf-cu-ent {
   --wf-cu-accent: var(--color-edge);
@@ -5189,13 +5203,14 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   /* The scroll-to-entry target (the lanes' jump button): a bare gap, nothing is pinned above this list. */
   scroll-margin-top: 6px;
 }
-.wf-cu-ent[data-family="coastal"], .wf-cu-detail[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); }
-.wf-cu-ent[data-family="aurora"], .wf-cu-detail[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); }
-.wf-cu-ent[data-family="air"], .wf-cu-detail[data-family="air"] { --wf-cu-accent: var(--color-topic-air); }
-.wf-cu-ent[data-family="night-sky"], .wf-cu-detail[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); }
-.wf-cu-ent[data-family="sun-moon"], .wf-cu-detail[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); }
-.wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); }
-.wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); }
+.wf-cu-ent[data-family="coastal"], .wf-cu-detail[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); --wf-cu-ink: var(--color-topic-coastal-ink); }
+.wf-cu-ent[data-family="aurora"], .wf-cu-detail[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); --wf-cu-ink: var(--color-topic-aurora-ink); }
+.wf-cu-ent[data-family="air"], .wf-cu-detail[data-family="air"] { --wf-cu-accent: var(--color-topic-air); --wf-cu-ink: var(--color-topic-air-ink); }
+.wf-cu-ent[data-family="night-sky"], .wf-cu-detail[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); --wf-cu-ink: var(--color-topic-night-sky-ink); }
+.wf-cu-ent[data-family="sun-moon"], .wf-cu-detail[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); --wf-cu-ink: var(--color-topic-sun-moon-ink); }
+.wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); --wf-cu-ink: var(--color-topic-dust-figure); }
+.wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); --wf-cu-ink: var(--color-topic-eclipse-figure); }
+.wf-cu-ent[data-family="season"], .wf-cu-detail[data-family="season"] { --wf-cu-accent: var(--color-topic-aurora); --wf-cu-ink: var(--color-topic-aurora-ink); }
 /* The family tile (Fell F5h, D12): 32 px, tinted with the family's hue, one icon each. Decorative. */
 .wf-cu-tile {
   flex: none;
@@ -5284,12 +5299,42 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   font-weight: 600;
-  color: var(--wf-cu-accent, var(--color-ink));
+  color: var(--wf-cu-ink, var(--color-ink));
   white-space: nowrap;
 }
 .wf-cu-chev { grid-column: 4; grid-row: 1 / 3; align-self: center; color: var(--color-ink-2); }
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-cu-row { grid-template-columns: 32px minmax(0, 1fr) auto 14px; column-gap: 10px; padding-right: 10px; }
+}
+
+/* Enlarged text on a phone (200% at 320 or 390): a week card's one-line value row cut the verdict word and count, and
+   a Further ahead figure ("~110/hr") was drawn over the name. So the verdict takes the card's whole width under the time
+   and wraps, and the figure takes its own line under the date. Both are gated on a size container whose em follows the
+   text size (`:where` hands its children the page's size back): 9em is 99px at the normal 11px text, under the 112px of
+   a card at a 320 phone, and 23em is 253px, under the 258px of a Further ahead entry there. Normal text is unchanged. Both containers are named
+   `wf-card` (no rule of one reaches the other's elements): a second name is more than the entry CSS ceiling has room for. */
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
+  .wf-hc, .wf-cu-ent { font-size: var(--fs-meta); }
+  .wf-cu-ent { container: wf-card / inline-size; }
+  .wf-cu-ent > *, :where(.wf-hc > *) { font-size: 1rem; }
+  @container wf-card (max-width: 9em) {
+    .wf-hc-pls > .wf-hc-pv {
+      grid-column: 1 / -1;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      height: auto;
+      line-height: normal;
+      overflow: visible;
+    }
+    .wf-hc-vd,
+    .wf-hc-count.wf-hc-note { white-space: normal; }
+  }
+  @container wf-card (max-width: 23em) {
+    /* The name takes the columns to its right, and the chevron sits beside the date and figure below it. */
+    .wf-cu-main { grid-column: 2 / -1; overflow-wrap: anywhere; }
+    .wf-cu-metric { grid-column: 2; grid-row: 3; }
+    .wf-cu-chev { grid-row: 2 / 4; }
+  }
 }
 
 /* ── Fell F5h: the desktop list + detail ── */
@@ -5368,7 +5413,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
     font-size: var(--fs-title);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
-    color: var(--wf-cu-accent, var(--color-ink));
+    color: var(--wf-cu-ink, var(--color-ink));
   }
   .wf-cu-dtitle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .wf-cu-detail .wf-cu-panel { padding: 0; }
@@ -6143,14 +6188,19 @@ div.wf-lane { cursor: default; }
   .wf-sec-bar { padding: 5px 0 4px; }
   .wf-sec-h { font-size: var(--fs-row); }
   .wf-sec-jump { min-height: 32px; }
-  /* The bar is one thin line (screen-spec.md section 4, about 28 px): a smaller help ? and a tighter best button, so the
-     week's best keeps as many words as the line allows before its ellipsis. */
+  /* The bar is one thin line (screen-spec.md section 4, about 28 px). The week's best reads subject first: its box is as
+     wide as the subject (`width: min-content`), so where that does not fit beside the heading the bar wraps rather than
+     cutting the place. The window takes what is left: the event word shrinks to no less than 3.2em ("sun…"), else it wraps
+     onto the clipped second line, as does the day with its separator. */
   .wf-sec-bar-week { padding: 0; gap: 4px; }
   /* 200% text at 320px: the heading, the ? and "Further ahead" never shrink, so the bar takes a second line. */
   .wf-sec-bar-week { flex-wrap: wrap; }
   .wf-sec-bar-week > .wf-sec-jump { min-height: 28px; padding: 2px 6px; }
   .wf-sec-bar-week > .wf-guide-link { margin: 0 0 0 -2px; }
-  .wf-sec-best { flex: 1 1 0; justify-content: flex-start; padding: 2px 2px; font-size: var(--fs-meta); }
+  .wf-sec-best { flex: 1 1 auto; width: min-content; justify-content: flex-start; padding: 2px 2px; }
+  .wf-sec-best-ph { flex-wrap: wrap; overflow: clip; height: 1.5em; line-height: 1.5; }
+  .wf-sec-best-s { display: inline-flex; min-width: 0; }
+  .wf-sec-best-ev { flex: 1 1 0; min-width: 3.2em; max-width: max-content; white-space: pre; }
 }
 
 /* Your places (D15; docs/engineering/your-places-line-plan.md): ONE LINE OF TEXT above This week, a sibling of its section,
@@ -6210,9 +6260,32 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   .wf-yp-detail { white-space: nowrap; }
 }
 .wf-yp-chip.wf-yp-quiet .wf-yp-detail { color: var(--color-ink-3); }
+/* A group (places whose line is the same): the line once, then the names with a `·` between them. Each item is still its
+   own list item, so the gap inside a group is small and the wider gap follows its last name. */
+.wf-yp-row[data-grouped] { column-gap: 6px; }
+.wf-yp-row[data-grouped] .wf-yp-item { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.wf-yp-row[data-grouped] .wf-yp-item[data-end] { margin-right: 20px; }
+.wf-yp-lead { padding: 4px 0; font-size: var(--fs-row); line-height: 20px; color: var(--color-ink-2); }
+.wf-yp-lead.wf-yp-quiet { color: var(--color-ink-3); }
+.wf-yp-sep { color: var(--color-ink-3); }
+.wf-yp-pair { display: contents; }
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   section.wf-yp { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
   section.wf-yp > .wf-cu-note { grid-column: 1; }
+  /* A group wraps with a hanging indent: the list runs as text (a flex row cannot indent its wrapped lines), each group
+     on its own line. */
+  .wf-yp-row[data-grouped] { display: block; padding-left: 12px; }
+  .wf-yp-row[data-grouped] .wf-yp-item { display: inline; margin: 0; }
+  .wf-yp-row[data-grouped] .wf-yp-item[data-break]::before { content: '\A'; white-space: pre; }
+  .wf-yp-row[data-grouped] .wf-yp-item[data-break] > :first-child,
+  .wf-yp-row[data-grouped] .wf-yp-item:first-child > :first-child { margin-left: -12px; }
+  /* A name and its following `·` never part, so a line never starts with a separator; the name itself still wraps. */
+  .wf-yp-row[data-grouped] .wf-yp-pair { display: inline; white-space: nowrap; }
+  .wf-yp-row[data-grouped] .wf-yp-chip {
+    display: inline-block; max-width: calc(100% - 24px); white-space: normal; vertical-align: baseline;
+  }
+  .wf-yp-row[data-grouped] .wf-yp-lead { margin-right: 6px; }
+  .wf-yp-row[data-grouped] .wf-yp-sep { margin: 0 6px; }
 }
 /* Watch this date (D16): inside an opened row's panel, never in a closed row. */
 .wf-cu-watch { min-width: 0; max-width: 100%; }
@@ -9246,6 +9319,9 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   inset: -10px;
 }
 .wf-guide-link:hover { background: color-mix(in srgb, var(--color-wash) 6%, transparent); }
+/* 44px drawn (the phone lens's `?`, beside its 44px button): the box is its own hit area. */
+.wf-guide-link--large { width: 44px; height: 44px; font-size: var(--fs-ctl); }
+.wf-guide-link--large::after { inset: 0; }
 .wf-guide-link:focus-visible,
 .wf-guide-why:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -9294,8 +9370,6 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-warning-guide { display: inline-flex; vertical-align: middle; margin-left: 8px; }
 /* The lens bar's ? sits at the right end of its row on a desktop (there is no count readout to push it there). */
 .wf-lens-q { margin-left: auto; }
-/* On a phone the ? ends the Rated row, inside its group. */
-.wf-lens-rating > .wf-guide-link { flex: none; }
 
 /* Your places (find-and-favourites-plan.md F4). The toggle sits in the place sheet, area sheet and map callout headers.
    The words carry the state (Bookmark / Bookmarked, Watch this date / Watching), mirrored in data-starred; the ribbon is
@@ -9337,8 +9411,6 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   color: var(--color-ink-2);
   font-weight: 600;
 }
-.wf-fav-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: var(--fs-ctl); color: var(--color-ink); }
-.wf-fav-row-sub { font-size: var(--fs-row); color: var(--color-ink-2); }
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-fav-wrap { min-height: 44px; }
   .wf-fav { min-width: 30px; min-height: 30px; justify-content: center; padding: 0 6px; }
@@ -9544,7 +9616,6 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .sky-fill-bolt { fill: var(--color-sky-bolt); }
 .sky-fill-moon { fill: var(--color-sky-moon); }
 .sky-symbol { flex: none; }
-.sky-bg-track { background: var(--color-sky-track); }
 
 /* The This week card's sky row: `[symbol] Clear · 9 in 10 places`, one line, full width under the verdict row. Always
    drawn (empty and aria-hidden when the card has no sky) so neighbours keep one baseline, as the topics row is. The

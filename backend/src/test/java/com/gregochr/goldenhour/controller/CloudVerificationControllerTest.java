@@ -190,6 +190,6 @@ class CloudVerificationControllerTest extends AbstractControllerTest {
                         71.0, 67.0, null, null, null, 0, null, noRatings);
         return new CloudVerificationReport(FROM, TO, 120L, overall, fired, notFired,
                 uncapped, capped, List.of(aligned), List.of(gapped), List.of(clearerHigh),
-                List.of(firedUnderCut, notFiredUnderCut), List.of(firedPromptable), 23.6, 8.0);
+                List.of(firedUnderCut, notFiredUnderCut), List.of(firedPromptable), 23.6, 8.0, null, null);
     }
 }

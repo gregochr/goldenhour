@@ -12,7 +12,7 @@ import java.util.Arrays;
  *
  * <p>Scale semantics:
  * <ul>
- *   <li>1–5 types ({@link #SKY}, {@link #TIDAL}, {@link #BLUEBELL}) are
+ *   <li>1–5 types ({@link #SKY}, {@link #TIDAL}) are
  *       combiner peers — the values {@code RatingCombiner} averages into
  *       the headline rating.</li>
  *   <li>0–100 types ({@link #FIERY_SKY}, {@link #GOLDEN_HOUR}) are display
@@ -47,9 +47,6 @@ public enum ForecastType {
     /** Deterministic tide-alignment score from TideVisitor — no Claude call. */
     TIDAL(4L, "Tidal Forecast", 5),
 
-    /** Bluebell conditions score — own prompt from Pass 3, seasonal. */
-    BLUEBELL(5L, "Bluebell Forecast", 5),
-
     /**
      * Cloud inversion likelihood (0–10) from the standard Claude evaluation —
      * a standalone signal, not a combiner peer. The inversion hot topic reads
@@ -60,7 +57,7 @@ public enum ForecastType {
     /**
      * Woodland conditions score — own prompt, year-round, for locations under canopy.
      *
-     * <p>A combiner peer like {@link #SKY} and {@link #BLUEBELL}, and for a woodland-only
+     * <p>A combiner peer like {@link #SKY}, and for a woodland-only
      * location it is usually the <em>only</em> peer present: such a site produces no sky score
      * by design, because {@code LocationEntity.hasColourTypes()} excludes WOODLAND from the
      * sky-prompt gate. The combined rating is then simply the woodland rating.

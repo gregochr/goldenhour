@@ -10,6 +10,10 @@ vi.mock('../api/modelsApi', () => ({
   setActiveModel: vi.fn(),
 }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../api/lowCloudBlendApi.js', () => ({
+  getLowCloudBlend: vi.fn(() => new Promise(() => {})),
+  setLowCloudBlend: vi.fn(),
+}));
 
 const TABS = [
   'AURORA_EVALUATION', 'BATCH_NEAR_TERM', 'BATCH_FAR_TERM', 'BRIEFING_GLOSS', 'ASK', 'ASK_READY',

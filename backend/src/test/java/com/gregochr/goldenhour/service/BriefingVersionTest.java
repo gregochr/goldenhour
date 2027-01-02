@@ -198,7 +198,7 @@ class BriefingVersionTest {
     void withBriefingVersionSurvivesTheWithers() {
         DailyBriefingResponse base = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 1, 0, 0), "h",
                 days(slot(4, false, false), "Fiery", "Northumberland"), null, null, false,
-                List.of(), List.of(), null, null, null, null, null).withBriefingVersion("v-1");
+                List.of(), null, null, null, null, null).withBriefingVersion("v-1");
 
         assertThat(base.briefingVersion()).isEqualTo("v-1");
         assertThat(base.withDays(base.days()).briefingVersion()).isEqualTo("v-1");

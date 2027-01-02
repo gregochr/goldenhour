@@ -30,10 +30,9 @@ final class BatchResultRouter {
      * A parsed forecast custom id routed to its lane.
      *
      * @param identity the forecast identity
-     * @param bluebell true for the bluebell lane
      * @param woodland true for the woodland lane
      */
-    record Routing(ForecastIdentity identity, boolean bluebell, boolean woodland) { }
+    record Routing(ForecastIdentity identity, boolean woodland) { }
 
     private static final Logger LOG = BatchResultProcessor.LOG;
 
@@ -91,22 +90,16 @@ final class BatchResultRouter {
      * @param context  the batch's result context
      * @param parsed   the parsed custom id
      * @param customId the request's custom id
-     * @return the routing, or null after logging an aurora id in a forecast batch and writing its failure row
+     * @return the routing, or null after logging an aurora id and writing its failure row
      */
     Routing route(ResultContext context, ParsedCustomId parsed, String customId) {
         ForecastIdentity identity;
-        boolean isBluebell = false;
         boolean isWoodland = false;
         switch (parsed) {
             case ParsedCustomId.Forecast f ->
                 identity = new ForecastIdentity(
                         f.locationId(), f.date(), f.targetType(), f.evalRowId(),
                         f.forced());
-            case ParsedCustomId.Bluebell b -> {
-                identity = new ForecastIdentity(
-                        b.locationId(), b.date(), b.targetType(), null, b.forced());
-                isBluebell = true;
-            }
             case ParsedCustomId.Woodland w -> {
                 identity = new ForecastIdentity(
                         w.locationId(), w.date(), w.targetType(), null, w.forced());
@@ -133,7 +126,7 @@ final class BatchResultRouter {
             default -> throw new IllegalStateException(
                     "Unhandled parsed custom id: " + parsed);
         }
-        return new Routing(identity, isBluebell, isWoodland);
+        return new Routing(identity, isWoodland);
     }
 
     /**

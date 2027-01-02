@@ -28,7 +28,6 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.model.TokenUsage;
-import com.gregochr.goldenhour.model.BluebellEvaluation;
 import com.gregochr.goldenhour.model.WoodlandEvaluation;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
@@ -46,7 +45,6 @@ import com.gregochr.goldenhour.service.evaluation.ForecastScoreWriter;
 import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler;
 import com.gregochr.goldenhour.service.evaluation.SunsetEvaluationParser;
 import com.gregochr.goldenhour.service.evaluation.SupersedingDispositionService;
-import com.gregochr.goldenhour.service.evaluation.visitor.BluebellVisitor;
 import com.gregochr.goldenhour.service.evaluation.visitor.RatingCombiner;
 import com.gregochr.goldenhour.service.evaluation.visitor.SkyVisitor;
 import com.gregochr.goldenhour.service.evaluation.visitor.TideVisitor;
@@ -97,7 +95,6 @@ class BatchResultProcessorModelAttributionTest {
     private static final String SONNET_55_ID = "claude-sonnet-5-5";
     private static final long JOB_RUN = 55L;
     private static final String SKY_TEXT = "{\"rating\":4}";
-    private static final String BLUEBELL_TEXT = "{\"rating\":4,\"summary\":\"Blooming\"}";
     private static final String WOODLAND_TEXT = "{\"rating\":3,\"summary\":\"Misty\"}";
 
     @Mock
@@ -142,11 +139,15 @@ class BatchResultProcessorModelAttributionTest {
         ForecastResultHandler handler = new ForecastResultHandler(briefingEvaluationService,
                 jobRunService, objectMapper,
                 new RatingCombiner(List.of(new SkyVisitor(), new TideVisitor(),
-                        new BluebellVisitor(), new WoodlandVisitor())),
+                        new WoodlandVisitor())),
                 forecastDataAugmentor, forecastScoreWriter, parser, forecastEvaluationRepository,
                 supersedingDispositionService,
                 Clock.fixed(Instant.parse("2026-04-16T09:30:00Z"), ZoneOffset.UTC),
-                new AppBuild("test"));
+                new AppBuild("test"),
+                new com.gregochr.goldenhour.service.evaluation.WeakScoresCap(
+                        new com.gregochr.goldenhour.service.evaluation.WeakScoresCapProperties(),
+                        org.mockito.Mockito.mock(
+                                com.gregochr.goldenhour.repository.SlotAtmosphereRepository.class)));
         processor = new BatchResultProcessor(anthropicClient, batchRepository, locationRepository,
                 jobRunService, costCalculator, handler, auroraResultHandler,
                 evaluationAbandonmentService, pipelineRunRepository, new ServedBriefingEpoch());
@@ -198,18 +199,16 @@ class BatchResultProcessorModelAttributionTest {
     }
 
     @Test
-    @DisplayName("woodland and bluebell replies are logged under the listed model")
-    void woodlandAndBluebellReplies_loggedUnderListedModel() {
+    @DisplayName("woodland replies are logged under the listed model")
+    void woodlandReplies_loggedUnderListedModel() {
         ForecastBatchEntity batch = batch("HAIKU_55_T");
         stubLocations();
         when(parser.parseWoodlandEvaluation(WOODLAND_TEXT, objectMapper))
                 .thenReturn(new WoodlandEvaluation(3, "Misty", null));
-        when(parser.parseBluebellEvaluation(BLUEBELL_TEXT, objectMapper))
-                .thenReturn(new BluebellEvaluation(4, "Blooming", null));
         stream(reply(CustomIdFactory.forWoodland(42L, DATE, TargetType.SUNRISE), HAIKU_55_ID,
                         WOODLAND_TEXT),
-                reply(CustomIdFactory.forBluebell(43L, DATE, TargetType.SUNRISE), HAIKU_55_ID,
-                        BLUEBELL_TEXT));
+                reply(CustomIdFactory.forWoodland(43L, DATE, TargetType.SUNRISE), HAIKU_55_ID,
+                        WOODLAND_TEXT));
 
         processor.processResults(batch);
 

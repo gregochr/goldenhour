@@ -194,8 +194,8 @@ final class TideAugmentation {
             return base;
         }
 
-        // Derive lunar tide type from tide stats
-        String lunarTideType = deriveLunarTideType(locationId, base.tide().nextHighTideHeightMetres());
+        // Whether the water itself is big here, by height: not the lunar spring/king label
+        boolean bigWater = isBigWater(locationId, base.tide().nextHighTideHeightMetres());
 
         // Calculate astronomical tidal range
         double highTide = base.tide().nextHighTideHeightMetres().doubleValue();
@@ -204,7 +204,7 @@ final class TideAugmentation {
         double astronomicalRange = highTide - lowTide;
 
         var result = weatherAugmentedTideService.augment(
-                weather.pressure(), weather.windSpeed(), weather.windDir(), coastalParams, lunarTideType,
+                weather.pressure(), weather.windSpeed(), weather.windDir(), coastalParams, bigWater,
                 astronomicalRange, highTide);
 
         surgeCalibrationLogger.logPrediction(locationId, locationName,
@@ -245,26 +245,24 @@ final class TideAugmentation {
     }
 
     /**
-     * Derives a lunar tide type string from tide stats and the predicted high tide height.
+     * Whether the predicted high tide is big water for this location: above its P95 high, or above
+     * its spring-tide threshold. A height test only; it says nothing about the lunar tide type.
      *
      * @param locationId     the location database ID
      * @param highTideHeight the predicted next high tide height
-     * @return "KING_TIDE", "SPRING_TIDE", or "REGULAR_TIDE"
+     * @return true when the height exceeds either threshold; false without tide statistics
      */
-    private String deriveLunarTideType(Long locationId, BigDecimal highTideHeight) {
+    private boolean isBigWater(Long locationId, BigDecimal highTideHeight) {
         Optional<TideStats> statsOpt = tideService.getTideStats(locationId);
         if (statsOpt.isEmpty() || highTideHeight == null) {
-            return "REGULAR_TIDE";
+            return false;
         }
         TideStats stats = statsOpt.get();
-        if (stats.p95HighMetres() != null
-                && highTideHeight.compareTo(stats.p95HighMetres()) > 0) {
-            return "KING_TIDE";
-        }
-        if (stats.springTideThreshold() != null
-                && highTideHeight.compareTo(stats.springTideThreshold()) > 0) {
-            return "SPRING_TIDE";
-        }
-        return "REGULAR_TIDE";
+        return exceeds(highTideHeight, stats.p95HighMetres())
+                || exceeds(highTideHeight, stats.springTideThreshold());
+    }
+
+    private static boolean exceeds(BigDecimal height, BigDecimal threshold) {
+        return threshold != null && height.compareTo(threshold) > 0;
     }
 }

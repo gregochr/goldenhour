@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import WeatherCallsChart from '../components/runs/weather/WeatherCallsChart.jsx';
 import useMeasuredWidth from '../hooks/useMeasuredWidth.js';
@@ -7,7 +7,13 @@ import { noCountDay, weatherDay } from './runsWeatherFixtures.js';
 // jsdom measures nothing, so the card's width is given by the test.
 vi.mock('../hooks/useMeasuredWidth.js', () => ({ default: vi.fn() }));
 
-beforeEach(() => useMeasuredWidth.mockReturnValue([() => {}, 0]));
+beforeEach(() => {
+  // A date outside the clock's year is drawn with its year, so the clock sits in the fixtures' year.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+  useMeasuredWidth.mockReturnValue([() => {}, 0]);
+});
+afterEach(() => vi.useRealTimers());
 
 const days = (n) => Array.from({ length: n }, (_, i) => weatherDay(
   new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10),
@@ -34,6 +40,24 @@ describe('WeatherCallsChart drawing', () => {
     expect(last).toHaveAttribute('text-anchor', 'end');
     expect(last).toHaveAttribute('x', String(253 - 8));
     expect(axisDates().length).toBeLessThan(8);
+  });
+
+  it('shows the year of last year\'s days, each label clear of the next and the last inside the drawing', () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    useMeasuredWidth.mockReturnValue([() => {}, 253]);
+    draw(days(60));
+    const labels = [...screen.getByTestId('runs-weather-svg').querySelectorAll('text')]
+      .filter((node) => / (Oct|Nov) 2026$/.test(node.textContent));
+    expect(labels.length).toBeGreaterThan(1);
+    // The chart's own estimate of a label: 6px a character at its 10px.
+    const spans = labels.map((node) => {
+      const width = node.textContent.length * 6;
+      const x = Number(node.getAttribute('x'));
+      const left = node.getAttribute('text-anchor') === 'end' ? x - width : x - width / 2;
+      return { left, right: left + width };
+    });
+    spans.slice(1).forEach((span, i) => expect(span.left).toBeGreaterThanOrEqual(spans[i].right));
+    expect(spans.at(-1).right).toBeLessThanOrEqual(253 - 8);
   });
 
   it('raises the axis for a day above the limit', () => {

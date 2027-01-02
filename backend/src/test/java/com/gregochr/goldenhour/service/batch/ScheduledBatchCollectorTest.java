@@ -75,7 +75,7 @@ class ScheduledBatchCollectorTest {
     @BeforeEach
     void setUp() {
         ScheduledPassDeps deps = new ScheduledPassDeps(triage, forecastService, gridCells, selector, 0,
-                Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneOffset.UTC), SEASON,
+                Clock.fixed(Instant.parse("2026-06-01T05:00:00Z"), ZoneOffset.UTC),
                 mock(LocationService.class), mock(EvaluationViewService.class));
         collector = new ScheduledBatchCollector(briefingService, modelSelectionService, candidateCollector,
                 prefetchStage, deps);

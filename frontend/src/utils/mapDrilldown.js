@@ -5,6 +5,7 @@ import { regionDriveMinutes } from './planningArea.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
 import { calloutLeaveBy } from './mapCallout.js';
+import { journeyFrom } from './leaveBy.js';
 import { tierOf } from './mapTideFit.js';
 import { forecastFor } from './locationTypes.js';
 import { shapedTierRank } from './mapVerdict.js';
@@ -137,7 +138,7 @@ export function buildPanelRegionRows({
   // denominator of rows-we-scored, but one containing places the question does not apply to.
   //
   // ⚠️ **A WATERFALL is a sky subject and is NOT withheld** — `SKY_SUBJECT_TYPES` is LANDSCAPE,
-  // SEASCAPE and WATERFALL. The withheld set is WILDLIFE-, WOODLAND- or BLUEBELL-only sites, and an
+  // SEASCAPE and WATERFALL. The withheld set is WILDLIFE- or WOODLAND-only sites, and an
   // untagged location counts (`isSkyPromptCandidate` returns true for an empty list). The first cut
   // of this comment named a waterfall as an example and a fact-check caught it before the error
   // reached CLAUDE.md's own wording.
@@ -475,7 +476,7 @@ function locationRow(point, rating, {
   const eventTimeIso = eventInstantOf(
     lookupForWindow(scoreIndex, point.id, name, date, targetType), targetType,
   );
-  const leave = calloutLeaveBy(eventTimeIso, driveMinutes, driveMap?.get?.(point.id)?.walkMinutes ?? null);
+  const leave = calloutLeaveBy(eventTimeIso, journeyFrom(driveMap?.get?.(point.id)));
   const tideFact = lookupForWindow(tideIndex, point.id, name, date, targetType);
   return {
     id: point.id ?? null,

@@ -63,7 +63,7 @@ const NEEDLES = ['.wf-win-pill', '.wf-win-label', '.wf-win-control', '.wf-win-st
  * (389). `extractRules` concatenates every query at or below the requested width, in source order,
  * which is what the cascade resolves to.
  */
-const QUERIES = ['max-width: 811px', 'max-width: 639px', 'max-width: 389px'];
+const QUERIES = ['max-width: 811px', 'max-width: 639px', 'max-width: 439px', 'max-width: 389px', 'max-width: 374px'];
 
 /** Widths at which each viewport name resolves — only queries at or above the width apply. */
 const VIEWPORT_WIDTH = { desktop: 1280, tablet: 700, phone: 390, tiny: 320 };
@@ -153,7 +153,10 @@ describe('the slicer sees every rule there is', () => {
     for (const block of topLevelBlocks(readCss())) {
       if (!block.selector.startsWith('@')) continue;
       const nested = topLevelBlocks(block.body)
-        .filter((r) => NEEDLES.some((needle) => r.selector.includes(needle)));
+        .filter((r) => NEEDLES.some((needle) => r.selector.includes(needle)))
+        // Rules gated on the Sun | Night switch never match this file's controls, which carry none; their
+        // widths are measured in the browser.
+        .filter((r) => !r.selector.includes(':has(.wf-sun-night)'));
       if (nested.length && !QUERIES.some((q) => block.selector.includes(q))) {
         stray.push(`${block.selector} → ${nested.map((r) => r.selector).join(', ')}`);
       }
@@ -441,5 +444,74 @@ describe('a phone pill with a verdict gives up its spare spacing', () => {
     expect(inPill('phone', '.wf-win-label').flexShrink).not.toBe('999');
     expect(inPill('tiny', '.wf-hc-sun').flexShrink).toBe('1');
     expect(inPill('tiny', '.wf-win-label').flexShrink).toBe('999');
+  });
+});
+
+/**
+ * Sunrise or sunset on the pill (WindowControl): the glyph at every width, the word wherever there is room for it whole,
+ * which is every layout but the phone's. Its width is the frame's, measured in `night-header.spec.js`.
+ */
+describe('sunrise or sunset on the pill', () => {
+  const inPill = (viewport, needle) => computedStyleFor(
+    extractRules([needle], viewport), needle.slice(1), ['wf-win-pill'],
+  );
+
+  it('draws the word after the day everywhere but the phone', () => {
+    expect(inPill('desktop', '.wf-win-kind').display).not.toBe('none');
+    expect(inPill('tablet', '.wf-win-kind').display).not.toBe('none');
+    expect(inPill('phone', '.wf-win-kind').display).toBe('none');
+  });
+
+  it('draws the phone\'s own line only on the phone', () => {
+    expect(inPill('desktop', '.wf-win-kindline').display).toBe('none');
+    expect(inPill('tablet', '.wf-win-kindline').display).toBe('none');
+    expect(inPill('phone', '.wf-win-kindline').display).toBe('block');
+  });
+
+  it('stacks the word over the time on the phone, the past tag beside the time', () => {
+    const blocksFor = (viewport) => extractRules(['.wf-win-kindline'], viewport);
+    expect(blocksFor('phone')).toContain("grid-template-areas: 'sun word chev' 'sun time chev'");
+    expect(blocksFor('phone')).toContain("grid-template-areas: 'sun word word chev' 'sun time past chev'");
+    expect(blocksFor('desktop')).not.toContain('grid-template-areas');
+  });
+
+  it('gives a past window\'s glyph up under 440px', () => {
+    const narrow = topLevelBlocks(readCss()).find((b) => b.selector === '@media (max-width: 439px)'
+      && b.body.includes('wf-win-kindline'));
+    expect(narrow.body).toContain(':has(.wf-win-past) .wf-win-sun { display: none; }');
+  });
+
+  it('gives up the glyph, never the word, under 375px', () => {
+    const narrow = topLevelBlocks(readCss()).find((b) => b.selector === '@media (max-width: 374px)');
+    expect(narrow.body).toContain('.wf-win-sun { display: none; }');
+    expect(narrow.body).not.toMatch(/wf-win-kindline \{[^}]*display: none/);
+  });
+
+  it('sizes the glyph against the time, on every layout', () => {
+    for (const viewport of ['desktop', 'phone']) {
+      const style = inPill(viewport, '.wf-win-sun');
+      expect(style.width).toBe('16px');
+      expect(style.marginRight).toBe('-3px');
+    }
+  });
+});
+
+describe('the Day | Night switch is two equal segments', () => {
+  it('is a two-column grid that never stretches or shrinks', () => {
+    const blocks = flattenRules(readCss(), () => false).filter((b) => b.selector === '.wf-sun-night');
+    const style = computedStyleFor(blocksText(blocks), 'wf-sun-night');
+    expect(style.display).toBe('grid');
+    expect(style.gridTemplateColumns).toBe('1fr 1fr');
+    expect(style.minWidth).toBe('auto');
+  });
+
+  it('gives the pill\'s verdict region and count back before the pick medallion', () => {
+    const containers = topLevelBlocks(readCss()).filter((b) => b.selector.startsWith('@container wf-window-slot'));
+    const hiddenAt = (needle) => containers
+      .filter((b) => topLevelBlocks(b.body).some((r) => r.selector.includes(needle)))
+      .map((b) => b.selector);
+    expect(hiddenAt('.wf-win-pick')).toEqual(['@container wf-window-slot (max-width: 639px)']);
+    expect(hiddenAt('.wf-win-verdict-region')).toEqual(['@container wf-window-slot (max-width: 559px)']);
+    expect(hiddenAt('.wf-win-verdict-count')).toEqual(['@container wf-window-slot (max-width: 559px)']);
   });
 });

@@ -198,7 +198,7 @@ describe('the page', () => {
     mount();
     const page = await openPage();
     expect(within(page).getByTestId('trip-plan-headline')).toHaveTextContent('Sample Tor looks best so far, Worth it.');
-    expect(within(page).getByTestId('trip-plan-latest')).toHaveTextContent('Latest forecast 12:00');
+    expect(within(page).getByTestId('trip-plan-latest')).toHaveTextContent('Latest forecast 12:00 today');
     const cards = within(page).getAllByTestId('trip-plan-card');
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent('Sample TorWorth it');
@@ -482,7 +482,9 @@ describe('the card button', () => {
     expect(plannable({ ...at, enabled: false }, event, false)).toBe(false);
     expect(plannable({ ...at, locationType: ['WILDLIFE'] }, event, false)).toBe(false);
     expect(plannable({ ...at, locationType: ['WOODLAND'] }, event, false)).toBe(false);
-    expect(plannable({ ...at, locationType: 'BLUEBELL' }, event, false)).toBe(false);
+    expect(plannable({ ...at, locationType: ['LANDSCAPE', 'WOODLAND'] }, event, false)).toBe(false);
+    expect(plannable({ ...at, locationType: 'WOODLAND' }, event, false)).toBe(false);
+    expect(plannable({ ...at, locationType: ['LANDSCAPE'] }, event, false)).toBe(true);
     expect(plannable({ ...at, locationType: undefined }, event, false)).toBe(true);
     expect(plannable({ ...at, solarEventType: ['SUNSET'] }, event, false)).toBe(false);
     expect(plannable({ ...at, solarEventType: ['ALLDAY'] }, event, false)).toBe(true);

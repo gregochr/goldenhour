@@ -76,3 +76,18 @@ describe('HeatBestRow — a Standout pick', () => {
     expect(container.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
   });
 });
+
+describe('HeatBestRow — a named place (This week)', () => {
+  const text = () => screen.getByTestId('wf-heat-best').textContent.replace(/\s+/g, ' ').trim();
+
+  it('leads with "Best:" and prints no rating and no verdict word', () => {
+    render(<HeatBestRow best={best({ value: 'Hasty Bank', named: true, rating: 4 })} />);
+    expect(text()).toBe('Best: Hasty Bank');
+  });
+
+  it('keeps a Standout behind its mark, with no rating', () => {
+    const { container } = render(<HeatBestRow best={best({ value: 'Bamburgh', standout: true, named: true, rating: 5 })} />);
+    expect(text()).toBe('Standout: Bamburgh');
+    expect(container.querySelector('.wf-rmark')).toHaveAttribute('data-mark', 'standout');
+  });
+});

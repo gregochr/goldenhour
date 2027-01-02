@@ -8,8 +8,8 @@ import { pinnedUkToday } from './pinned-clock.js';
  * whose rows carry no topic icons (only the High-water row's drawn wave), which is checked instead.
  *
  * <p>The served briefing is shaped, because the seeded fixture's topics follow the calendar: rows get 0 to 6 topic
- * channels, a sunset-aligned big-seas day adds the wave (so one row has a wave and two icons), one day is a daylight
- * High water, and one stored astro night adds a night row.
+ * channels, a sunset-aligned big-seas day adds the wave (so one row has a wave and two icons), and one day is a daylight
+ * High water. The menu lists the Sun windows only: a night row is one line of words with no cells.
  */
 const CHANNELS = [
   [], ['SPRING_TIDE'], ['SPRING_TIDE', 'SNOW_FRESH'], ['SPRING_TIDE', 'SNOW_FRESH', 'AURORA'],
@@ -51,8 +51,6 @@ async function shape(page) {
     }));
     await route.fulfill({ response: res, json });
   });
-  await page.route('**/api/astro/conditions/available-dates', (route) => route.fulfill({ json: [plusDays(today, 1)] }));
-  await page.route(/\/api\/astro\/conditions\?/, (route) => route.fulfill({ json: [] }));
 }
 
 /**
@@ -163,7 +161,6 @@ for (const viewport of [{ width: 768, height: 900 }, { width: 1280, height: 900 
       expect(settled.rows.some((row) => !row.past && row.icons.length === 0), 'a row with no icon').toBe(true);
       expect(settled.rows.some((row) => row.past), 'a past row').toBe(true);
       expect(settled.rows.some((row) => row.id.startsWith('hw:')), 'the High-water row').toBe(true);
-      expect(settled.rows.some((row) => row.id.startsWith('astro:')), 'a night row').toBe(true);
       expectTidy(settled);
 
       // The Load row and the drilldown row keep their own columns.
@@ -172,7 +169,8 @@ for (const viewport of [{ width: 768, height: 900 }, { width: 1280, height: 900 
         await expect(row).toHaveCount(1);
         expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), selector).toBeLessThanOrEqual(0);
       }
-      expect(Math.round(settled.menu.width), 'the menu is no wider than the control').toBe(504);
+      const control = await page.getByTestId('wf-win-control').evaluate((el) => el.getBoundingClientRect().width);
+      expect(Math.round(settled.menu.width), 'the menu is no wider than the control').toBe(Math.round(control));
     });
   });
 }

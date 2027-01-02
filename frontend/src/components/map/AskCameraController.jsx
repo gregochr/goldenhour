@@ -118,14 +118,14 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * @param {function(): void} [props.onTakeView] called before a fit or a pick of the camera's own (not a
  *        re-apply): the selected place's pan is then owed to nobody ({@code useMapCamera})
  * @param {?number} [props.overtakenAnswerId] the newest answer id a later press overtook, or null
- * @param {?function(): boolean} [props.panelRoom] whether the docked place panel is up, or about to open over the map
+ * @param {boolean} [props.placePanelOpen] whether the docked place panel is up over the map
  * @param {function(number): void} [props.onOwnMove] called, before each move of the camera's own, with
  *        the {@code Date.now()} value at which it will have ended — so whoever must tell the camera's
  *        zooms from a hand's (the peek sheet's map-touch listener) can
  */
 export default function AskCameraController({
   active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, onTakeView = null, doorNonce = null,
-  overtakenAnswerId = null, placeCover = 0, panelRoom = null, placeSelected = false,
+  overtakenAnswerId = null, placeCover = 0, placePanelOpen = false, placeSelected = false,
 }) {
   const map = useMap();
   // The window's shape: a change of it moves the place card, so the last move no longer clears it.
@@ -172,7 +172,7 @@ export default function AskCameraController({
   const covered = placeCover > (inset.bottom ?? 0) ? { ...inset, bottom: placeCover } : inset;
   useEffect(() => {
     latest.current = {
-      points, selection, inset: covered, insetKey: insetKeyOf(inset), panelRoom,
+      points, selection, inset: covered, insetKey: insetKeyOf(inset), placePanelOpen,
     };
   });
   /**
@@ -180,7 +180,7 @@ export default function AskCameraController({
    * not re-apply, or a pin tap would snap the map back to the picks.
    */
   const clearOfPanel = (pad) => {
-    const width = panelPx(map, latest.current.panelRoom?.() === true);
+    const width = panelPx(map, latest.current.placePanelOpen);
     return width > 0 ? { ...pad, right: (pad.right ?? 0) + width } : pad;
   };
 
@@ -387,5 +387,5 @@ AskCameraController.propTypes = {
   overtakenAnswerId: PropTypes.number,
   placeSelected: PropTypes.bool,
   placeCover: PropTypes.number,
-  panelRoom: PropTypes.func,
+  placePanelOpen: PropTypes.bool,
 };

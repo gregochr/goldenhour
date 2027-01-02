@@ -2,6 +2,9 @@ import { useCallback, useMemo, useRef } from 'react';
 import useMapListDoorRef from './useMapListDoorRef.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 
+/** The card a request brings with it (a night's, which the briefing serves no window card for), if it is its own. */
+const ownCard = (request) => (request.card?.key === request.key ? { card: request.card } : {});
+
 /**
  * `WindowFirstShell`'s List door for the Map (`shell-app-split-plan.md` F5): the value its `MapListContext` carries.
  *
@@ -14,10 +17,11 @@ import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
  * @param {{current: ?HTMLElement}} input.shellRef the shell's root, for dialogs it does not own
  * @param {object[]} input.windowCards
  * @param {function} input.openSheetLayer
- * @returns {{mapListDoor: {openList: function}}} a stable door
+ * @param {function} input.refreshSheetCard hands an open night list its card again
+ * @returns {{mapListDoor: {openList: function, refreshCard: function}}} a stable door
  */
 export default function useShellMapList({
-  askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer,
+  askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer, refreshSheetCard,
 }) {
   /**
    * The Map's List door (glance-to-map-plan.md G1): opens the ranked spot list over the Map for the window the Map has
@@ -35,10 +39,12 @@ export default function useShellMapList({
     if (askSheetShown || stackedOverLayer || searchSeed != null || guideModal || settingsOpen
       || foreignDialogOpen(shellRef.current)) return false;
     if (!request?.key || !(request.spotKeys instanceof Set)) return false;
-    if (!windowCards.some((card) => card.key === request.key)) return false;
+    const own = ownCard(request);
+    if (!own.card && !windowCards.some((c) => c.key === request.key)) return false;
     openSheetLayer({
       sheetKey: request.key,
       sheetScope: {
+        ...own,
         spotKeys: request.spotKeys,
         floorId: request.floorId,
         ratedOnly: Boolean(request.ratedOnly),
@@ -53,6 +59,8 @@ export default function useShellMapList({
   };
   useMapListDoorRef(openMapListRef, tryOpenMapList);
   const openMapList = useCallback((request) => openMapListRef.current(request), []);
-  const mapListDoor = useMemo(() => ({ openList: openMapList }), [openMapList]);
+  const mapListDoor = useMemo(
+    () => ({ openList: openMapList, refreshCard: refreshSheetCard }), [openMapList, refreshSheetCard],
+  );
   return { mapListDoor };
 }

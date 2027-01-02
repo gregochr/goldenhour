@@ -11,7 +11,7 @@ import ShellMastMenu from './ShellMastMenu.jsx';
  */
 export default function ShellMastheadBand({
   isMobile, findOffered, openFind, searchOpen, healthDot, healthPill, askRoom, light, awayLight, origin, setOrigin,
-  homePlace, lightPopOpen, lightShown, setLightPopOpen, setLensPopover, closeShellLayers, onSetPostcode,
+  homePlace, lightPopOpen, lightShown, setLightPopOpen, closeShellLayers, onSetPostcode,
   onOpenSettings, onSignOut, menuBtnRef, mastMenuOpen, setMastMenuOpen, healthStatusLine, guideScreenPage,
   toggleGuide, guide, guideDockShown, onOpenOperations, operationsPane,
 }) {
@@ -23,7 +23,7 @@ export default function ShellMastheadBand({
         <ShellMastLight
           light={light} awayLight={awayLight} origin={origin} homePlace={homePlace} phone={isMobile}
           isMobile={isMobile} lightPopOpen={lightPopOpen} lightShown={lightShown}
-          setLensPopover={setLensPopover} setLightPopOpen={setLightPopOpen} findOffered={findOffered}
+          setLightPopOpen={setLightPopOpen} findOffered={findOffered}
           openFind={openFind} closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
           onOpenSettings={onOpenSettings} searchOpen={searchOpen} menuBtnRef={menuBtnRef}
         />
@@ -31,7 +31,7 @@ export default function ShellMastheadBand({
       menu={(
         <ShellMastMenu
           isMobile={isMobile} mastMenuOpen={mastMenuOpen} setMastMenuOpen={setMastMenuOpen}
-          setLensPopover={setLensPopover} menuBtnRef={menuBtnRef} healthStatusLine={healthStatusLine}
+          menuBtnRef={menuBtnRef} healthStatusLine={healthStatusLine}
           closeShellLayers={closeShellLayers} onOpenSettings={onOpenSettings} onSetPostcode={onSetPostcode}
           onSignOut={onSignOut} origin={origin} setOrigin={setOrigin} guideScreenPage={guideScreenPage}
           toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown}
@@ -58,7 +58,6 @@ ShellMastheadBand.propTypes = {
   lightPopOpen: PropTypes.bool.isRequired,
   lightShown: PropTypes.bool.isRequired,
   setLightPopOpen: PropTypes.func.isRequired,
-  setLensPopover: PropTypes.func.isRequired,
   closeShellLayers: PropTypes.func.isRequired,
   onSetPostcode: PropTypes.func,
   onOpenSettings: PropTypes.func.isRequired,

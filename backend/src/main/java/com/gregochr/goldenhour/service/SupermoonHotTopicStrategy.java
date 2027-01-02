@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.evaluation.PromptUtils;
 import com.gregochr.solarutils.LunarCalculator;
@@ -31,8 +32,8 @@ import java.util.Objects;
  *
  * <p>A supermoon is a full moon that coincides with the Moon's closest approach to
  * Earth (perigee), appearing larger and brighter — moonrise over the coast or behind
- * a landmark is the classic shot. Fires when {@link LunarPhaseService#isFullMoon} is
- * true AND the Moon is within {@value #PERIGEE_WINDOW_DAYS} days of perigee. Sky-wide:
+ * a landmark is the classic shot. Fires when {@link LunarPhaseService#isSupermoon} is
+ * true. Sky-wide:
  * no per-location scoring, but the copy hints the eastern/coastal horizon where
  * moonrise is best framed. Makes no external API calls.
  */
@@ -46,9 +47,6 @@ public class SupermoonHotTopicStrategy implements HotTopicStrategy {
 
     /** Topic priority — calendar heads-up, sorts below the act-on-it topics. */
     private static final int PRIORITY = 5;
-
-    /** Maximum days from perigee for a full moon to count as a supermoon. */
-    private static final double PERIGEE_WINDOW_DAYS = 3.0;
 
     /** Mean Earth–Moon distance (km) — the baseline for the "larger than an average full moon". */
     private static final double MEAN_DISTANCE_KM = 384400.0;
@@ -105,8 +103,7 @@ public class SupermoonHotTopicStrategy implements HotTopicStrategy {
     public List<HotTopic> detect(LocalDate fromDate, LocalDate toDate,
             HotTopicInputs inputs) {
         for (LocalDate date = fromDate; !date.isAfter(toDate); date = date.plusDays(1)) {
-            if (lunarPhaseService.isFullMoon(date)
-                    && lunarPhaseService.daysFromNearestPerigee(date) <= PERIGEE_WINDOW_DAYS) {
+            if (lunarPhaseService.isSupermoon(date)) {
                 return List.of(buildTopic(date, fromDate, inputs));
             }
         }
@@ -126,7 +123,7 @@ public class SupermoonHotTopicStrategy implements HotTopicStrategy {
         double lon = coastal.isEmpty() ? UK_CENTRE_LON : coastal.get(0).getLon();
 
         HotTopic topic = new HotTopic(
-                "SUPERMOON",
+                TopicType.SUPERMOON.name(),
                 "Supermoon",
                 "Full moon at perigee — moonrise over the coast " + formatDayLabel(date, today),
                 date,

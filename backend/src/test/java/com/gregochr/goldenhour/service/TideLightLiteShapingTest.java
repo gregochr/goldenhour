@@ -51,7 +51,7 @@ class TideLightLiteShapingTest {
     }
 
     private static ExpandedHotTopicDetail expanded() {
-        return new ExpandedHotTopicDetail(List.of(), null,
+        return new ExpandedHotTopicDetail(List.of(),
                 new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 47, 3));
     }
 
@@ -85,7 +85,7 @@ class TideLightLiteShapingTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(), List.of(),
                 AT, window);
         return new DailyBriefingResponse(AT, "h", List.of(new BriefingDay(DAY, List.of(summary))), null, null, false,
-        topics, List.of()).withBigSeas(bigSeas);
+        topics).withBigSeas(bigSeas);
     }
 
     private static BriefingWindow windowOf(DailyBriefingResponse r) {
@@ -119,7 +119,7 @@ class TideLightLiteShapingTest {
     private static final Set<String> TOPIC_NARROWED = Set.of("expandedDetail");
     private static final Set<String> TOPIC_KEPT = Set.of("type", "label", "date", "priority", "filterAction",
             "regions", "description", "locationNames", "eveningWindow", "morningWindow", "facts", "note",
-            "surgeRun", "rarityNote", "safetyNote", "glance", "liteDetail");
+            "surgeRun", "rarityNote", "safetyNote", "glance", "showerName", "liteDetail");
 
     @Test
     @DisplayName("Every HotTopic component is classified stripped, narrowed or kept")
@@ -181,7 +181,6 @@ class TideLightLiteShapingTest {
         assertThat(t.withLocations(List.of("x")).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withNlcWindows(null, null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withScience(null, null).liteDetail()).isEqualTo(LITE_SENTENCE);
-        assertThat(t.withExpandedDetail(null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withTideRun(null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withSurgeRun(null).liteDetail()).isEqualTo(LITE_SENTENCE);
         assertThat(t.withRarity("r").liteDetail()).isEqualTo(LITE_SENTENCE);

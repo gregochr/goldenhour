@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { SETUP_MINUTES, leaveByParts } from '../utils/leaveBy.js';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 /**
  * The departure WITH its day — the half of leave-by that only the P8 location sheet needs.
  *
@@ -25,7 +28,7 @@ describe('leaveByParts', () => {
   it('names no day for an ordinary drive that stays on the event\'s own day', () => {
     // 21:11 BST − 1h6 − 20 min = 19:45, same UK day. `dayWord` is the sheet's branch, so a
     // regression that marked every row would show up here rather than only on the wrap.
-    const parts = leaveByParts(AUGUST_SUNSET, 66, SETUP_MINUTES);
+    const parts = leaveByParts(AUGUST_SUNSET, trip(66));
     expect(parts.time).toBe('19:45');
     expect(parts.date).toBe('2026-08-14');
     expect(parts.sameDay).toBe(true);
@@ -35,16 +38,16 @@ describe('leaveByParts', () => {
     // 04:40 BST sunrise = 03:40 UTC. 3h45 drive + 20 min setup leaves at 23:35 UTC on the 13th,
     // which is 00:35 on the reader's clock — still the 14th. So this drive does NOT wrap, and is
     // the control for the one below: the wrap needs the departure to cross UK midnight, not UTC's.
-    const near = leaveByParts(AUGUST_SUNRISE, 225, SETUP_MINUTES);
+    const near = leaveByParts(AUGUST_SUNRISE, trip(225));
     expect(near.time).toBe('00:35');
     expect(near.sameDay).toBe(true);
 
     // 4h20 + 20 min = 4h40 back from 04:40 BST lands at 00:00 BST — the boundary itself, and still
     // the 14th. One minute more crosses it.
-    expect(leaveByParts(AUGUST_SUNRISE, 260, SETUP_MINUTES).time).toBe('00:00');
-    expect(leaveByParts(AUGUST_SUNRISE, 260, SETUP_MINUTES).sameDay).toBe(true);
+    expect(leaveByParts(AUGUST_SUNRISE, trip(260)).time).toBe('00:00');
+    expect(leaveByParts(AUGUST_SUNRISE, trip(260)).sameDay).toBe(true);
 
-    const wrapped = leaveByParts(AUGUST_SUNRISE, 261, SETUP_MINUTES);
+    const wrapped = leaveByParts(AUGUST_SUNRISE, trip(261));
     expect(wrapped.time).toBe('23:59');
     expect(wrapped.date).toBe('2026-08-13');
     expect(wrapped.sameDay).toBe(false);
@@ -55,7 +58,7 @@ describe('leaveByParts', () => {
     // the 14th: a `sameDay` computed from UTC dates would answer false and the sheet would print
     // "Thu 00:35" over a Friday sunrise the departure is genuinely on. Under GMT the two calendars
     // agree, which is why the fixture is deliberately in BST.
-    const parts = leaveByParts(AUGUST_SUNRISE, 225, SETUP_MINUTES);
+    const parts = leaveByParts(AUGUST_SUNRISE, trip(225));
     expect(new Date(`${AUGUST_SUNRISE}Z`).getTime() - (225 + SETUP_MINUTES) * 60000)
       .toBe(new Date('2026-08-13T23:35:00Z').getTime());
     expect(parts.sameDay).toBe(true);
@@ -66,7 +69,7 @@ describe('leaveByParts', () => {
     // than a "minus one day" rule, so a 30-hour drive names the 12th and not a wrong 13th. The
     // sheet's marker is derived from `date`, so this is the property that keeps it honest if a
     // future origin puts a genuinely distant base on the roster.
-    const parts = leaveByParts(AUGUST_SUNRISE, 30 * 60, SETUP_MINUTES);
+    const parts = leaveByParts(AUGUST_SUNRISE, trip(30 * 60));
     expect(parts.date).toBe('2026-08-12');
     expect(parts.sameDay).toBe(false);
   });
@@ -75,15 +78,15 @@ describe('leaveByParts', () => {
     // Four absences, and each one means something different on screen (see `leaveBy.js`'s header);
     // all four are silence rather than a guess, and the sheet renders no departure line at all.
     for (const bad of [null, undefined, NaN, -1]) {
-      expect(leaveByParts(AUGUST_SUNSET, bad, SETUP_MINUTES)).toBeNull();
+      expect(leaveByParts(AUGUST_SUNSET, trip(bad))).toBeNull();
     }
-    expect(leaveByParts(null, 60, SETUP_MINUTES)).toBeNull();
-    expect(leaveByParts('not a time', 60, SETUP_MINUTES)).toBeNull();
+    expect(leaveByParts(null, trip(60))).toBeNull();
+    expect(leaveByParts('not a time', trip(60))).toBeNull();
   });
 
-  it('keeps the setup term, and takes a caller\'s override', () => {
-    // The setup term, taken as given: none, and the usual one on a zero-minute drive.
-    expect(leaveByParts(AUGUST_SUNSET, 66, 0).time).toBe('20:05');
-    expect(leaveByParts(AUGUST_SUNRISE, 0, SETUP_MINUTES).time).toBe('04:20');
+  it('keeps the setup term, and lengthens it for the walk', () => {
+    // 21:11 less 66 minutes' drive and a 45-minute walk's 55; and the usual twenty on a zero-minute drive.
+    expect(leaveByParts(AUGUST_SUNSET, trip(66, 45)).time).toBe('19:10');
+    expect(leaveByParts(AUGUST_SUNRISE, trip(0)).time).toBe('04:20');
   });
 });

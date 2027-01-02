@@ -3,8 +3,8 @@ import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { forecastFor, isWildlifeOnly } from '../../utils/locationTypes.js';
 import { planButtonWords } from '../../utils/tripPlanWords.js';
 
-/** A wood's and a bluebell wood's star is not a sky forecast, so neither can be planned (plan-a-shoot-plan.md §3). */
-const NOT_PLANNABLE = ['WOODLAND', 'BLUEBELL'];
+/** A wood's star is not a sky forecast, so it cannot be planned (plan-a-shoot-plan.md §3). */
+const NOT_PLANNABLE = ['WOODLAND'];
 
 /** Whether this place and window may be planned: a live sunrise or sunset of an enabled sky place, on a day at home. */
 export function plannable(location, event, travelDay) {

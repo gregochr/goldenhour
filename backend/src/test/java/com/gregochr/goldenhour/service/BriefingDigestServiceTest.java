@@ -264,8 +264,7 @@ class BriefingDigestServiceTest {
                 LocalDateTime.of(2026, 6, 10, 9, 0), "headline",
                 List.of(day(utcDay, summary(TargetType.SUNSET, timeless)),
                         day(utcDay.plusDays(5), summary(TargetType.SUNSET, timeless)),
-                        day(utcDay.plusDays(4), summary(TargetType.SUNSET, timeless))), null, null, false, List.of(),
-                        List.of()));
+                        day(utcDay.plusDays(4), summary(TargetType.SUNSET, timeless))), null, null, false, List.of()));
 
         // UK today is 2026-06-11: the 10th is behind it, the 14th is T+3, the 15th is T+4.
         assertThat(service.digest(BriefingDigestService.DEFAULT_LIMIT).windows())
@@ -326,7 +325,7 @@ class BriefingDigestServiceTest {
         when(freshness.now()).thenReturn(NOW);
         when(briefingService.getCachedBriefingForApi()).thenReturn(new DailyBriefingResponse(
                 LocalDateTime.of(2026, 3, 25, 9, 0), "headline", List.of(days),
-                null, null, false, List.of(), List.of()));
+                null, null, false, List.of()));
     }
 
     private static BriefingDay dayBoth(LocalDate date) {

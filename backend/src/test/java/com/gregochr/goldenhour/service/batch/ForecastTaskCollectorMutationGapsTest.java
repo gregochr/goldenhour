@@ -5,7 +5,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastStability;
@@ -16,7 +15,6 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
@@ -28,7 +26,6 @@ import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.GridCellStabilityResult;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TideSnapshot;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
@@ -61,7 +58,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -88,7 +84,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>A PIT run left 51 of 116 mutants alive in this class. The survivors were the decisions the
  * existing suites reach but never pin down: which bucket a task lands in, what a forced
- * disposition records, the bluebell / woodland lane counts, the summary totals and the
+ * disposition records, the woodland lane counts, the summary totals and the
  * operator-facing {@code [BATCH DIAG]} / {@code [BATCH ELIG]} lines that report them. Every test
  * here asserts on what the collector returns or records (task lists, dispositions, the
  * pre-fetch report) or on the log line an operator reads to reconcile a cycle.
@@ -97,12 +93,9 @@ import static org.mockito.Mockito.when;
 @DisplayName("ForecastTaskCollector — mutation gaps")
 class ForecastTaskCollectorMutationGapsTest {
 
-    private static final SeasonalWindow BLUEBELL_SEASON =
-            new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL");
-
-    /** Out of bluebell season. */
+    /** A spring date. */
     private static final LocalDate JAN = LocalDate.of(2026, 1, 15);
-    /** In bluebell season (10 April to 20 May). */
+    /** A date in May. */
     private static final LocalDate APR = LocalDate.of(2026, 4, 20);
 
     private static final String FORCED_DETAIL = "Force-evaluated best-bet headline candidate";
@@ -183,7 +176,7 @@ class ForecastTaskCollectorMutationGapsTest {
         LocationEntity c = loc(3, "Gamma", 56.0, -1.0, false);
         for (LocationEntity l : List.of(a, b, c)) {
             slot(l, JAN, Verdict.GO, false);
-            triagePass(l, JAN, false, null);
+            triagePass(l, JAN, false);
         }
         prefetched.addAll(List.of(a, b));
         stubBriefingAndPrefetch();
@@ -207,7 +200,7 @@ class ForecastTaskCollectorMutationGapsTest {
         LocationEntity b = loc(2, "Beta", 55.0, -1.0, false);
         for (LocationEntity l : List.of(a, b)) {
             slot(l, JAN, Verdict.GO, false);
-            triagePass(l, JAN, false, null);
+            triagePass(l, JAN, false);
             prefetched.add(l);
         }
         stubBriefingAndPrefetch();
@@ -226,7 +219,7 @@ class ForecastTaskCollectorMutationGapsTest {
         LocationEntity b = loc(2, "Beta", 55.0, -1.0, false);
         for (LocationEntity l : List.of(a, b)) {
             slot(l, JAN, Verdict.GO, false);
-            triagePass(l, JAN, false, null);
+            triagePass(l, JAN, false);
         }
         prefetched.add(a);
         stubBriefingAndPrefetch();
@@ -289,7 +282,7 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(result.weatherPrefetch().locationsRequested()).isEqualTo(2);
         assertThat(result.weatherPrefetch().locationsReturned()).isEqualTo(2);
         assertThat(result.weatherPrefetch().aborted()).isFalse();
-        assertThat(triageSummary()).isEqualTo("Triage complete — 0 included (near=0, far=0, bluebell=0, "
+        assertThat(triageSummary()).isEqualTo("Triage complete — 0 included (near=0, far=0, "
                 + "woodland=0, forced=0), 2 skipped (triage=2, stability=0, error=0)");
         // any(): a never() verify - no pending row may be written for any evaluation.
         verify(forecastService, never()).persistPendingEvaluation(any());
@@ -306,8 +299,8 @@ class ForecastTaskCollectorMutationGapsTest {
         LocalDate t2 = JAN.plusDays(2);
         slot(near, JAN, Verdict.GO, false);
         slot(far, t2, Verdict.GO, false);
-        triagePass(near, JAN, false, null);
-        triagePass(far, t2, false, null);
+        triagePass(near, JAN, false);
+        triagePass(far, t2, false);
         prefetched.addAll(List.of(near, far));
         stubBriefingAndPrefetch();
 
@@ -317,32 +310,8 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(result.farInland()).extracting(t -> t.location().getName()).containsExactly("Far");
         assertThat(result.farInland().get(0).model()).isEqualTo(EvaluationModel.HAIKU);
         assertThat(result.nearInland().get(0).model()).isEqualTo(EvaluationModel.SONNET);
-        assertThat(triageSummary()).startsWith("Triage complete — 2 included (near=1, far=1, bluebell=0, "
+        assertThat(triageSummary()).startsWith("Triage complete — 2 included (near=1, far=1, "
                 + "woodland=0, forced=0), 0 skipped");
-    }
-
-    @Test
-    @DisplayName("an open-fell site in season is one near sky task plus one paired bluebell task, two included")
-    void openFellPair_isCountedAsTwo() {
-        today = APR;
-        LocationEntity fell = bluebellLoc(1, "Fell", 54.0, -1.0, BluebellExposure.OPEN_FELL);
-        slot(fell, APR, Verdict.GO, false);
-        triagePass(fell, APR, false, BluebellExposure.OPEN_FELL);
-        prefetched.add(fell);
-        stubBriefingAndPrefetch();
-
-        ScheduledBatchTasks result = collect(APR, 0.5, 0);
-
-        assertThat(result.nearInland()).hasSize(1);
-        assertThat(result.nearInland().get(0).promptKind()).isEqualTo(EvaluationTask.Forecast.PromptKind.SKY);
-        assertThat(result.bluebell()).hasSize(1);
-        assertThat(result.bluebell().get(0).promptKind())
-                .isEqualTo(EvaluationTask.Forecast.PromptKind.BLUEBELL);
-        assertThat(result.bluebell().get(0).evalRowId()).isNull();
-        assertThat(triageSummary()).startsWith("Triage complete — 2 included (near=1, far=0, bluebell=1, "
-                + "woodland=0, forced=0)");
-        assertThat(messages()).anyMatch(m -> m.startsWith("[BATCH DIAG] INCLUDE Fell")
-                && m.contains("tier=near type=inland+bluebell"));
     }
 
     @Test
@@ -350,11 +319,11 @@ class ForecastTaskCollectorMutationGapsTest {
     void nearAndWoodland_areBothCounted() {
         today = JAN;
         LocationEntity sky = loc(1, "Sky", 54.0, -1.0, false);
-        LocationEntity wood = woodlandLoc(2, "Wood", 55.0, -1.0, false);
+        LocationEntity wood = woodlandLoc(2, "Wood", 55.0, -1.0);
         slot(sky, JAN, Verdict.GO, false);
         slot(wood, JAN, Verdict.GO, false);
-        triagePass(sky, JAN, false, null);
-        triagePass(wood, JAN, false, null);
+        triagePass(sky, JAN, false);
+        triagePass(wood, JAN, false);
         prefetched.addAll(List.of(sky, wood));
         stubBriefingAndPrefetch();
 
@@ -364,7 +333,7 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(result.woodland()).extracting(t -> t.location().getName()).containsExactly("Wood");
         assertThat(result.woodland().get(0).promptKind())
                 .isEqualTo(EvaluationTask.Forecast.PromptKind.WOODLAND);
-        assertThat(triageSummary()).startsWith("Triage complete — 2 included (near=1, far=0, bluebell=0, "
+        assertThat(triageSummary()).startsWith("Triage complete — 2 included (near=1, far=0, "
                 + "woodland=1, forced=0)");
         assertThat(messages()).anyMatch(m -> m.startsWith("[BATCH DIAG] INCLUDE Wood")
                 && m.contains("tier=woodland type=canopy") && !m.contains("(forced)"));
@@ -381,8 +350,8 @@ class ForecastTaskCollectorMutationGapsTest {
         LocalDate t3 = JAN.plusDays(3);
         slot(ordinary, JAN, Verdict.GO, false);
         slot(forced, t3, Verdict.GO, true);
-        triagePass(ordinary, JAN, false, null);
-        triagePass(forced, t3, false, null);
+        triagePass(ordinary, JAN, false);
+        triagePass(forced, t3, false);
         stabilityOf(forced, ForecastStability.UNSETTLED);
         prefetched.addAll(List.of(ordinary, forced));
         stubBriefingAndPrefetch();
@@ -400,7 +369,7 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(result.farInland().get(0).forced()).isTrue();
         assertThat(result.farInland().get(0).model()).isEqualTo(EvaluationModel.HAIKU);
         assertThat(result.nearInland().get(0).forced()).isFalse();
-        assertThat(triageSummary()).startsWith("Triage complete — 2 included (near=1, far=1, bluebell=0, "
+        assertThat(triageSummary()).startsWith("Triage complete — 2 included (near=1, far=1, "
                 + "woodland=0, forced=1)");
         assertThat(messages()).anyMatch(m -> m.startsWith("[BATCH DIAG] INCLUDE Forced")
                 && m.contains("tier=far type=inland (forced)"));
@@ -409,44 +378,15 @@ class ForecastTaskCollectorMutationGapsTest {
     }
 
     @Test
-    @DisplayName("a force-evaluated bluebell-wood task keeps its forced marker, and is counted as forced")
-    void forcedBluebellWood_isCountedAsForced() {
-        today = APR;
-        LocationEntity wood = woodlandLoc(1, "BlueWood", 54.0, -1.0, true);
-        wood.setGridLat(54.0);
-        wood.setGridLng(-1.0);
-        LocalDate t3 = APR.plusDays(3);
-        slot(wood, t3, Verdict.GO, true);
-        triagePass(wood, t3, false, BluebellExposure.WOODLAND);
-        stabilityOf(wood, ForecastStability.UNSETTLED);
-        prefetched.add(wood);
-        stubBriefingAndPrefetch();
-
-        ScheduledBatchTasks result = collect(APR, 0.5, 1);
-
-        assertThat(result.bluebell()).hasSize(1);
-        assertThat(result.bluebell().get(0).forced()).isTrue();
-        assertThat(result.bluebell().get(0).model()).isEqualTo(EvaluationModel.HAIKU);
-        assertThat(result.dispositions()).singleElement().satisfies(d -> {
-            assertThat(d.category()).isEqualTo(DispositionCategory.FORCE_EVALUATED);
-            assertThat(d.detail()).isEqualTo(FORCED_DETAIL);
-        });
-        assertThat(triageSummary()).startsWith("Triage complete — 1 included (near=0, far=0, bluebell=1, "
-                + "woodland=0, forced=1)");
-        assertThat(messages()).anyMatch(m -> m.startsWith("[BATCH DIAG] INCLUDE BlueWood")
-                && m.endsWith("tier=bluebell type=woodland (forced)"));
-    }
-
-    @Test
     @DisplayName("a force-evaluated canopy task is counted as forced in the woodland lane")
     void forcedWoodland_isCountedAsForced() {
         today = JAN;
-        LocationEntity wood = woodlandLoc(1, "Canopy", 54.0, -1.0, false);
+        LocationEntity wood = woodlandLoc(1, "Canopy", 54.0, -1.0);
         wood.setGridLat(54.0);
         wood.setGridLng(-1.0);
         LocalDate t3 = JAN.plusDays(3);
         slot(wood, t3, Verdict.GO, true);
-        triagePass(wood, t3, false, null);
+        triagePass(wood, t3, false);
         stabilityOf(wood, ForecastStability.UNSETTLED);
         prefetched.add(wood);
         stubBriefingAndPrefetch();
@@ -455,100 +395,26 @@ class ForecastTaskCollectorMutationGapsTest {
 
         assertThat(result.woodland()).hasSize(1);
         assertThat(result.woodland().get(0).forced()).isTrue();
-        assertThat(triageSummary()).startsWith("Triage complete — 1 included (near=0, far=0, bluebell=0, "
+        assertThat(triageSummary()).startsWith("Triage complete — 1 included (near=0, far=0, "
                 + "woodland=1, forced=1)");
         assertThat(messages()).anyMatch(m -> m.startsWith("[BATCH DIAG] INCLUDE Canopy")
                 && m.endsWith("tier=woodland type=canopy (forced)"));
     }
 
-    // ── Bluebell routing and the misconfiguration warning ─────────────────────
-
     @Test
-    @DisplayName("in season, a BLUEBELL site with no exposure takes the sky lane and the warning names it")
-    void bluebellSiteWithNullExposure_inSeason_warnsAndStaysInSkyLane() {
+    @DisplayName("a wood in May takes the woodland lane, even when sky triage stands it down")
+    void wood_inMay_triagedSlotGoesToWoodlandLane() {
         today = APR;
-        LocationEntity site = bluebellLoc(1, "NoExposure", 54.0, -1.0, null);
-        slot(site, APR, Verdict.GO, false);
-        triagePass(site, APR, false, null);
-        prefetched.add(site);
-        stubBriefingAndPrefetch();
-
-        ScheduledBatchTasks result = collect(APR, 0.5, 0);
-
-        assertThat(result.nearInland()).hasSize(1);
-        assertThat(result.nearInland().get(0).promptKind()).isEqualTo(EvaluationTask.Forecast.PromptKind.SKY);
-        assertThat(result.bluebell()).isEmpty();
-        assertThat(result.woodland()).isEmpty();
-        assertThat(messages()).anyMatch(m -> m.startsWith("[BATCH DIAG] NoExposure is a BLUEBELL site in season")
-                && m.contains("no bluebell_exposure set"));
-    }
-
-    @Test
-    @DisplayName("the null-exposure warning is silent when the exposure is set")
-    void bluebellSiteWithExposure_doesNotWarn() {
-        today = APR;
-        LocationEntity site = bluebellLoc(1, "HasExposure", 54.0, -1.0, BluebellExposure.OPEN_FELL);
-        slot(site, APR, Verdict.GO, false);
-        triagePass(site, APR, false, BluebellExposure.OPEN_FELL);
-        prefetched.add(site);
-        stubBriefingAndPrefetch();
-
-        collect(APR, 0.5, 0);
-
-        assertThat(messages()).noneMatch(m -> m.contains("no bluebell_exposure set"));
-    }
-
-    @Test
-    @DisplayName("the null-exposure warning is silent out of season")
-    void bluebellSiteWithNullExposure_outOfSeason_doesNotWarn() {
-        today = JAN;
-        LocationEntity site = bluebellLoc(1, "OffSeason", 54.0, -1.0, null);
-        slot(site, JAN, Verdict.GO, false);
-        triagePass(site, JAN, false, null);
-        prefetched.add(site);
-        stubBriefingAndPrefetch();
-
-        ScheduledBatchTasks result = collect(JAN, 0.5, 0);
-
-        assertThat(result.nearInland()).hasSize(1);
-        assertThat(messages()).noneMatch(m -> m.contains("no bluebell_exposure set"));
-    }
-
-    @Test
-    @DisplayName("the null-exposure warning is silent for a site that is not typed BLUEBELL")
-    void nonBluebellSiteWithNullExposure_doesNotWarn() {
-        today = APR;
-        LocationEntity plain = loc(1, "Plain", 54.0, -1.0, false);
-        plain.setLocationType(Set.of(LocationType.LANDSCAPE));
-        LocationEntity untyped = loc(2, "Untyped", 55.0, -1.0, false);
-        untyped.setLocationType(null);
-        for (LocationEntity l : List.of(plain, untyped)) {
-            slot(l, APR, Verdict.GO, false);
-            triagePass(l, APR, false, null);
-            prefetched.add(l);
-        }
-        stubBriefingAndPrefetch();
-
-        ScheduledBatchTasks result = collect(APR, 0.5, 0);
-
-        assertThat(result.nearInland()).hasSize(2);
-        assertThat(messages()).noneMatch(m -> m.contains("no bluebell_exposure set"));
-    }
-
-    @Test
-    @DisplayName("a bluebell wood in season is rated by the bluebell lane alone, even when sky triage stands it down")
-    void bluebellWood_inSeason_triagedSlotStillGoesToBluebellLane() {
-        today = APR;
-        LocationEntity wood = woodlandLoc(1, "Wood", 54.0, -1.0, true);
+        LocationEntity wood = woodlandLoc(1, "Wood", 54.0, -1.0);
         slot(wood, APR, Verdict.GO, false);
         stub(CollectorTriageStubs.triageOf(forecastService, wood, APR, TargetType.SUNRISE,
-                EvaluationModel.SONNET), preEval(wood, APR, false, BluebellExposure.WOODLAND, true));
+                EvaluationModel.SONNET), preEval(wood, APR, false, true));
         prefetched.add(wood);
         stubBriefingAndPrefetch();
 
         ScheduledBatchTasks result = collect(APR, 0.5, 0);
 
-        assertThat(result.bluebell()).hasSize(1);
+        assertThat(result.woodland()).hasSize(1);
         assertThat(result.nearInland()).isEmpty();
         assertThat(result.dispositions()).singleElement()
                 .satisfies(d -> assertThat(d.category()).isEqualTo(DispositionCategory.EVALUATED));
@@ -572,10 +438,10 @@ class ForecastTaskCollectorMutationGapsTest {
         slot(nearCo, t1, Verdict.GO, false);
         slot(farIn, t2, Verdict.GO, false);
         slot(farCo, t2, Verdict.GO, false);
-        triagePass(nearIn, JAN, false, null);
-        triagePass(nearCo, t1, true, null);
-        triagePass(farIn, t2, false, null);
-        triagePass(farCo, t2, true, null);
+        triagePass(nearIn, JAN, false);
+        triagePass(nearCo, t1, true);
+        triagePass(farIn, t2, false);
+        triagePass(farCo, t2, true);
         prefetched.addAll(List.of(nearIn, nearCo, farIn, farCo));
         stubBriefingAndPrefetch();
 
@@ -603,8 +469,8 @@ class ForecastTaskCollectorMutationGapsTest {
         LocationEntity t2Loc = loc(2, "DayAfter", 55.0, -1.0, false);
         slot(t1Loc, JAN.plusDays(1), Verdict.GO, false);
         slot(t2Loc, JAN.plusDays(2), Verdict.GO, false);
-        triagePass(t1Loc, JAN.plusDays(1), false, null);
-        triagePass(t2Loc, JAN.plusDays(2), false, null);
+        triagePass(t1Loc, JAN.plusDays(1), false);
+        triagePass(t2Loc, JAN.plusDays(2), false);
         prefetched.addAll(List.of(t1Loc, t2Loc));
         stubBriefingAndPrefetch();
 
@@ -620,7 +486,7 @@ class ForecastTaskCollectorMutationGapsTest {
         today = JAN;
         LocationEntity site = loc(1, "TideLess", 54.0, -1.0, false);
         slot(site, JAN, Verdict.GO, false);
-        triagePass(site, JAN, false, null);
+        triagePass(site, JAN, false);
         prefetched.add(site);
         when(locationService.isCoastal(site)).thenReturn(true);
         stubBriefingAndPrefetch();
@@ -639,7 +505,7 @@ class ForecastTaskCollectorMutationGapsTest {
         today = JAN;
         LocationEntity site = loc(1, "Inland", 54.0, -1.0, false);
         slot(site, JAN, Verdict.GO, false);
-        triagePass(site, JAN, false, null);
+        triagePass(site, JAN, false);
         prefetched.add(site);
         stubBriefingAndPrefetch();
 
@@ -654,7 +520,7 @@ class ForecastTaskCollectorMutationGapsTest {
         today = JAN;
         LocationEntity site = loc(1, "Coast", 54.0, -1.0, false);
         slot(site, JAN, Verdict.GO, false);
-        triagePass(site, JAN, true, null);
+        triagePass(site, JAN, true);
         prefetched.add(site);
         stubBriefingAndPrefetch();
 
@@ -684,15 +550,15 @@ class ForecastTaskCollectorMutationGapsTest {
         LocationEntity unsettled = loc(6, "Unsettled", 54.5, -1.6, true);
         LocationEntity forced = loc(7, "Forced", 54.6, -1.8, true);
         LocationEntity broken = loc(8, "Broken", 54.7, -1.0, false);
-        LocationEntity canopy = woodlandLoc(9, "Canopy", 54.8, -1.0, false);
-        LocationEntity bluebellWood = woodlandLoc(10, "BluebellWood", 54.9, -1.0, true);
-        LocationEntity openFell = bluebellLoc(11, "OpenFell", 55.0, -1.0, BluebellExposure.OPEN_FELL);
+        LocationEntity canopy = woodlandLoc(9, "Canopy", 54.8, -1.0);
+        LocationEntity openWood = woodlandLoc(10, "OpenWood", 54.9, -1.0);
+        LocationEntity openFell = fellLoc(11, "OpenFell", 55.0, -1.0);
 
         slot(inlandNear, APR, Verdict.GO, false);
         slot(triaged, APR, Verdict.MARGINAL, false);
         slot(broken, APR, Verdict.MARGINAL, false);
         slot(canopy, APR, Verdict.MARGINAL, false);
-        slot(bluebellWood, APR, Verdict.MARGINAL, false);
+        slot(openWood, APR, Verdict.MARGINAL, false);
         slot(coastalNear, t1, Verdict.MARGINAL, false);
         slot(openFell, t1, Verdict.MARGINAL, false);
         slot(farSettled, t2, Verdict.MARGINAL, false);
@@ -700,18 +566,18 @@ class ForecastTaskCollectorMutationGapsTest {
         slot(unsettled, t3, Verdict.MARGINAL, false);
         slot(forced, t3, Verdict.GO, true);
 
-        triagePass(inlandNear, APR, false, null);
+        triagePass(inlandNear, APR, false);
         triageStandDown(triaged, APR, "visibility");
         when(CollectorTriageStubs.triageOf(forecastService, broken, APR, TargetType.SUNRISE,
                 EvaluationModel.SONNET)).thenThrow(new IllegalStateException("boom"));
-        triagePass(canopy, APR, false, null);
-        triagePass(bluebellWood, APR, false, BluebellExposure.WOODLAND);
-        triagePass(coastalNear, t1, true, null);
-        triagePass(openFell, t1, false, BluebellExposure.OPEN_FELL);
-        triagePass(farSettled, t2, false, null);
-        triagePass(farCoastal, t2, true, null);
-        triagePass(unsettled, t3, false, null);
-        triagePass(forced, t3, false, null);
+        triagePass(canopy, APR, false);
+        triagePass(openWood, APR, false);
+        triagePass(coastalNear, t1, true);
+        triagePass(openFell, t1, false);
+        triagePass(farSettled, t2, false);
+        triagePass(farCoastal, t2, true);
+        triagePass(unsettled, t3, false);
+        triagePass(forced, t3, false);
         stabilityOf(farSettled, ForecastStability.SETTLED);
         stabilityOf(farCoastal, ForecastStability.TRANSITIONAL);
         stabilityOf(unsettled, ForecastStability.UNSETTLED);
@@ -725,9 +591,8 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(names(result.nearCoastal())).containsExactly("CoastalNear");
         assertThat(names(result.farInland())).containsExactlyInAnyOrder("FarSettled", "Forced");
         assertThat(names(result.farCoastal())).containsExactly("FarCoastal");
-        assertThat(names(result.bluebell())).containsExactlyInAnyOrder("BluebellWood", "OpenFell");
-        assertThat(names(result.woodland())).containsExactly("Canopy");
-        assertThat(result.totalSize()).isEqualTo(9);
+        assertThat(names(result.woodland())).containsExactlyInAnyOrder("Canopy", "OpenWood");
+        assertThat(result.totalSize()).isEqualTo(8);
         assertThat(result.farInland()).filteredOn(t -> t.location().getName().equals("Forced"))
                 .singleElement().satisfies(t -> assertThat(t.forced()).isTrue());
         assertThat(result.farInland()).filteredOn(t -> t.location().getName().equals("FarSettled"))
@@ -743,8 +608,8 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(disposition(result, "Forced").category()).isEqualTo(DispositionCategory.FORCE_EVALUATED);
         assertThat(result.dispositions()).hasSize(11);
 
-        assertThat(triageSummary()).isEqualTo("Triage complete — 9 included (near=3, far=3, bluebell=2, "
-                + "woodland=1, forced=1), 3 skipped (triage=1, stability=1, error=1)");
+        assertThat(triageSummary()).isEqualTo("Triage complete — 8 included (near=3, far=3, "
+                + "woodland=2, forced=1), 3 skipped (triage=1, stability=1, error=1)");
         assertThat(eligSummary()).isEqualTo("included T+0=3(T:3) T+1=2(T:2) T+2=2(S:1,T:1) T+3=1(U:1) "
                 + "| excluded T+3=1(U:1)");
         assertThat(result.weatherPrefetch().locationsRequested()).isEqualTo(11);
@@ -758,7 +623,7 @@ class ForecastTaskCollectorMutationGapsTest {
         today = JAN;
         LocationEntity a = loc(1, "Alpha", 54.0, -1.0, false);
         slot(a, JAN, Verdict.GO, false);
-        triagePass(a, JAN, false, null);
+        triagePass(a, JAN, false);
         prefetched.add(a);
         stubBriefingAndPrefetch();
 
@@ -776,7 +641,7 @@ class ForecastTaskCollectorMutationGapsTest {
         LocalDate t1 = JAN.plusDays(1);
         for (LocationEntity l : List.of(a, b)) {
             slot(l, t1, Verdict.GO, false);
-            triagePass(l, t1, false, null);
+            triagePass(l, t1, false);
             prefetched.add(l);
         }
         stubBriefingAndPrefetch();
@@ -795,7 +660,7 @@ class ForecastTaskCollectorMutationGapsTest {
             assertThat(d.category()).isEqualTo(DispositionCategory.SKIPPED_NO_REFRESH_NEEDED);
             assertThat(d.daysAhead()).isEqualTo(1);
         });
-        assertThat(triageSummary()).isEqualTo("Triage complete — 0 included (near=0, far=0, bluebell=0, "
+        assertThat(triageSummary()).isEqualTo("Triage complete — 0 included (near=0, far=0, "
                 + "woodland=0, forced=0), 2 skipped (triage=0, stability=2, error=0)");
         assertThat(eligSummary()).isEqualTo("included none | excluded T+1=2(T:2)");
     }
@@ -808,20 +673,20 @@ class ForecastTaskCollectorMutationGapsTest {
         today = JAN;
         LocationEntity inland = loc(1, "Inland", 54.0, -1.0, false);
         LocationEntity coastal = loc(2, "Coastal", 55.0, -1.0, false);
-        LocationEntity canopy = woodlandLoc(3, "Canopy", 56.0, -1.0, false);
+        LocationEntity canopy = woodlandLoc(3, "Canopy", 56.0, -1.0);
         LocationEntity beyond = loc(4, "Beyond", 57.0, -1.0, false);
         LocationEntity triaged = loc(5, "Triaged", 58.0, -1.0, false);
         for (LocationEntity l : List.of(inland, coastal, canopy, beyond, triaged)) {
             slot(l, JAN, Verdict.GO, false);
             prefetched.add(l);
         }
-        ForecastPreEvalResult inlandPre = preEval(inland, JAN, false, null, false);
-        ForecastPreEvalResult coastalPre = preEval(coastal, JAN, true, null, false);
+        ForecastPreEvalResult inlandPre = preEval(inland, JAN, false, false);
+        ForecastPreEvalResult coastalPre = preEval(coastal, JAN, true, false);
         stub(CollectorTriageStubs.triageOf(forecastService, inland, JAN, TargetType.SUNRISE,
                 EvaluationModel.SONNET), inlandPre);
         stub(CollectorTriageStubs.triageOf(forecastService, coastal, JAN, TargetType.SUNRISE,
                 EvaluationModel.SONNET), coastalPre);
-        triagePass(canopy, JAN, false, null);
+        triagePass(canopy, JAN, false);
         stub(CollectorTriageStubs.triageOf(forecastService, beyond, JAN, TargetType.SUNRISE,
                 EvaluationModel.SONNET), preEvalAt(beyond, JAN, 5));
         triageStandDown(triaged, JAN, "cloud");
@@ -851,7 +716,7 @@ class ForecastTaskCollectorMutationGapsTest {
                 forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
-                minRatio, forceCap, clock, BLUEBELL_SEASON,
+                minRatio, forceCap, clock,
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(clock,
@@ -882,20 +747,15 @@ class ForecastTaskCollectorMutationGapsTest {
         return l;
     }
 
-    private LocationEntity woodlandLoc(long id, String name, double lat, double lon, boolean alsoBluebell) {
+    private LocationEntity woodlandLoc(long id, String name, double lat, double lon) {
         LocationEntity l = loc(id, name, lat, lon, false);
-        l.setLocationType(alsoBluebell
-                ? Set.of(LocationType.WOODLAND, LocationType.BLUEBELL)
-                : Set.of(LocationType.WOODLAND));
-        l.setBluebellExposure(BluebellExposure.WOODLAND);
+        l.setLocationType(Set.of(LocationType.WOODLAND));
         return l;
     }
 
-    private LocationEntity bluebellLoc(long id, String name, double lat, double lon,
-            BluebellExposure exposure) {
+    private LocationEntity fellLoc(long id, String name, double lat, double lon) {
         LocationEntity l = loc(id, name, lat, lon, false);
-        l.setLocationType(Set.of(LocationType.BLUEBELL));
-        l.setBluebellExposure(exposure);
+        l.setLocationType(Set.of(LocationType.LANDSCAPE));
         return l;
     }
 
@@ -945,7 +805,7 @@ class ForecastTaskCollectorMutationGapsTest {
                     new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of()))));
         }
         when(briefingService.getCachedBriefing()).thenReturn(new DailyBriefingResponse(
-                null, null, days, null, null, false, List.of(), List.of()));
+                null, null, days, null, null, false, List.of()));
         when(locationService.findAllEnabled()).thenReturn(enabledLocations);
         Map<String, WeatherExtractionResult> weather = new HashMap<>();
         for (LocationEntity l : prefetched) {
@@ -999,9 +859,9 @@ class ForecastTaskCollectorMutationGapsTest {
                         stability, "stub", 0));
     }
 
-    private void triagePass(LocationEntity l, LocalDate date, boolean tide, BluebellExposure scoreExposure) {
+    private void triagePass(LocationEntity l, LocalDate date, boolean tide) {
         stub(CollectorTriageStubs.triageOf(forecastService, l, date, TargetType.SUNRISE,
-                EvaluationModel.SONNET), preEval(l, date, tide, scoreExposure, false));
+                EvaluationModel.SONNET), preEval(l, date, tide, false));
     }
 
     private void triageStandDown(LocationEntity l, LocalDate date, String reason) {
@@ -1015,7 +875,7 @@ class ForecastTaskCollectorMutationGapsTest {
     }
 
     private ForecastPreEvalResult preEval(LocationEntity l, LocalDate date, boolean tide,
-            BluebellExposure scoreExposure, boolean triaged) {
+            boolean triaged) {
         LocalDateTime eventTime = date.atTime(5, 30);
         TestAtmosphericData builder = TestAtmosphericData.builder()
                 .locationName(l.getName())
@@ -1026,10 +886,6 @@ class ForecastTaskCollectorMutationGapsTest {
                     eventTime.plusHours(8), BigDecimal.valueOf(0.5), false,
                     eventTime.plusHours(2), eventTime.plusHours(8), null, null, null, null));
         }
-        if (scoreExposure != null) {
-            builder.bluebellConditionScore(new BluebellConditionScore(
-                    7, true, true, true, false, false, true, scoreExposure, "Bright still light."));
-        }
         AtmosphericData data = builder.build();
         int daysAhead = (int) java.time.temporal.ChronoUnit.DAYS.between(today, date);
         return new ForecastPreEvalResult(triaged, triaged ? "cloud" : null, null, data, l, date,
@@ -1038,7 +894,7 @@ class ForecastTaskCollectorMutationGapsTest {
     }
 
     private ForecastPreEvalResult preEvalAt(LocationEntity l, LocalDate date, int daysAhead) {
-        ForecastPreEvalResult base = preEval(l, date, false, null, false);
+        ForecastPreEvalResult base = preEval(l, date, false, false);
         return new ForecastPreEvalResult(false, null, null, base.atmosphericData(), l, date,
                 TargetType.SUNRISE, base.eventTime(), 60, daysAhead, EvaluationModel.HAIKU, Set.of(), "k",
                 new OpenMeteoForecastResponse());

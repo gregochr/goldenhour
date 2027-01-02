@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.exception.RegionStateConflictException;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.DrivePoint;
 import com.gregochr.goldenhour.model.ParkingSpot;
+import com.gregochr.goldenhour.model.PlaceSeason;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.RegionRepository;
@@ -19,6 +20,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Manages the persisted set of forecast locations.
@@ -44,6 +47,8 @@ public class LocationService {
     private final UserDriveTimeWriter userDriveTimeWriter;
     private final RegionDriveTimeWriter regionDriveTimeWriter;
     private final ParkingSpotService parkingSpotService;
+    private final PlaceSeasonService placeSeasonService;
+    private final SeasonCalendar seasonCalendar;
 
     /**
      * Constructs a {@code LocationService}.
@@ -59,6 +64,8 @@ public class LocationService {
      * @param userDriveTimeWriter   discards every user's drive time to a location whose coordinates moved
      * @param regionDriveTimeWriter discards every region base's drive time to a moved location
      * @param parkingSpotService    reads and writes a location's other parking spots
+     * @param placeSeasonService    checks and writes which seasons a location has
+     * @param seasonCalendar        told when a location is added or switched, which changes the served seasons
      */
     public LocationService(LocationRepository locationRepository,
                            RegionRepository regionRepository,
@@ -69,7 +76,11 @@ public class LocationService {
                            ServedBriefingEpoch servedEpoch,
                            UserDriveTimeWriter userDriveTimeWriter,
                            RegionDriveTimeWriter regionDriveTimeWriter,
-                           ParkingSpotService parkingSpotService) {
+                           ParkingSpotService parkingSpotService,
+                           PlaceSeasonService placeSeasonService,
+                           SeasonCalendar seasonCalendar) {
+        this.placeSeasonService = placeSeasonService;
+        this.seasonCalendar = seasonCalendar;
         this.parkingSpotService = parkingSpotService;
         this.userDriveTimeWriter = userDriveTimeWriter;
         this.regionDriveTimeWriter = regionDriveTimeWriter;
@@ -154,9 +165,12 @@ public class LocationService {
         List<ParkingSpot> spots = request.parkingSpots() == null
                 ? List.of() : ParkingSpot.parseList(request.parkingSpots());
         ParkingSpot.requireFits(spots, request.lat(), request.lon(), drivePoint);
-        LocationEntity saved = locationRepository.save(
-                LocationFields.newLocationEntity(request, name, types, region, drivePoint));
+        Highlights highlights = resolveHighlights(request.seasons(), request.knownFor());
+        LocationEntity entity = LocationFields.newLocationEntity(request, name, types, region, drivePoint);
+        entity.setKnownFor(highlights.knownFor());
+        LocationEntity saved = locationRepository.save(entity);
         servedEpoch.bump();
+        writeSeasons(saved, highlights);
         if (!spots.isEmpty()) {
             parkingSpotService.replace(saved.getId(), spots);
         }
@@ -231,6 +245,7 @@ public class LocationService {
             drivePointChange.next().requireWithinRangeOf(location.getLat(), location.getLon());
         }
         List<ParkingSpot> newSpots = resolveParkingSpots(location, request, previous, drivePointChange);
+        Highlights highlights = resolveHighlights(request.seasons(), request.knownFor());
 
         boolean coordinatesMoved = Double.compare(previous.lat(), location.getLat()) != 0
                 || Double.compare(previous.lon(), location.getLon()) != 0;
@@ -240,12 +255,44 @@ public class LocationService {
         if (newSpots != null) {
             parkingSpotService.replace(saved.getId(), newSpots);
         }
+        writeSeasons(saved, highlights);
+        if (request.knownFor() != null) {
+            writeKnownFor(saved, highlights.knownFor());
+        }
         propagateUpdate(saved, request, previous, regionChanged, drivePointChange);
 
         LOG.info("Updated location '{}' — type={}, solar={}, tide={}",
                 saved.getName(), saved.getLocationType(), saved.getSolarEventType(),
                 saved.getTideType());
         return saved;
+    }
+
+    /**
+     * A request's seasons and "known for", checked before anything is written.
+     *
+     * @param seasons  note by season id, or null when the request names no seasons
+     * @param knownFor the words to store, or null for none
+     */
+    private record Highlights(Map<Long, String> seasons, String knownFor) {
+    }
+
+    private Highlights resolveHighlights(List<PlaceSeason> seasons, String knownFor) {
+        return new Highlights(seasons == null ? null : placeSeasonService.resolve(seasons),
+                LocationFields.cleanKnownFor(knownFor));
+    }
+
+    private void writeSeasons(LocationEntity saved, Highlights highlights) {
+        if (highlights.seasons() != null) {
+            placeSeasonService.replace(saved.getId(), highlights.seasons());
+        }
+    }
+
+    /** {@code known_for} is {@code updatable = false}: written here and onto the managed copy, never by save. */
+    private void writeKnownFor(LocationEntity saved, String knownFor) {
+        if (!Objects.equals(saved.getKnownFor(), knownFor)) {
+            locationRepository.updateKnownFor(saved.getId(), knownFor);
+            saved.setKnownFor(knownFor);
+        }
     }
 
     /**
@@ -489,7 +536,7 @@ public class LocationService {
      * <p>Runs on two conditions, which are different problems with the same fix:
      * <ul>
      *   <li><b>The cell is absent.</b> Every location inserted by raw SQL arrives this way —
-     *       V84's sixteen bluebell sites, V138's ten Heritage Coast entries, V143's Penshaw
+     *       V84's sixteen sites, V138's ten Heritage Coast entries, V143's Penshaw
      *       Monument. {@code gridLat}/{@code gridLng} are written only by {@link #addLocation},
      *       from the enrichment the admin Add-location form runs client-side, so a migration
      *       cannot populate them and nothing else ever did. Such a location is skipped by
@@ -561,6 +608,8 @@ public class LocationService {
         boolean reEnabled = enabled && !saved.isEnabled();
         locationRepository.updateEnabled(saved.getId(), enabled);
         servedEpoch.bump();
+        // Which seasons have an enabled place may have changed.
+        seasonCalendar.invalidate();
         saved.setEnabled(enabled);
         if (reEnabled) {
             bumpDriveTargetChangedAt(saved);
@@ -627,6 +676,8 @@ public class LocationService {
             }
         }
         servedEpoch.bump();
+        // A re-enabled place may bring its season back.
+        seasonCalendar.invalidate();
         locationRepository.clearFailureState(saved.getId());
         saved.setConsecutiveFailures(0);
         saved.setDisabledReason(null);

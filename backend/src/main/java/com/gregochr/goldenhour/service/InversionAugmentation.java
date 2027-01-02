@@ -58,7 +58,7 @@ final class InversionAugmentation {
      * @return a new {@link AtmosphericData} with inversion score populated where applicable
      */
     AtmosphericData score(AtmosphericData base, Integer elevationMetres, boolean overlooksWater) {
-        if (!eligible(elevationMetres, overlooksWater)) {
+        if (!InversionScoreCalculator.isEligible(elevationMetres, overlooksWater)) {
             return base;
         }
         warnIfNoVerticalProfile(base);
@@ -72,12 +72,6 @@ final class InversionAugmentation {
         InversionV2Result scored = v2.withCaps(decided.caps()).withStorage(old, decided.stored(), true);
         logInversionV2(base, scored);
         return base.withInversionScore(decided.stored()).withInversionV2(scored);
-    }
-
-    private static boolean eligible(Integer elevationMetres, boolean overlooksWater) {
-        return elevationMetres != null
-                && elevationMetres >= InversionScoreCalculator.MIN_ELEVATION_METRES
-                && overlooksWater;
     }
 
     /** Stores the old calculator's score alone (no v2 reading), or leaves {@code base} when it cannot score. */

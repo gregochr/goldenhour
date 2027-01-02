@@ -2,6 +2,9 @@ package com.gregochr.goldenhour.model;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * How well past forecasts' cloud claims matched the cloud that was actually analysed.
@@ -82,6 +85,10 @@ import java.util.List;
  * @param capSeparation   the same measure for {@code vetoUncapped} minus {@code vetoCapped}.
  *                        Positive means the veto only tracks reality below the 200 km cap — the
  *                        D7 signature.
+ * @param blendUsed       the rows whose forecast low cloud was the four-model blend's; they are in no
+ *                        other bucket above, though {@code verifiedCount} includes them
+ * @param blendUsedByDaysAhead the same blended rows split by days ahead, nearest first; a day with none
+ *                        is left out
  */
 public record CloudVerificationReport(
         LocalDate from,
@@ -98,7 +105,52 @@ public record CloudVerificationReport(
         List<CloudVerificationBucket> byTriageCut,
         List<CloudVerificationBucket> byPromptable,
         Double vetoSeparation,
-        Double capSeparation) {
+        Double capSeparation,
+        CloudVerificationBucket blendUsed,
+        List<BlendDay> blendUsedByDaysAhead) {
+
+    /**
+     * The blended rows of one forecast horizon.
+     *
+     * @param daysAhead    days from the forecast to the event
+     * @param overall      all of that day's blended rows
+     * @param vetoFired    those where both veto triggers fired
+     * @param vetoNotFired those where they did not
+     * @param vetoUncapped veto-fired rows with the upwind sample below the 200 km cap
+     * @param vetoCapped   veto-fired rows with the upwind sample at the cap
+     */
+    public record BlendDay(int daysAhead, CloudVerificationBucket overall, CloudVerificationBucket vetoFired,
+            CloudVerificationBucket vetoNotFired, CloudVerificationBucket vetoUncapped,
+            CloudVerificationBucket vetoCapped) {
+
+        /**
+         * Splits blended rows by days ahead, nearest first, each day cut as the veto is. Rows with no
+         * horizon are left out.
+         *
+         * @param blended the rows that used the blend
+         * @return one entry per day that has rows
+         */
+        public static List<BlendDay> split(List<CloudVerificationPair> blended) {
+            Map<Integer, List<CloudVerificationPair>> byDay = blended.stream()
+                    .filter(p -> p.daysAhead() != null)
+                    .collect(Collectors.groupingBy(CloudVerificationPair::daysAhead, TreeMap::new,
+                            Collectors.toList()));
+            return byDay.entrySet().stream().map(day -> of(day.getKey(), day.getValue())).toList();
+        }
+
+        private static BlendDay of(int daysAhead, List<CloudVerificationPair> pairs) {
+            List<CloudVerificationPair> fired = pairs.stream().filter(CloudVerificationPair::vetoFired).toList();
+            return new BlendDay(daysAhead,
+                    CloudVerificationBucket.of("ALL", pairs),
+                    CloudVerificationBucket.of("VETO_FIRED", fired),
+                    CloudVerificationBucket.of("VETO_NOT_FIRED",
+                            pairs.stream().filter(p -> !p.vetoFired()).toList()),
+                    CloudVerificationBucket.of("VETO_UNCAPPED",
+                            fired.stream().filter(p -> !p.upwindCapped()).toList()),
+                    CloudVerificationBucket.of("VETO_CAPPED",
+                            fired.stream().filter(CloudVerificationPair::upwindCapped).toList()));
+        }
+    }
 
     /**
      * Compact constructor — defensive copies to satisfy SpotBugs EI_EXPOSE_REP.
@@ -118,6 +170,8 @@ public record CloudVerificationReport(
      * @param byPromptable    all-three-triage-rules veto, blocked and blanket metrics
      * @param vetoSeparation  fired-minus-not-fired observed cloud
      * @param capSeparation   uncapped-minus-capped observed cloud
+     * @param blendUsed       metrics for the rows that used the low-cloud blend
+     * @param blendUsedByDaysAhead the blended rows by days ahead
      */
     public CloudVerificationReport {
         byWindSunAngle = byWindSunAngle == null ? List.of() : List.copyOf(byWindSunAngle);
@@ -125,5 +179,6 @@ public record CloudVerificationReport(
         byCorridor = byCorridor == null ? List.of() : List.copyOf(byCorridor);
         byTriageCut = byTriageCut == null ? List.of() : List.copyOf(byTriageCut);
         byPromptable = byPromptable == null ? List.of() : List.copyOf(byPromptable);
+        blendUsedByDaysAhead = blendUsedByDaysAhead == null ? List.of() : List.copyOf(blendUsedByDaysAhead);
     }
 }

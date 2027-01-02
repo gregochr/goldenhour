@@ -65,7 +65,7 @@ export function DeskRow({ entry, feed }) {
         aria-controls={DETAIL_PANEL_ID}
         onClick={() => feed.select(entry.id)}
       >
-        <FamilyTile family={entry.family} type={entry.type} level={entry.warning?.level} />
+        <FamilyTile family={entry.family} type={entry.type} level={entry.warning?.level} icon={entry.seasonIcon} />
         <span className="wf-cu-main" data-testid="coming-up-main">
           {watched && (
             <>
@@ -142,7 +142,7 @@ export function DetailPanel({ entry, feed }) {
       data-entry-id={entry.id}
     >
       <header className="wf-cu-dhead">
-        <FamilyTile family={entry.family} type={entry.type} level={entry.warning?.level} size="lg" />
+        <FamilyTile family={entry.family} type={entry.type} level={entry.warning?.level} size="lg" icon={entry.seasonIcon} />
         <div className="wf-cu-dhead-text">
           <h3 id={titleId} tabIndex={-1} className="wf-cu-dtitle" data-testid="further-ahead-detail-title">{entry.title}</h3>
           <p className="wf-cu-dsub"><RowDate rail={entry.rail} /></p>
@@ -171,8 +171,8 @@ export function DetailPanel({ entry, feed }) {
             onShowOnMap={feed.onShowOnMap}
             outsideLine={outsideLine}
             watchedKeys={watchedKeys}
-            // Pinned as the reader's own pick first: Watch this date can graduate the entry to a lane (a run stays listed) or move the
-            // first-watched default, and the panel must stay on what the reader is looking at.
+            // Pinned as the reader's own pick first: Watch this date can take the row out of a filtered list or move
+            // the first-watched default, and the panel must stay on what the reader is looking at.
             onWatchChange={() => {
               feed.select(entry.id);
               feed.oweFocus({ watchedEntryId: entry.id });

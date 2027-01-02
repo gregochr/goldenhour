@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.LocationDto;
 import com.gregochr.goldenhour.model.LocationDtoMapper;
@@ -12,8 +13,11 @@ import com.gregochr.goldenhour.service.DriveRoutabilityGuard;
 import com.gregochr.goldenhour.service.LocationEnrichmentService;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ParkingSpotService;
+import com.gregochr.goldenhour.service.SeasonCalendar;
 import com.gregochr.goldenhour.service.SubRegionMembershipService;
+import com.gregochr.goldenhour.util.Authorities;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,6 +45,7 @@ public class LocationController {
     private final SubRegionMembershipService subRegionMembership;
     private final ParkingSpotService parkingSpotService;
     private final DriveRoutabilityGuard routabilityGuard;
+    private final SeasonCalendar seasonCalendar;
 
     /**
      * Constructs a {@code LocationController}.
@@ -52,13 +57,16 @@ public class LocationController {
      * @param parkingSpotService        reads every location's other parking spots for the roster, in one query
      * @param routabilityGuard          refuses (422) a create, move or clear that leaves no road route, before the
      *                                  service's transaction opens
+     * @param seasonCalendar            reads every location's seasons for the roster
      */
     public LocationController(LocationService locationService,
             LocationEnrichmentService locationEnrichmentService,
             LocationDtoMapper locationDtoMapper,
             SubRegionMembershipService subRegionMembership,
             ParkingSpotService parkingSpotService,
-            DriveRoutabilityGuard routabilityGuard) {
+            DriveRoutabilityGuard routabilityGuard,
+            SeasonCalendar seasonCalendar) {
+        this.seasonCalendar = seasonCalendar;
         this.locationService = locationService;
         this.locationEnrichmentService = locationEnrichmentService;
         this.locationDtoMapper = locationDtoMapper;
@@ -69,15 +77,23 @@ public class LocationController {
 
     /**
      * Returns all persisted locations ordered alphabetically by name, each labelled with its sub-region
-     * ({@code subRegionId} / {@code subRegionName}, null when it has none). Role-free facts, so the body
-     * stays ETag-safe.
+     * ({@code subRegionId} / {@code subRegionName}, null when it has none).
      *
+     * <p>Role-shaped, not personal: a caller not positively PRO_USER or ADMIN gets each place without its
+     * highlights ({@link LocationDto#withoutHighlights()}). The ETag is hashed from the shaped body, so the two
+     * variants never share a validator.
+     *
+     * @param auth the caller; null or any other role is treated as Lite
      * @return list of location DTOs
      */
     @GetMapping
-    public List<LocationDto> getLocations() {
-        return locationDtoMapper.toDtoList(locationService.findAll(),
-                subRegionMembership.subRegionsByLocation(), parkingSpotService.byLocation());
+    public List<LocationDto> getLocations(Authentication auth) {
+        List<LocationDto> locations = locationDtoMapper.toDtoList(locationService.findAll(),
+                subRegionMembership.subRegionsByLocation(), parkingSpotService.byLocation(),
+                seasonCalendar.byLocation());
+        boolean pro = Authorities.hasRole(auth, UserRole.PRO_USER)
+                || Authorities.hasRole(auth, UserRole.ADMIN);
+        return pro ? locations : locations.stream().map(LocationDto::withoutHighlights).toList();
     }
 
     /**

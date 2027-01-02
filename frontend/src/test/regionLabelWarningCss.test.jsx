@@ -117,7 +117,7 @@ describe('no fade reaches a region label (plan 17.4 item 7)', () => {
       label.setAttribute('data-warn', 'true');
       label.setAttribute('data-ask', 'fade');
       label.innerHTML = '<span class="wf-maplab-region-name">N</span><span class="wf-maplab-region-warns">'
-        + '<span class="wf-maplab-region-warn"><span class="wf-maplab-region-chip" data-level="YELLOW">Yellow rain</span>'
+        + '<span class="wf-maplab-region-warn"><span class="wf-maplab-region-chip" data-level="YELLOW">Warning: rain</span>'
         + '<span class="wf-maplab-region-count">9 of 31 places</span></span></span>';
       layer.appendChild(label);
       pane.appendChild(layer);

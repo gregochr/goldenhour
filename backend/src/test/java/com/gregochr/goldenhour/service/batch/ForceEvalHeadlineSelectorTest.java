@@ -61,7 +61,7 @@ class ForceEvalHeadlineSelectorTest {
 
     private static DailyBriefingResponse briefing(BriefingDay... days) {
         return new DailyBriefingResponse(null, null, List.of(days), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     private static String key(String name, int daysAhead, TargetType type) {

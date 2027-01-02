@@ -1,23 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import {
-  isFarSpot, isUnroutableDropped, reachIsMeasured, verdictScopeShort, verdictScopeSpoken,
+  FAR_DRIVE_MINUTES, isFarSpot, isUnroutableDropped, reachIsMeasured, verdictScopeShort, verdictScopeSpoken,
   verdictScopeText,
 } from '../utils/reachLens.js';
 
-describe('isFarSpot — an unset default limit marks nothing', () => {
-  it('is false for a null or undefined default limit however long the drive', () => {
-    expect(isFarSpot(70, null)).toBe(false);
-    expect(isFarSpot(70, undefined)).toBe(false);
+describe('isFarSpot', () => {
+  it('is false for an unknown drive time', () => {
+    expect(isFarSpot(null)).toBe(false);
+    expect(isFarSpot(undefined)).toBe(false);
   });
 
-  it('is false for an unknown drive time, even beside a negative limit', () => {
-    expect(isFarSpot(null, -1)).toBe(false);
-    expect(isFarSpot(undefined, -1)).toBe(false);
-  });
-
-  it('is strict at the boundary', () => {
-    expect(isFarSpot(60, 60)).toBe(false);
-    expect(isFarSpot(61, 60)).toBe(true);
+  it('is strict at FAR_DRIVE_MINUTES', () => {
+    expect(FAR_DRIVE_MINUTES).toBe(90);
+    expect(isFarSpot(90)).toBe(false);
+    expect(isFarSpot(91)).toBe(true);
   });
 });
 

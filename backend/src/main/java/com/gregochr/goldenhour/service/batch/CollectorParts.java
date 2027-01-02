@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.batch;
 
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.service.BriefingEvaluationService;
 import com.gregochr.goldenhour.service.BriefingService;
 import com.gregochr.goldenhour.service.EvaluationViewService;
@@ -48,7 +47,6 @@ final class CollectorParts {
      * @param minPrefetchSuccessRatio   minimum prefetch ratio to proceed (scheduled path)
      * @param forceEvalCap              max force-evaluated headline candidates per cycle
      * @param clock                     clock supplying "now" and (via London) "today"
-     * @param bluebellSeason            the configured bluebell season window
      * @param recentForecastCache       handed to the weather prefetcher so the briefing can reuse its fetch
      * @param recentCloudCache          handed to the weather prefetcher so the briefing can reuse its cloud cells
      * @param recentAirQualityCache     handed to the weather prefetcher so a cycle can reuse held air quality
@@ -59,7 +57,7 @@ final class CollectorParts {
             ModelSelectionService modelSelectionService, OpenMeteoService openMeteoService,
             SolarService solarService, FreshnessResolver freshnessResolver,
             StabilitySnapshotProvider stabilitySnapshotProvider, TravelDayService travelDayService,
-            double minPrefetchSuccessRatio, int forceEvalCap, Clock clock, SeasonalWindow bluebellSeason,
+            double minPrefetchSuccessRatio, int forceEvalCap, Clock clock,
             RecentForecastCache recentForecastCache, RecentCloudCache recentCloudCache,
             RecentAirQualityCache recentAirQualityCache) {
         this.prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, recentForecastCache,
@@ -73,7 +71,7 @@ final class CollectorParts {
         BatchTriageSupport triageSupport = new BatchTriageSupport(forecastService, prefetcher);
         PrefetchStage prefetchStage = new PrefetchStage(prefetcher, minPrefetchSuccessRatio);
         ScheduledPassDeps passDeps = new ScheduledPassDeps(triageSupport, forecastService,
-                gridCellStabilityService, forceEvalHeadlineSelector, forceEvalCap, clock, bluebellSeason,
+                gridCellStabilityService, forceEvalHeadlineSelector, forceEvalCap, clock,
                 locationService, evaluationViewService);
         this.scheduled = new ScheduledBatchCollector(briefingService, modelSelectionService,
                 candidateCollector, prefetchStage, passDeps);

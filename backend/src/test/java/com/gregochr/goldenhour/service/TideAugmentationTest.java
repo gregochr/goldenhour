@@ -137,8 +137,8 @@ class TideAugmentationTest {
                 "Test surge");
     }
 
-    private void stubSurge(String lunar, double range, double highTide) {
-        when(surgeService.augment(985.5, 14.5, 65.0, COASTAL, lunar, range, highTide))
+    private void stubSurge(boolean bigWater, double range, double highTide) {
+        when(surgeService.augment(985.5, 14.5, 65.0, COASTAL, bigWater, range, highTide))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(breakdown(), 3.95, 5.15));
     }
 
@@ -315,7 +315,7 @@ class TideAugmentationTest {
     @DisplayName("surge reads the slot nearest the high tide and passes the exact figures to the surge service")
     void surgeUsesTheHighTideSlot() {
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
-        stubSurge("REGULAR_TIDE", 4.8 - 1.2, 4.8);
+        stubSurge(false, 4.8 - 1.2, 4.8);
 
         AtmosphericData result = tide.withStormSurge(coastalBase(), COASTAL, 1L, "Craster", fullForecast());
 
@@ -330,7 +330,7 @@ class TideAugmentationTest {
     @DisplayName("a missing next low height counts as zero in the astronomical range")
     void missingLowHeightCountsAsZero() {
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
-        stubSurge("REGULAR_TIDE", 4.8, 4.8);
+        stubSurge(false, 4.8, 4.8);
 
         AtmosphericData result = tide.withStormSurge(withTide(new BigDecimal("4.80"), null, HIGH), COASTAL, 1L,
                 "Craster", fullForecast());
@@ -339,22 +339,22 @@ class TideAugmentationTest {
     }
 
     @Test
-    @DisplayName("above P95 is a KING_TIDE")
-    void aboveP95IsKing() {
+    @DisplayName("above P95 is big water")
+    void aboveP95IsBigWater() {
         when(tideService.getTideStats(1L))
                 .thenReturn(Optional.of(stats(new BigDecimal("4.70"), new BigDecimal("4.40"))));
-        stubSurge("KING_TIDE", 4.8 - 1.2, 4.8);
+        stubSurge(true, 4.8 - 1.2, 4.8);
 
         assertThat(tide.withStormSurge(coastalBase(), COASTAL, 1L, "Craster", fullForecast()).surge())
                 .isEqualTo(breakdown());
     }
 
     @Test
-    @DisplayName("not above P95 but above the spring threshold is a SPRING_TIDE")
-    void aboveSpringOnlyIsSpring() {
+    @DisplayName("not above P95 but above the spring threshold is big water")
+    void aboveSpringOnlyIsBigWater() {
         when(tideService.getTideStats(1L))
                 .thenReturn(Optional.of(stats(new BigDecimal("4.90"), new BigDecimal("4.40"))));
-        stubSurge("SPRING_TIDE", 4.8 - 1.2, 4.8);
+        stubSurge(true, 4.8 - 1.2, 4.8);
 
         assertThat(tide.withStormSurge(coastalBase(), COASTAL, 1L, "Craster", fullForecast()).surge())
                 .isEqualTo(breakdown());
@@ -364,28 +364,28 @@ class TideAugmentationTest {
     @DisplayName("a null P95 falls through to the spring threshold")
     void nullP95FallsThroughToSpring() {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats(null, new BigDecimal("4.40"))));
-        stubSurge("SPRING_TIDE", 4.8 - 1.2, 4.8);
+        stubSurge(true, 4.8 - 1.2, 4.8);
 
         assertThat(tide.withStormSurge(coastalBase(), COASTAL, 1L, "Craster", fullForecast()).surge())
                 .isEqualTo(breakdown());
     }
 
     @Test
-    @DisplayName("null P95 and null spring threshold is a REGULAR_TIDE")
-    void nullThresholdsAreRegular() {
+    @DisplayName("null P95 and null spring threshold is not big water")
+    void nullThresholdsAreNotBigWater() {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats(null, null)));
-        stubSurge("REGULAR_TIDE", 4.8 - 1.2, 4.8);
+        stubSurge(false, 4.8 - 1.2, 4.8);
 
         assertThat(tide.withStormSurge(coastalBase(), COASTAL, 1L, "Craster", fullForecast()).surge())
                 .isEqualTo(breakdown());
     }
 
     @Test
-    @DisplayName("a height equal to P95 or to the spring threshold is not above it: REGULAR_TIDE")
-    void heightEqualToThresholdsIsRegular() {
+    @DisplayName("a height equal to P95 or to the spring threshold is not above it: not big water")
+    void heightEqualToThresholdsIsNotBigWater() {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats(new BigDecimal("4.80"),
                 new BigDecimal("4.80"))));
-        stubSurge("REGULAR_TIDE", 4.8 - 1.2, 4.8);
+        stubSurge(false, 4.8 - 1.2, 4.8);
 
         assertThat(tide.withStormSurge(coastalBase(), COASTAL, 1L, "Craster", fullForecast()).surge())
                 .isEqualTo(breakdown());
@@ -395,7 +395,7 @@ class TideAugmentationTest {
     @DisplayName("a failure in the surge service is logged as a warning and the data is returned unchanged")
     void surgeFailureReturnsBase() {
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
-        when(surgeService.augment(985.5, 14.5, 65.0, COASTAL, "REGULAR_TIDE", 4.8 - 1.2, 4.8))
+        when(surgeService.augment(985.5, 14.5, 65.0, COASTAL, false, 4.8 - 1.2, 4.8))
                 .thenThrow(new IllegalStateException("boom"));
         AtmosphericData base = coastalBase();
 

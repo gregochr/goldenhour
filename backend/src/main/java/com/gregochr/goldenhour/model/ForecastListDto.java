@@ -13,7 +13,7 @@ import java.util.List;
  * <p>The map's {@code GET /api/forecast} returns hundreds of these (every enabled location × the
  * date window). It carries only what the map's rating filters, the heat field, azimuth lines,
  * date grouping, and comfort rows actually read — the ~40 heavier popup-only fields (atmospherics, directional
- * cloud, tide/surge/inversion detail, bluebell, the full Claude {@code summary} text, …) are fetched
+ * cloud, tide/surge/inversion detail, the full Claude {@code summary} text, …) are fetched
  * lazily per location via {@code GET /api/forecast/{id}} when a popup opens. Slimming this list
  * dramatically shrinks the payload, its serialization cost, and the frontend's localStorage cache
  * footprint at 200+ locations.

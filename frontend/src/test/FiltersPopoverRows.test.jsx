@@ -10,6 +10,10 @@ import { mockOpenGuide } from './guideContextMock.js';
 
 beforeEach(() => mockOpenGuide.mockClear());
 
+/** An invented season, so the chips are proven from the served list alone. */
+const BELL_DAYS = { code: 'BELLDAYS', label: 'Bell days', icon: 'bell' };
+const BELL_KEY = 'season:BELLDAYS';
+
 const popover = (overrides) => <FiltersPopover {...appProps(overrides)} />;
 const show = (overrides) => render(popover(overrides));
 const row = (name) => rows().find((entry) => entry.row === name)?.buttons;
@@ -52,7 +56,8 @@ const EVERY_ROW = [
   `          span [aria-hidden=true] ["🌳"]`,
   `        button.wf-filters-chip-btn [data-testid=location-type-filter-WATERFALL type=button] [" ","Waterfall"]`,
   `          span [aria-hidden=true] ["💦"]`,
-  `        button.wf-filters-chip-btn [data-testid=location-type-filter-BLUEBELL type=button] ["🌸 Bluebell"]`,
+  `        button.wf-filters-chip-btn [data-testid=season-filter-BELLDAYS type=button aria-pressed=false] ["Bell days"]`,
+  `          svg.wf-season-ic [aria-hidden=true]`,
   `    div.wf-filters-row`,
   `      span.wf-filters-key ["Drive time"]`,
   `      div.wf-seg [data-testid=drive-time-filter-group role=group aria-label=Maximum drive time]`,
@@ -88,7 +93,7 @@ const EVERY_ROW = [
 const everyRow = () => ({
   role: 'ADMIN',
   showAdminRow: true,
-  seasonalFeatures: ['BLUEBELL'],
+  seasons: [BELL_DAYS],
   activeCount: 2,
   picksScope: { view: 'picks', onSelect: vi.fn() },
   doorLens: { text: 'Showing 4 spots', onClear: vi.fn() },
@@ -148,17 +153,17 @@ describe('FiltersPopover — rows by role and state', () => {
     ['PRO_USER', {}],
     ['ADMIN', { showAdminRow: true }],
   ])('draws %s its own buttons', (role, extra) => {
-    show({ role, seasonalFeatures: ['BLUEBELL'], ...extra });
+    show({ role, seasons: [BELL_DAYS], ...extra });
     const lite = role === 'LITE_USER';
     const admin = role === 'ADMIN';
 
     expect(row('Drive time').filter((b) => b.startsWith('drive-time'))).toEqual(DRIVE_TIME_TIERS.map(([value, label]) =>
       `drive-time-filter-${value}|${label}|${value === 0}|${lite ? 'disabled' : 'enabled'}|${value === 0 ? 'on' : 'off'}`));
-    expect(row('Subject').find((b) => b.startsWith('location-type-filter-BLUEBELL'))).toBe(`location-type-filter-BLUEBELL|🌸 Bluebell|-|${lite ? 'disabled' : 'enabled'}|off`);
+    expect(row('Subject').find((b) => b.startsWith('season-filter-BELLDAYS'))).toBe(`season-filter-BELLDAYS|Bell days|false|${lite ? 'disabled' : 'enabled'}|off`);
     expect(screen.queryByTestId('star-filter-unrated') !== null).toBe(admin);
     expect(screen.queryByTestId('star-filter-standdown')).toBeNull();
     expect(screen.queryByTestId('drive-time-filter-upsell')?.textContent).toBe(lite ? 'Pro' : undefined);
-    expect(screen.queryByTestId('guide-why-bluebell') !== null).toBe(lite);
+    expect(screen.queryByTestId('guide-why-season') !== null).toBe(lite);
     expect(screen.queryByTestId('guide-why-drive') !== null).toBe(lite);
   });
 
@@ -219,26 +224,26 @@ describe('FiltersPopover — rows by role and state', () => {
     expect(button.disabled).toBe(empty);
   });
 
-  it('marks a chosen subject, Bluebell and dark sky on', () => {
-    show({ seasonalFeatures: ['BLUEBELL'], activeTypeFilters: new Set(['SEASCAPE', 'BLUEBELL']), darkSkyFilter: true });
+  it('marks a chosen subject, season and dark sky on', () => {
+    show({ seasons: [BELL_DAYS], activeTypeFilters: new Set(['SEASCAPE', BELL_KEY]), darkSkyFilter: true });
 
     expect(row('Subject').filter((b) => b.endsWith('|on')).map((b) => b.split('|')[0])).toEqual([
-      'location-type-filter-SEASCAPE', 'location-type-filter-BLUEBELL',
+      'location-type-filter-SEASCAPE', 'season-filter-BELLDAYS',
     ]);
     expect(screen.getByTestId('dark-sky-filter-toggle').className).toBe(
       'wf-filters-chip-btn wf-filters-chip-btn--dark on',
     );
   });
 
-  it('keeps a locked Bluebell chip off and marked disabled even when the type is active', () => {
-    show({ role: 'LITE_USER', seasonalFeatures: ['BLUEBELL'], activeTypeFilters: new Set(['BLUEBELL']) });
+  it('keeps a locked season chip off and marked disabled even when the type is active', () => {
+    show({ role: 'LITE_USER', seasons: [BELL_DAYS], activeTypeFilters: new Set([BELL_KEY]) });
 
-    expect(screen.getByTestId('location-type-filter-BLUEBELL').className).toBe('wf-filters-chip-btn on disabled');
+    expect(screen.getByTestId('season-filter-BELLDAYS').className).toBe('wf-filters-chip-btn on disabled');
   });
 
   it.each([['aurora', { isAuroraMode: true }], ['astro', { isAstroMode: true }]])(
     'drops Subject and Sky on an %s night and keeps the other rows', (_name, mode) => {
-      show({ ...mode, seasonalFeatures: ['BLUEBELL'], role: 'LITE_USER', driveLocked: true });
+      show({ ...mode, seasons: [BELL_DAYS], role: 'LITE_USER', driveLocked: true });
 
       expect(rows().map((r) => r.row)).toEqual(['Minimum rating', 'Drive time', 'Scope', 'wf-filters-foot']);
     },
@@ -310,7 +315,7 @@ describe('FiltersPopover — what each control calls', () => {
     [1, 4].forEach((floor) => press(`star-filter-${floor}`));
     press('star-filter-unrated');
     press('location-type-filter-WOODLAND');
-    press('location-type-filter-BLUEBELL');
+    press('season-filter-BELLDAYS');
     [0, 150].forEach((value) => press(`drive-time-filter-${value}`));
     press('dark-sky-filter-toggle');
     press('wf-filters-scope-picks');
@@ -322,7 +327,7 @@ describe('FiltersPopover — what each control calls', () => {
 
     expect(props.onSelectMinStars.mock.calls).toEqual([[1], [4]]);
     expect(props.onToggleUnrated).toHaveBeenCalledTimes(1);
-    expect(props.onToggleType.mock.calls).toEqual([['WOODLAND'], ['BLUEBELL']]);
+    expect(props.onToggleType.mock.calls).toEqual([['WOODLAND'], [BELL_KEY]]);
     expect(props.onSelectDriveTime.mock.calls).toEqual([[0], [150]]);
     expect(props.onToggleDarkSky).toHaveBeenCalledTimes(1);
     expect(onSelect.mock.calls).toEqual([['picks'], ['all']]);
@@ -360,11 +365,11 @@ describe('FiltersPopover — what each control calls', () => {
     expect(lens.seen).toBe('a');
   });
 
-  it('calls a locked Bluebell chip nothing, however it is pressed', () => {
-    const props = appProps({ role: 'LITE_USER', seasonalFeatures: ['BLUEBELL'] });
+  it('calls a locked season chip nothing, however it is pressed', () => {
+    const props = appProps({ role: 'LITE_USER', seasons: [BELL_DAYS] });
     render(<FiltersPopover {...props} />);
 
-    press('location-type-filter-BLUEBELL');
+    press('season-filter-BELLDAYS');
 
     expect(props.onToggleType).not.toHaveBeenCalled();
   });
@@ -396,7 +401,7 @@ describe('FiltersPopover — the nodes that survive a change', () => {
       picksScope: { view: null, onSelect: vi.fn() },
       doorLens: { text: 'x', onClear: vi.fn() },
       showAdminRow: true,
-      seasonalFeatures: ['BLUEBELL'],
+      seasons: [BELL_DAYS],
     }));
 
     snapshot().forEach((node, i) => expect(node).toBe(before[i]));

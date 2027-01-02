@@ -346,48 +346,35 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
     });
 
-    it('closeShellLayers closes the lens popovers too (Fell F5d), and no history entry is written to open one', () => {
-      const before = window.history.length;
+    const sheet = () => screen.queryByRole('dialog', { name: 'Drive and rating' });
+    const openSheet = () => fireEvent.click(screen.getByTestId('window-first-lens-filters'));
+
+    it('closeShellLayers closes the lens sheet too', () => {
       renderShell({}, {});
-      fireEvent.click(screen.getByTestId('window-first-lens-floors-trigger'));
-      expect(screen.getByTestId('window-first-lens-floors')).toBeInTheDocument();
-      expect(window.history.length).toBe(before);
+      openSheet();
+      expect(sheet()).not.toBeNull();
       fireEvent.click(screen.getByTestId('further-ahead-jump'));
-      expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
-      fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-      expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId('further-ahead-jump'));
-      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+      expect(sheet()).toBeNull();
     });
 
-    it('opening the ☰ menu, the light popover or Find closes an open lens popover (the masthead is above its catcher)', () => {
+    it('refuses Find over the sheet, by key as by button: it is a dialog of the shell', () => {
       renderShell({ light: LIGHT }, {});
-      const open = () => fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
-      open();
-      expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
-      openMenu();
-      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
-      expect(screen.getByTestId('masthead-menu')).toBeInTheDocument();
-      fireEvent.keyDown(screen.getByTestId('masthead-menu'), { key: 'Escape' });
-      open();
-      fireEvent.click(screen.getByTestId('masthead-light-button'));
-      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
-      expect(screen.getByTestId('masthead-light-popover')).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId('masthead-light-catcher'));
-      open();
-      fireEvent.click(screen.getByTestId('window-first-search'));
-      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+      openSheet();
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(screen.queryByTestId('plan-search-panel')).toBeNull();
+      expect(screen.getByTestId('window-first-search')).toHaveAttribute('tabindex', '-1');
+      expect(sheet()).not.toBeNull();
     });
 
-    it('does not reopen a lens popover after a width round-trip', () => {
+    it('does not reopen the sheet after a width round-trip', () => {
       const { rerender } = renderShell({}, {});
-      fireEvent.click(screen.getByTestId('window-first-lens-floors-trigger'));
-      expect(screen.getByTestId('window-first-lens-floors')).toBeInTheDocument();
+      openSheet();
+      expect(sheet()).not.toBeNull();
       mockIsMobile = false;
       rerender(<WindowFirstShell {...{ onOpenSettings: vi.fn(), onSignOut: vi.fn(), onShowOnMap: vi.fn(), locations: [], registerOpenMap: registerMapDoor }} />);
       mockIsMobile = true;
       rerender(<WindowFirstShell {...{ onOpenSettings: vi.fn(), onSignOut: vi.fn(), onShowOnMap: vi.fn(), locations: [], registerOpenMap: registerMapDoor }} />);
-      expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
+      expect(sheet()).toBeNull();
     });
 
     it('"Times for another place ›" opens Find', async () => {

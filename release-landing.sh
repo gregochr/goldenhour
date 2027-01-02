@@ -85,7 +85,7 @@ list_referenced_raw() {
     local sha="$1" f dir
     {
         for f in $(git ls-tree --name-only "$sha" landing/ | sed 's#^landing/##' | grep '\.html$' || true); do
-            git show "$sha:landing/$f" | grep -oE '(src|href)="[^"]*"' | sed -E 's/^(src|href)="//; s/"$//'
+            git show "$sha:landing/$f" | grep -oE '(src|srcset|href)="[^"]*"' | sed -E 's/^(src|srcset|href)="//; s/"$//'
         done
         git show "$sha:landing/photocast.css" | grep -oE 'url\([^)]*\)' | sed -E "s/^url\(//; s/\)\$//; s/[\"']//g"
     } | sed -E 's/[#?].*$//; s#^\./##' \
@@ -97,8 +97,8 @@ list_referenced_raw() {
                  | grep -E '\.html$|(^|/)guide\.css$' || true); do
         dir="${f%/*}"
         {
-            git show "$sha:landing/$f" | grep -oE '(src|href)="[^"]*"|url\([^)]*\)' \
-                | sed -E 's/^(src|href)="//; s/"$//; s/^url\(//; s/\)$//; s/["'"'"']//g'
+            git show "$sha:landing/$f" | grep -oE '(src|srcset|href)="[^"]*"|url\([^)]*\)' \
+                | sed -E 's/^(src|srcset|href)="//; s/"$//; s/^url\(//; s/\)$//; s/["'"'"']//g'
         } | sed -E 's/[#?].*$//; s#^\./##' \
           | grep -vE '^$|^https?:|^//|^mailto:|^tel:|^data:|^/' \
           | awk -v d="$dir" '{ p = d "/" $0

@@ -16,7 +16,7 @@ import java.util.Optional;
  * What the "Coming up" classes all read from an {@link AlmanacEvent}: the event types, its dates, the
  * date labels and the few rows and meta edits shared between them.
  *
- * <p>The type-string constants duplicate literals owned by the seven {@code AlmanacSource}
+ * <p>The type-string constants duplicate literals owned by the {@code AlmanacSource}
  * implementations (their own constants are package-private to a sibling package, and the plan's
  * sources stay untouched).
  */
@@ -31,6 +31,7 @@ final class EventFacts {
     static final String TYPE_NLC_SEASON = "nlc-season";
     static final String TYPE_ECLIPSE = "eclipse";
     static final String TYPE_LUNAR_ECLIPSE = "lunar-eclipse";
+    static final String TYPE_SEASON = "season";
 
     static final DateTimeFormatter DATE_LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.UK);
     static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("EEE d", Locale.UK);

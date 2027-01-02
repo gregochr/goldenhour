@@ -57,6 +57,11 @@ import java.time.LocalDateTime;
  * @param forecastRunAt         when the forecast ran, or {@code null} when unknown; the report
  *                              reads it to tell pairs rated before the near-term 60% triage line
  *                              from pairs the line stood down
+ * @param blendRescue           whether the low-cloud blend would have rescued the slot, or {@code null}
+ * @param metSolarLowCloud      today's solar-horizon low cloud where the blend was recorded, or
+ *                              {@code null}
+ * @param blendUsed             whether the row's sun-side low cloud was the blend's, or {@code null}
+ *                              on a row that does not say
  */
 public record CloudVerificationPair(
         String locationName,
@@ -81,7 +86,62 @@ public record CloudVerificationPair(
         Integer observedFarLow,
         BigDecimal precipitationMm,
         Integer visibilityMetres,
-        LocalDateTime forecastRunAt) {
+        LocalDateTime forecastRunAt,
+        Boolean blendRescue,
+        Integer metSolarLowCloud,
+        Boolean blendUsed) {
+
+    /**
+     * Creates a pair for a row with no low-cloud blend recorded.
+     *
+     * @param locationName          the location
+     * @param targetDate            date of the solar event
+     * @param targetType            SUNRISE or SUNSET
+     * @param daysAhead             forecast horizon
+     * @param rating                the rating given
+     * @param forecastGapLow        predicted coned solar-horizon low cloud (%)
+     * @param observedGapLow        analysed low cloud at the solar horizon (%)
+     * @param forecastCanvasMid     predicted mid cloud overhead (%)
+     * @param forecastCanvasHigh    predicted high cloud overhead (%)
+     * @param observedCanvasMid     analysed mid cloud overhead (%)
+     * @param observedCanvasHigh    analysed high cloud overhead (%)
+     * @param solarTrendBuilding    whether the [BUILDING] trigger fired
+     * @param upwindCurrentLowCloud current low cloud at the upwind point (%)
+     * @param upwindDistanceKm      how far upwind the sample was taken
+     * @param windDirection         wind-from bearing in degrees
+     * @param azimuthDeg            solar azimuth in degrees
+     * @param forecastFarLow        predicted low cloud at the far-solar point (%)
+     * @param observedGapLowMin     lowest analysed low cloud across the cone (%)
+     * @param observedGapLowMax     highest analysed low cloud across the cone (%)
+     * @param observedFarLow        analysed low cloud at the far-solar point (%)
+     * @param precipitationMm       forecast precipitation (mm)
+     * @param visibilityMetres      forecast visibility (m)
+     * @param forecastRunAt         when the forecast was run
+     */
+    public CloudVerificationPair(String locationName, LocalDate targetDate, TargetType targetType,
+            Integer daysAhead, Integer rating, Integer forecastGapLow, Integer observedGapLow,
+            Integer forecastCanvasMid, Integer forecastCanvasHigh, Integer observedCanvasMid,
+            Integer observedCanvasHigh, Boolean solarTrendBuilding, Integer upwindCurrentLowCloud,
+            Integer upwindDistanceKm, Integer windDirection, Integer azimuthDeg,
+            Integer forecastFarLow, Integer observedGapLowMin, Integer observedGapLowMax,
+            Integer observedFarLow, BigDecimal precipitationMm, Integer visibilityMetres,
+            LocalDateTime forecastRunAt) {
+        this(locationName, targetDate, targetType, daysAhead, rating, forecastGapLow,
+                observedGapLow, forecastCanvasMid, forecastCanvasHigh, observedCanvasMid,
+                observedCanvasHigh, solarTrendBuilding, upwindCurrentLowCloud, upwindDistanceKm,
+                windDirection, azimuthDeg, forecastFarLow, observedGapLowMin, observedGapLowMax,
+                observedFarLow, precipitationMm, visibilityMetres, forecastRunAt, null, null, null);
+    }
+
+    /**
+     * Whether this row's forecast figures are the blend's and not today's
+     * ({@link LowCloudBlendRecord#usedBlend}).
+     *
+     * @return true for a row whose figures are the blend's
+     */
+    public boolean usedBlend() {
+        return LowCloudBlendRecord.usedBlend(blendUsed, blendRescue, forecastGapLow, metSolarLowCloud);
+    }
 
     /**
      * Creates a pair with no forecast run time, which the report reads as pre-60%-line history.

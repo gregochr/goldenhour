@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useMemo, useRef, useStat
 import PropTypes from 'prop-types';
 import { getWarnings } from '../api/warningsApi.js';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.js';
-import { DEFAULT_ATTRIBUTION, DEFAULT_MET_OFFICE_URL, orderWarnings } from '../utils/warnings.js';
+import { defaultAttribution, DEFAULT_MET_OFFICE_URL, orderWarnings } from '../utils/warnings.js';
 
 /**
  * How often the provider asks while the page is visible. The licence wants a new or cancelled warning on screen
@@ -28,7 +28,10 @@ export const NO_WARNINGS = Object.freeze({
   lastCheckedAt: null,
   warnings: Object.freeze([]),
   metOfficeUrl: DEFAULT_MET_OFFICE_URL,
-  attribution: DEFAULT_ATTRIBUTION,
+  // A getter: the year is read when the line is used, never at module load.
+  get attribution() {
+    return defaultAttribution();
+  },
   // True while the newest request failed and no later reply has landed (an initial failure included).
   lastAttemptFailed: false,
   // Whether the provider has had ANY reply yet (an `enabled: false` one included). Before the first reply a list that is
@@ -122,7 +125,7 @@ export function WarningsProvider({ children }) {
         : (response.lastCheckedAt ?? null),
       warnings,
       metOfficeUrl: response.metOfficeUrl || DEFAULT_MET_OFFICE_URL,
-      attribution: response.attribution || DEFAULT_ATTRIBUTION,
+      attribution: response.attribution || defaultAttribution(),
       lastAttemptFailed,
       answered: true,
       refresh,

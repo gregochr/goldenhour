@@ -81,6 +81,7 @@ function panel(props = {}) {
       event={SUNSET_EVENT}
       rating={4}
       ratingKnown
+      walkMinutes={null}
       {...props}
     />
   );
@@ -392,10 +393,17 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
   /** Leaflet's contract: `panBy(offset)` moves the VIEW by `offset`, so the point lands at `point - offset`. */
   const landed = (point, call) => ({ x: point.x - call[0][0], y: point.y - call[0][1] });
 
+  /** The toast as it declares itself, with the stylesheet's resting offset (jsdom loads no `map.css`). */
+  function toastNode() {
+    const node = document.createElement('div');
+    node.setAttribute('data-map-obstacle', 'toast');
+    node.style.setProperty('--wf-toast-rest-right', '54px');
+    return node;
+  }
+
   /** A right-hand control (the scored toast, the one left after Fell F5f): the stylesheet rests it 54px from the map's right edge, plus the panel; its rect is a live box. */
   function addTopRight(live) {
-    const tr = document.createElement('div');
-    tr.setAttribute('data-testid', 'photocast-scored-legend');
+    const tr = toastNode();
     currentMap.container.parentElement.appendChild(tr);
     vi.spyOn(tr, 'getBoundingClientRect').mockReturnValue(live);
     return tr;
@@ -625,8 +633,7 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     });
 
     it('takes the scored-locations toast at its 54px resting offset: resting x 362..562', async () => {
-      const toast = document.createElement('div');
-      toast.setAttribute('data-testid', 'photocast-scored-legend');
+      const toast = toastNode();
       currentMap.container.parentElement.appendChild(toast);
       vi.spyOn(toast, 'getBoundingClientRect').mockReturnValue({
         left: 100, right: 300, top: 500, bottom: 530, width: 200, height: 30,
@@ -717,5 +724,12 @@ describe('MapPlacePanel — topics by place', () => {
     const topics = screen.getByTestId('map-callout-topics');
     expect(topics).toHaveTextContent('Meteor peak');
     expect(within(topics).queryByText(/Fresh snow/) != null).toBe(hasSnow);
+  });
+});
+
+describe('MapPlacePanel as a map obstacle', () => {
+  it('declares itself: it is full height down the map, and would hide a label', async () => {
+    await mount();
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-map-obstacle', 'box');
   });
 });

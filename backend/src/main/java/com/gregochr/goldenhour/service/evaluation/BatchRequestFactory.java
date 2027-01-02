@@ -36,7 +36,6 @@ public class BatchRequestFactory {
 
     private final PromptBuilder inlandBuilder;
     private final CoastalPromptBuilder coastalBuilder;
-    private final BluebellPromptBuilder bluebellBuilder;
     private final WoodlandPromptBuilder woodlandBuilder;
     private final BatchCachePrimerProperties primerProperties;
     private final PrimerMessageIds primerMessageIds;
@@ -47,14 +46,12 @@ public class BatchRequestFactory {
      *
      * @param inlandBuilder    builder for inland (non-tidal) locations
      * @param coastalBuilder   builder for coastal (tidal) locations
-     * @param bluebellBuilder  builder for the dedicated bluebell-conditions prompt
      * @param woodlandBuilder  builder for the year-round woodland-conditions prompt
      */
     public BatchRequestFactory(PromptBuilder inlandBuilder,
             CoastalPromptBuilder coastalBuilder,
-            BluebellPromptBuilder bluebellBuilder,
             WoodlandPromptBuilder woodlandBuilder) {
-        this(inlandBuilder, coastalBuilder, bluebellBuilder, woodlandBuilder,
+        this(inlandBuilder, coastalBuilder, woodlandBuilder,
                 new BatchCachePrimerProperties(), new PrimerMessageIds());
     }
 
@@ -63,7 +60,6 @@ public class BatchRequestFactory {
      *
      * @param inlandBuilder     builder for inland (non-tidal) locations
      * @param coastalBuilder    builder for coastal (tidal) locations
-     * @param bluebellBuilder   builder for the dedicated bluebell-conditions prompt
      * @param woodlandBuilder   builder for the year-round woodland-conditions prompt
      * @param primerProperties  whether the primer and the requests it warms carry cache diagnostics
      * @param primerMessageIds  the current cycle's primer message ids, by cache prefix
@@ -71,13 +67,11 @@ public class BatchRequestFactory {
     @Autowired
     public BatchRequestFactory(@Qualifier("promptBuilder") PromptBuilder inlandBuilder,
             CoastalPromptBuilder coastalBuilder,
-            BluebellPromptBuilder bluebellBuilder,
             WoodlandPromptBuilder woodlandBuilder,
             BatchCachePrimerProperties primerProperties,
             PrimerMessageIds primerMessageIds) {
         this.inlandBuilder = inlandBuilder;
         this.coastalBuilder = coastalBuilder;
-        this.bluebellBuilder = bluebellBuilder;
         this.woodlandBuilder = woodlandBuilder;
         this.primerProperties = primerProperties;
         this.primerMessageIds = primerMessageIds;
@@ -102,24 +96,20 @@ public class BatchRequestFactory {
      * config counts toward the cached prefix. {@code SystemPromptCacheabilityTest} is the offline
      * character guard for this.
      *
-     * <p>The bluebell and woodland variants below carry the same {@code cache_control} block, and
+     * <p>The woodland variant below carries the same {@code cache_control} block, and
      * whether it does anything <b>depends on the horizon, because it decides the model</b>.
      * {@code ForecastTaskCollector} builds those tasks with the same {@code decision.model()} as
      * the sky path, so T+0/T+1 runs them on {@code BATCH_NEAR_TERM} — Sonnet by default (V92),
      * floor <b>1,024 tokens</b> — and T+2/T+3 on Haiku's 4,096.
      *
-     * <p>So: <b>inert on the far-term (Haiku) path</b>, where both prompts sit far below 4,096.
-     * Both were measured with {@code messages.count_tokens} on 2026-10-04: woodland is
-     * <b>1,190 tokens</b> (4,770 characters; 1,416 with the output config) and bluebell <b>968</b>
-     * (3,847 characters; 1,194 with the output config). Against Sonnet's 1,024 floor woodland
-     * clears it and <b>does cache</b>; bluebell is 56 tokens <em>under</em> it on the system text
-     * alone and over it only if the output config counts toward the cached prefix, which has not
-     * been established — treat bluebell's caching as unproven either way. (Counts are for Haiku's
-     * tokenizer; Sonnet's can differ slightly.)
+     * <p>So: <b>inert on the far-term (Haiku) path</b>, where the prompt sits far below 4,096.
+     * Measured with {@code messages.count_tokens} on 2026-10-04, woodland is <b>1,190 tokens</b>
+     * (4,770 characters; 1,416 with the output config). Against Sonnet's 1,024 floor it clears it
+     * and <b>does cache</b>. (Counts are for Haiku's tokenizer; Sonnet's can differ slightly.)
      *
-     * <p>Left as-is deliberately. Padding them past 4,096 tokens to win the far-term path would
-     * cost more input than caching could recover, and the blocks are free where they do nothing.
-     * <b>Do not remove them as dead weight</b> — on the near-term path at least one is live.
+     * <p>Left as-is deliberately. Padding it past 4,096 tokens to win the far-term path would
+     * cost more input than caching could recover, and the block is free where it does nothing.
+     * <b>Do not remove it as dead weight</b> — on the near-term path it is live.
      *
      * @param customId  the Anthropic custom ID (produced via {@link CustomIdFactory})
      * @param model     the evaluation model to invoke
@@ -303,57 +293,16 @@ public class BatchRequestFactory {
     }
 
     /**
-     * Builds a batch request for a single bluebell-conditions evaluation task.
-     *
-     * <p>Uses the standalone {@link BluebellPromptBuilder} (its own system prompt and output
-     * schema), not the colour {@link PromptBuilder}. The bluebell mini-batch is submitted as a
-     * homogeneous batch so its ~bluebell system prompt caches across every request, mirroring
-     * the coastal/inland homogeneity of the colour buckets.
-     *
-     * @param customId  the Anthropic custom ID (produced via {@link CustomIdFactory#forBluebell})
-     * @param model     the evaluation model to invoke
-     * @param data      the atmospheric data (must carry a bluebell condition score)
-     * @param maxTokens Anthropic {@code maxTokens} for this request
-     * @return a fully formed batch request ready for submission
-     */
-    public BatchCreateParams.Request buildBluebellRequest(
-            String customId,
-            EvaluationModel model,
-            AtmosphericData data,
-            int maxTokens) {
-        Objects.requireNonNull(customId, "customId");
-        Objects.requireNonNull(model, "model");
-        Objects.requireNonNull(data, "data");
-
-        return BatchCreateParams.Request.builder()
-                .customId(customId)
-                .params(ModelRequestSupport.withThinkingSetting(
-                        BatchCreateParams.Request.Params.builder()
-                        .model(model.getModelId())
-                        .maxTokens(maxTokens)
-                        .systemOfTextBlockParams(List.of(
-                                TextBlockParam.builder()
-                                        .text(bluebellBuilder.getSystemPrompt())
-                                        .cacheControl(CacheControlEphemeral.builder().build())
-                                        .build()))
-                        .outputConfig(ModelRequestSupport.withEffort(
-                                bluebellBuilder.buildOutputConfig(), model))
-                        .addUserMessage(bluebellBuilder.buildUserMessage(data)), model)
-                        .build())
-                .build();
-    }
-
-    /**
      * Builds a batch request for a single woodland-conditions evaluation task.
      *
      * <p>Uses the standalone {@link WoodlandPromptBuilder}. Woodland tasks form their own
-     * homogeneous bucket for the same reason bluebell does — the system prompt only caches
-     * across requests that share it, so interleaving woodland with sky or bluebell requests in
+     * homogeneous bucket because the system prompt only caches
+     * across requests that share it, so interleaving woodland with sky requests in
      * one batch would cost a cache miss on every boundary.
      *
-     * <p>Unlike the bluebell request this has no precondition on {@code data}: the woodland
-     * builder derives its deterministic hint from the atmospheric data it is handed, so there is
-     * no augmentor step a caller can forget.
+     * <p>There is no precondition on {@code data}: the woodland builder derives its deterministic
+     * hint from the atmospheric data it is handed, so there is no augmentor step a caller can
+     * forget.
      *
      * @param customId  the Anthropic custom ID (produced via {@link CustomIdFactory#forWoodland})
      * @param model     the evaluation model to invoke

@@ -2,6 +2,7 @@ import { buildSpread } from './windowFirstSpread.js';
 import { standoutLead } from './verdictWords.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { departureWithDay } from './locationSheet.js';
+import { journeyFrom } from './leaveBy.js';
 import { STATE_WORD } from './windowFirstRows.js';
 import { VERDICT_LABEL } from './windowFirstCards.js';
 import { restLineFor, topicsAllowRestLine } from './restLine.js';
@@ -231,17 +232,19 @@ function reachActed(card) {
  * @param {object} [options]
  * @param {boolean} [options.words] {@code speaksWords} of the window the rating is said for: the Map's header also
  *        says this line for a window that has passed, which keeps its stars
+ * @param {boolean} [options.placeOnly] This week's card only: the line is marked {@code named} and speaks the place
+ *        with no rating, so its word can never contradict the card's verdict. The map keeps its words
  * @returns {?{rating: ?number, label: ?string, value: string, muted: boolean, title: ?string,
  *          tideGood: boolean, tideState: ?string, spoken: string}} what to draw and what to say; null where
  *          the row is omitted (a shaped reader whose empty pool may not be spoken for)
  */
-export function bestReachLine(card, topics, { words = true } = {}) {
+export function bestReachLine(card, topics, { words = true, placeOnly = false } = {}) {
   const best = card?.bestReach ?? null;
-  if (best) return servedBestLine(best, words);
+  if (best) return servedBestLine(best, words, placeOnly);
   // ⚠️ Tested BEFORE the fall-throughs below: a withheld pool HAS rated spots (the outlier and
   // maybe more), so `empty` is false and `verdictBeyondReach` could otherwise answer, and the card
   // would print "not scored yet" over a pool the guard deliberately declined to name. The title
-  // takes the same reach rule as everywhere: "within reach" only where a drive time exists.
+  // takes the same reach rule as everywhere: "within reach" only where a drive tier acted.
   if (card?.bestReachWithheld === true) return withheldLine(card);
   // A body shaped by the reader's sub-regions (S5b-1): the pool holds only the places inside them, so an empty
   // one is the picks' doing, never "nothing in reach" or "nothing to show", and "not scored yet" is true only of
@@ -258,20 +261,22 @@ const GOOD_WATER = 'good water here';
 
 /** When to leave for the best place, with the day word where that is not the UK day of the light; else null. */
 function leaveWords(best) {
-  const departure = departureWithDay(best.solarEventTime, best.driveMinutes, best.walkMinutes);
+  const departure = departureWithDay(best.solarEventTime, journeyFrom(best));
   if (!departure) return null;
   return departure.dayWord ? `${departure.time} (${departure.dayWord})` : departure.time;
 }
 
 /**
- * How the best place and its rating open what is said of it. It starts with what the row prints: "Standout: Bamburgh"
- * for a Standout, else the place.
+ * How the best place opens what is said of it. It starts with what the row prints: "Standout: Bamburgh" for a
+ * Standout, else the place.
  *
  * @param {string} name the place
  * @param {{standout: boolean, word: ?string, spoken: string}} face its rating's {@code ratingFace}
+ * @param {boolean} placeOnly whether to name the place with no rating
  * @returns {string}
  */
-function bestSpokenLead(name, face) {
+function bestSpokenLead(name, face, placeOnly) {
+  if (placeOnly) return `${face.standout ? 'standout' : 'best'} place ${name}`;
   return face.standout ? `${standoutLead(name)}, ${face.word}` : `best ${name}, ${face.spoken}`;
 }
 
@@ -280,9 +285,10 @@ function bestSpokenLead(name, face) {
  *
  * @param {object} best the card's {@code bestReach}
  * @param {boolean} words whether its rating is said in words
+ * @param {boolean} placeOnly whether the place is named with no rating ({@link bestReachLine})
  * @returns {object} the line
  */
-function servedBestLine(best, words) {
+function servedBestLine(best, words, placeOnly) {
   const drive = formatDriveDuration(best.driveMinutes);
   const leave = leaveWords(best);
   // Only the parts that exist: a user with no postcode has no drive and no leave time, and a
@@ -312,6 +318,8 @@ function servedBestLine(best, words) {
     rating: best.rating,
     // The card prints the Standout ahead of the name; a lower word is said only, the card's own word being above.
     standout: face.standout,
+    // True only on a This week card: the row leads the place with "Best:".
+    named: placeOnly,
     label: null,
     // The place's id, read only by the bookmark mark for a bookmarked place; never a ranking input.
     locationId: best.locationId ?? null,
@@ -335,7 +343,7 @@ function servedBestLine(best, words) {
     // the ONLY route the glyph's claim has to a screen reader. It now names the matched water
     // (tide-window-plan.md §4 #21), mirroring `mapTideFit.tideAccessibleClause`'s own match
     // wording, rather than the state-blind "the tide is right here" it used to read.
-    spoken: [bestSpokenLead(best.locationName, face), ...spokenRest].join(', '),
+    spoken: [bestSpokenLead(best.locationName, face, placeOnly), ...spokenRest].join(', '),
     spokenRest,
   };
 }
@@ -347,7 +355,8 @@ function servedBestLine(best, words) {
  * @returns {object} the line
  */
 function withheldLine(card) {
-  const where = card.reachMeasured ? 'within reach is well above every place around it'
+  const acted = Boolean(card.reachMeasured) && card.reachLimitMinutes != null;
+  const where = acted ? 'within reach is well above every place around it'
     : 'here is well above every place around it';
   return {
     rating: null,
@@ -360,7 +369,7 @@ function withheldLine(card) {
     // Begins with the visible label's own word (WCAG 2.5.3). The reason rides here too: the
     // `title` above reaches a pointer only, and "no clear pick" with no why is a dead end for
     // everyone else.
-    spoken: `Best, no clear pick: ${card.reachMeasured
+    spoken: `Best, no clear pick: ${acted
       ? 'the top rating within reach is well above the places around it'
       : 'the top rating here is well above the places around it'}`,
   };

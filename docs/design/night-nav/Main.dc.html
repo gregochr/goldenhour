@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night navigation: review of proposals A to H</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>body{margin:0} p,h2,h3,ul{margin:0} ul{padding-left:18px} li{margin-bottom:4px}
+.v{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800;margin-right:8px}
+.ok{background:#DDEFE3;color:#1D5A33}.ch{background:#FBE7C6;color:#6B4206}.no{background:#F6D5CC;color:#7A2410}</style>
+</helmet>
+<div style="width: 1280px; min-height: 1360px; box-sizing: border-box; padding: 56px 64px; background: #F2F5F8; color: #132030; font-family: Figtree, system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <p style="font-size: 13px; font-weight: 600; color: #445366">PhotoCast · Map · night navigation · review against main @ 124aec50 and the 31 Dec recording</p>
+    <h1 style="margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -0.01em">Two rhythms, one switch: Sun and Night</h1>
+    <p style="font-size: 16px; line-height: 1.55; color: #445366; max-width: 1080px">Sunrise and sunset happen every day; nights worth shooting don't. Today one arrow sequence mixes the two, so its rhythm changes from day to day. I agree with the core of the brief: give each rhythm its own arrows. But three findings in the code change the details.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <h3 style="font-size: 15px; font-weight: 800">Astro is scored two nights ahead</h3>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">The astro refresh job scores tonight and tomorrow night, every afternoon. So Sunday's night gets its score on Saturday afternoon. The recording shows only tonight's astro window, although tomorrow night should be scored; worth checking why. <b>Decided: score four nights.</b></p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <h3 style="font-size: 15px; font-weight: 800">The deep red is the astro scale, not a stray colour</h3>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">Any clear, moonless night scores 5 across whole regions (night-words plan). On the light base that is the key's last stop, so the map turns solid coral. On the dark base the same score is pale gold, which reads as "good" without shouting. The real problem: a dark-sky map rarely tells places apart.</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <h3 style="font-size: 15px; font-weight: 800">H reverses a decision from 28 Dec</h3>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">The night-words plan (N3) says a night has no header best, region panel or List, "and gains none". Proposal H adds them. I think H is right, because comparing nights needs a best place, but it's your call to reverse N3.</p>
+    </div>
+  </div>
+
+  <h2 style="font-size: 22px; font-weight: 800; margin-top: 6px">Verdicts</h2>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ok">Agree</span>A · Arrows step sunrise and sunset only</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">The rhythm never changes, so scenario 1 (before bed) is one tap. On its own A hides night, which is why it only works with C: astro photographers get a Night mode with arrows of its own.</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ok">Agree</span>B · Astro and aurora become one Night</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">They answer one question, "where should I be tonight?", over the same hours. Keeping two maps is what put an aurora step between tonight's sunset and tomorrow's sunrise. They still need two heats, though (see D).</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ch">Change</span>C · Use a two-way Sun | Night switch</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">Three segments suggest three sequences when there are two, and they offer a choice ("Sunset") the arrows already make. Use Sun | Night. It takes the place of the pill's kind chip (Sunrise / Astro / Aurora), so the header gains no control.</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ch">Change</span>D · Aurora is the night's other map, not a layer</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">Two heats on one map can't both be read. On a night with aurora forecast, Night shows two chips, Aurora | Dark sky, and opens on Aurora; otherwise there is no chip. Meteors need dark, clear sky, so a meteor night is the dark-sky map plus a named line: agree with the badge.</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ch">Change</span>E · Name the event; a dot isn't enough</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">A dot says "something" and relies on colour. The Night segment reads "Night · Aurora" or "Night · Meteors", with the icon, and its accessible name says "aurora forecast tonight". One event at most: aurora before meteors before noctilucent cloud.</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ok">Agree</span>F · Aurora and Meteors cards open Night on their date</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">Aurora opens on the Aurora map; Meteors opens on Dark sky with the shower line. With no score yet, the card still lands on that night, which says so (G) and keeps the shower's facts.</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ch">Change</span>G · Honest empty nights, but only the four This week nights</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">An empty night that says when it will be scored beats a missing one: it explains why, and a card can land there. But past the four nights This week covers, empty steps are noise. Night stops at the fourth night.</p>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <p style="font-size: 16px; font-weight: 800"><span class="v ok">Agree</span>H · Night uses the dark map, with verdict, best place and List</p>
+      <p style="font-size: 13.5px; line-height: 1.5; color: #2B3A4C">The verdict colours already exist for the dark theme (slate to amber to pale gold), so they read on the dark base. Aurora keeps its greens (night-words N2). <b>Decided:</b> reverse N3; ties broken by darkest sky.</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1360}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

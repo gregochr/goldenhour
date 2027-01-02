@@ -113,17 +113,18 @@ describe('the warning lane', () => {
   it('draws one lane over the columns the warning covers, with the level word and the Updated label', async () => {
     await mount(response([SNOW]));
     const lane = screen.getByTestId('wf-warning-lane');
-    expect(lane).toHaveTextContent('Amber Warning of snow');
+    expect(lane).toHaveTextContent('Amber Warning: snow');
     expect(within(lane).getByTestId('wf-warning-lane-updated')).toBeInTheDocument();
     const item = lane.closest('li');
     expect(item.style.getPropertyValue('--ls')).toBe('1');
     expect(item.style.getPropertyValue('--le')).toBe('3');
   });
 
-  it('draws separate lanes per warning, most severe on the top row', async () => {
-    await mount(response([WIND, SNOW]));
+  it('draws separate lanes per warning above the cards, most severe on the top row', async () => {
+    const flood = { ...SNOW, warningId: 'flood', level: 'RED', weatherTypes: ['RAIN'] };
+    await mount(response([SNOW, flood]));
     const items = screen.getAllByTestId('wf-warning-lane-item');
-    expect(items.map((li) => li.querySelector('[data-testid="wf-warning-lane"]').dataset.level)).toEqual(['AMBER', 'YELLOW']);
+    expect(items.map((li) => li.querySelector('[data-testid="wf-warning-lane"]').dataset.level)).toEqual(['RED', 'AMBER']);
     expect(items.map((li) => li.style.getPropertyValue('--lr'))).toEqual(['1', '2']);
   });
 
@@ -164,7 +165,7 @@ describe('the warning lane', () => {
   it('takes a warning the briefing already named on the window', async () => {
     const named = CARDS.map((c) => (c.key === `${TODAY}:SUNSET` ? { ...c, warningIds: ['snow'], placeIds: [] } : c));
     await mount(response([SNOW]), { cards: named });
-    expect(within(cardFor(`${TODAY}:SUNSET`)).getByTestId('wf-heat-warning')).toHaveTextContent('Amber snow');
+    expect(within(cardFor(`${TODAY}:SUNSET`)).getByTestId('wf-heat-warning')).toHaveTextContent('Warning: snow');
   });
 
   it('drops the lane and the marker when the poll no longer holds the warning', async () => {
@@ -200,11 +201,86 @@ describe('the warning lane', () => {
   });
 });
 
+/** The lane of one level, wherever the strip drew it. */
+const laneOf = (level) => screen.getAllByTestId('wf-warning-lane').find((el) => el.dataset.level === level);
+const follows = (first, second) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+const TIDE = {
+  type: 'SPRING_TIDE', label: 'Spring tide', date: TOMORROW, eventType: null, regions: [],
+  glance: { weather: false, value: '4.8 m', badge: 'PEAK' },
+};
+
+describe('Yellow warnings under the cards', () => {
+  it('leads the day block with the Yellow lane, under its label and before the topics', async () => {
+    await mount(response([WIND]), { hotTopics: [TIDE] });
+    const block = screen.getByTestId('wf-glance-lanes');
+    expect(screen.queryByTestId('wf-warning-lanes')).toBeNull();
+    const items = [...block.children];
+    expect(within(items[0]).getByTestId('wf-warning-lane').dataset.level).toBe('YELLOW');
+    expect(within(items[1]).getByTestId('wf-glance-lane')).toHaveTextContent('Spring tide');
+    expect(follows(screen.getAllByTestId('wf-heat-card').at(-1), block)).toBe(true);
+    expect(screen.getAllByTestId('wf-lane-label')).toHaveLength(1);
+  });
+
+  it('keeps Amber above the cards while the same day\'s Yellow sits below, with one credit in each place', async () => {
+    await mount(response([WIND, SNOW]));
+    const amber = laneOf('AMBER');
+    const yellow = laneOf('YELLOW');
+    const cards = screen.getAllByTestId('wf-heat-card');
+    expect(follows(amber, cards[0])).toBe(true);
+    expect(follows(cards.at(-1), yellow)).toBe(true);
+    expect(within(screen.getByTestId('wf-warning-lanes')).getAllByTestId('warning-attribution')).toHaveLength(1);
+    expect(within(screen.getByTestId('wf-glance-lanes')).getAllByTestId('warning-attribution')).toHaveLength(1);
+    expect(screen.getAllByTestId('warning-attribution')).toHaveLength(2);
+  });
+
+  it('draws the label and the block for a day with only a Yellow warning, and nothing above the cards', async () => {
+    await mount(response([WIND]));
+    expect(screen.getByTestId('wf-lane-label')).toHaveTextContent('Also tomorrow');
+    expect(within(screen.getByTestId('wf-glance-lanes')).getByTestId('wf-warning-lane')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-warning-lanes')).toBeNull();
+    expect(screen.queryByTestId('warning-footer')).toBeNull();
+    expect(screen.getAllByTestId('warning-attribution')).toHaveLength(1);
+  });
+
+  it('prints the stale line above the cards, leaving the credit to a Yellow lane below', async () => {
+    await mount(response([WIND], { stale: true }));
+    const above = screen.getByTestId('wf-warning-lanes');
+    expect(within(above).getByTestId('warning-stale')).toBeInTheDocument();
+    expect(within(above).queryByTestId('warning-attribution')).toBeNull();
+    expect(within(above).queryByTestId('wf-warning-lane')).toBeNull();
+    expect(within(screen.getByTestId('wf-glance-lanes')).getAllByTestId('warning-attribution')).toHaveLength(1);
+    expect(within(screen.getByTestId('wf-glance-lanes')).queryByTestId('warning-stale')).toBeNull();
+  });
+
+  it('keeps the stale line above the cards with an Amber lane, the credit on that lane', async () => {
+    await mount(response([SNOW], { stale: true }));
+    const above = screen.getByTestId('wf-warning-lanes');
+    expect(within(above).getByTestId('warning-stale')).toBeInTheDocument();
+    expect(within(above).getAllByTestId('warning-attribution')).toHaveLength(1);
+    expect(screen.getAllByTestId('warning-attribution')).toHaveLength(1);
+  });
+
+  it('prints the stale line with its own credit when there is no lane at all', async () => {
+    await mount(response([], { stale: true }));
+    const above = screen.getByTestId('wf-warning-lanes');
+    expect(within(above).getByTestId('warning-stale')).toBeInTheDocument();
+    expect(within(above).getAllByTestId('warning-attribution')).toHaveLength(1);
+  });
+
+  it('opens the same window from a Yellow lane under the cards', async () => {
+    const onOpenLaneOnMap = vi.fn();
+    await mount(response([WIND, SNOW]), { onOpenLaneOnMap });
+    fireEvent.click(laneOf('YELLOW'));
+    fireEvent.click(laneOf('AMBER'));
+    expect(onOpenLaneOnMap.mock.calls).toEqual([[`${TOMORROW}:SUNRISE`], [`${TODAY}:SUNSET`]]);
+  });
+});
+
 describe('the card marker', () => {
   it('is text in the level colour on exactly the covered cards, with no icon', async () => {
     await mount(response([WIND]));
     const marker = within(cardFor(`${TOMORROW}:SUNRISE`)).getByTestId('wf-heat-warning');
-    expect(marker).toHaveTextContent('Yellow wind');
+    expect(marker).toHaveTextContent('Warning: wind');
     expect(marker.className).toContain('bg-[#ffe923]');
     expect(marker.querySelector('svg, img')).toBeNull();
     expect(marker).toHaveAttribute('aria-hidden', 'true');
@@ -214,7 +290,7 @@ describe('the card marker', () => {
   it('counts the others and keeps every name in its title', async () => {
     await mount(response([WIND, SNOW]));
     const marker = within(cardFor(`${TOMORROW}:SUNRISE`)).getByTestId('wf-heat-warning');
-    expect(marker).toHaveTextContent('Amber snow+1');
+    expect(marker).toHaveTextContent('Warning: snow+1');
     expect(within(marker).getByText('+1')).toBeInTheDocument();
     expect(marker).toHaveAttribute('title', 'Amber warning of snow, updated; Yellow warning of wind');
   });
@@ -232,7 +308,7 @@ describe('the card marker', () => {
       warningId: 'p', level: 'PURPLE', weatherTypes: [], locationIds: [1], validFrom: `${TODAY}T00:00:00Z`, validTo: `${TOMORROW}T23:00:00Z`,
     })]));
     const marker = within(cardFor(`${TODAY}:SUNSET`)).getByTestId('wf-heat-warning');
-    expect(marker).toHaveTextContent('Purple warning');
+    expect(marker).toHaveTextContent(/^Warning$/);
     expect(marker.className).toContain('bg-chip');
   });
 
@@ -255,15 +331,41 @@ describe('the card marker', () => {
 });
 
 describe('the phone', () => {
-  it('draws each day\'s warning lane in its own day cell, and the stale line on the first day only', async () => {
+  it('draws each day\'s warning lane in its own day, and the stale line on the first day only', async () => {
     vi.mocked(useIsMobile).mockReturnValue(true);
     await mount(response([WIND], { stale: true }));
-    const cells = screen.getAllByTestId('wf-glance-lanes-day');
-    expect(cells).toHaveLength(2);
-    expect(within(cells[0]).getByTestId('warning-stale')).toBeInTheDocument();
-    expect(within(cells[0]).queryByTestId('wf-warning-lane')).toBeNull();
-    expect(within(cells[1]).getByTestId('wf-warning-lane')).toHaveTextContent('Yellow Warning of wind');
-    expect(within(cells[1]).queryByTestId('warning-stale')).toBeNull();
+    const above = screen.getAllByTestId('wf-warning-lanes-day');
+    expect(above).toHaveLength(1);
+    expect(within(above[0]).getByTestId('warning-stale')).toBeInTheDocument();
+    expect(within(above[0]).queryByTestId('wf-warning-lane')).toBeNull();
+    const below = screen.getAllByTestId('wf-glance-lanes-day');
+    expect(below).toHaveLength(1);
+    expect(within(below[0]).getByTestId('wf-warning-lane')).toHaveTextContent('Yellow Warning: wind');
+    expect(within(below[0]).queryByTestId('warning-stale')).toBeNull();
     expect(screen.getAllByTestId('warning-stale')).toHaveLength(1);
+    expect(screen.getAllByTestId('warning-attribution')).toHaveLength(2);
+  });
+
+  it('prints one credit on a phone\'s first day when a Yellow lane there sits beside a stale line', async () => {
+    vi.mocked(useIsMobile).mockReturnValue(true);
+    const today = { ...WIND, validFrom: `${TODAY}T00:00:00Z`, validTo: `${TODAY}T23:00:00Z` };
+    await mount(response([today], { stale: true }));
+    const day = document.querySelector(`.wf-day-body[data-date="${TODAY}"]`);
+    expect(within(day).getAllByTestId('warning-attribution')).toHaveLength(1);
+    expect(within(within(day).getByTestId('wf-warning-lanes-day')).queryByTestId('warning-attribution')).toBeNull();
+    expect(within(day).getByTestId('warning-stale')).toBeInTheDocument();
+  });
+
+  it('reads a warned day as Amber, the cards, then the label and the Yellow lane', async () => {
+    vi.mocked(useIsMobile).mockReturnValue(true);
+    await mount(response([WIND, SNOW]), { hotTopics: [TIDE] });
+    const day = document.querySelector(`.wf-day-body[data-date="${TOMORROW}"]`);
+    const above = within(day).getByTestId('wf-warning-lanes-day');
+    const cards = within(day).getAllByTestId('wf-heat-card');
+    const block = within(day).getByTestId('wf-glance-lanes-day');
+    expect(follows(above, cards[0])).toBe(true);
+    expect(follows(cards.at(-1), block)).toBe(true);
+    expect([...block.querySelectorAll('li')].map((li) => li.textContent.includes('Spring tide'))).toEqual([false, true]);
+    expect(within(block).getByTestId('wf-warning-lane').dataset.level).toBe('YELLOW');
   });
 });

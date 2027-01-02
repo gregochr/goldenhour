@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.entity.ApiCallLogEntity;
 import com.gregochr.goldenhour.entity.EvaluationModel;
@@ -1612,5 +1614,20 @@ class JobRunServiceTest {
             assertThat(captor.getValue().getNotes())
                     .isEqualTo("Disposition-only cycle — no batch submitted (all candidates cached/skipped)");
         }
+    }
+
+    @ParameterizedTest(name = "a body of {0} characters is stored as {1}")
+    @CsvSource({"16000, 16000", "16001, 16024"})
+    @DisplayName("logAnthropicApiCall cuts a kept reply at 16,000 characters and says how long it was")
+    void logAnthropicApiCall_longBody_isCut(int length, int stored) {
+        ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
+        when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
+        when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, TokenUsage.EMPTY, false))
+                .thenReturn(0L);
+
+        jobRunService.logAnthropicApiCall(1L, 250L, 200, "x".repeat(length), CallOutcome.ok(),
+                ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY), TargetEvent.NONE);
+
+        assertThat(captor.getValue().getResponseBody()).hasSize(stored).startsWith("x".repeat(16000));
     }
 }

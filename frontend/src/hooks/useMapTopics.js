@@ -47,7 +47,7 @@ export function useMapTopics({
   //   (a) the selection is applied (through `pickTopicFromDoor`, which REPLACES the set with that one type, only when the
   //       landed window carries it);
   //   (b) the reader changes the window (`selectEvRow` - the pill, the steppers, the strip's moves - or
-  //       `followWindowRow`; the aurora auto-jump does not spend, (d) covers wherever it lands);
+  //       `followWindowRow`);
   //   (c) the reader makes any topic choice (`toggleTopic`, `pickTopicFromDoor`, either Escape path clearing it);
   //   (d) the effect evaluates once the door's event is the map's event and rows exist, and the active window is
   //       NOT the door's date and event (the map landed elsewhere, or the door's row is absent): spent, no selection;
@@ -63,10 +63,10 @@ export function useMapTopics({
     if (step === 'skip') return;
     appliedTopicNonceRef.current = planHandoff.nonce;
     // A LITE reader's tide door lands the Map with NO topic selected and opens nothing (the nonce is spent).
-    if (step === 'decide' && !lockedTopicTypes.includes(planHandoff.topicType)
-      && topicChips.some((chip) => chip.type === planHandoff.topicType)) {
-      pickTopicFromDoor(planHandoff.topicType);
-    }
+    if (step !== 'decide') return;
+    // A door names a topic type; a family chip answers for each of its members (SNOW_TOPS presses Snow).
+    const chip = topicChips.find((c) => (c.members ?? [c.type]).includes(planHandoff.topicType));
+    if (chip && !lockedTopicTypes.includes(chip.type)) pickTopicFromDoor(chip.type);
     // `pickTopicFromDoor` is re-made each render; the nonce, the landed row and the chips are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.nonce, activeMapEvent, topicChips, eventType, hotTopics, topicRoster]);

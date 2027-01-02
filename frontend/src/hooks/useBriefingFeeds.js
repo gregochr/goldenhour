@@ -44,6 +44,8 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
     () => readSwrCache(briefingCacheKey, BRIEFING_CACHE_MAX_AGE_MS),
   );
   const [loading, setLoading] = useState(rawBriefing === null);
+  // Whether the first request has answered or failed: a cached briefing paints at once, so `loading` cannot say.
+  const [briefingSettled, setBriefingSettled] = useState(false);
   const [travelRanges, setTravelRanges] = useState([]);
   // The same response, kept unreduced. The score-index comment in {@code useServedScores} says why both shapes exist.
   //
@@ -168,6 +170,7 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
       // Transient — keep whatever is already on screen
     } finally {
       setLoading(false);
+      setBriefingSettled(true);
     }
   }, [briefingCacheKey]);
 
@@ -196,6 +199,6 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
   }, []);
 
   return {
-    rawBriefing, loading, travelRanges, rawScoreRows, scoresLoaded, scoresSettled,
+    rawBriefing, loading, travelRanges, rawScoreRows, scoresLoaded, scoresSettled, briefingSettled,
   };
 }

@@ -18,6 +18,7 @@ import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.aurora.AuroraOrchestrator;
 import com.gregochr.goldenhour.service.aurora.TriggerType;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationHandle;
 import com.gregochr.goldenhour.service.evaluation.EvaluationService;
@@ -71,6 +72,7 @@ public class ScheduledBatchEvaluationService {
     private final ScheduledBuckets buckets;
     private final java.time.Clock clock;
     private final BatchCachePrimer batchCachePrimer;
+    private final AuroraNightWindows nightWindows;
 
     /**
      * No-op between-steps hook for paths that do not split the submit into
@@ -104,6 +106,7 @@ public class ScheduledBatchEvaluationService {
      * @param batchCachePrimer            warms the sky prompt cache before the buckets submit;
      *                                    fail-open, never throws
      * @param pipelineRunRepository       links a report-only anchor run to its pipeline cycle
+     * @param nightWindows                the dark hours the aurora batch judges cloud over
      */
     public ScheduledBatchEvaluationService(
             ModelSelectionService modelSelectionService,
@@ -119,8 +122,10 @@ public class ScheduledBatchEvaluationService {
             JobRunService jobRunService,
             java.time.Clock clock,
             BatchCachePrimer batchCachePrimer,
-            PipelineRunRepository pipelineRunRepository) {
+            PipelineRunRepository pipelineRunRepository,
+            AuroraNightWindows nightWindows) {
         this.batchCachePrimer = batchCachePrimer;
+        this.nightWindows = nightWindows;
         this.modelSelectionService = modelSelectionService;
         this.noaaSwpcClient = noaaSwpcClient;
         this.weatherTriageService = weatherTriageService;
@@ -320,14 +325,6 @@ public class ScheduledBatchEvaluationService {
     }
 
     /**
-     * The days-ahead threshold separating near-term from far-term batches.
-     * Tasks with {@code daysAhead <= NEAR_TERM_MAX_DAYS} go to the near-term batch;
-     * tasks with {@code daysAhead > NEAR_TERM_MAX_DAYS} go to the far-term batch
-     * (subject to stability gating).
-     */
-    static final int NEAR_TERM_MAX_DAYS = 1;
-
-    /**
      * Core forecast batch logic, split into two steps around a hook. Step 1
      * (collect) delegates briefing read, weather + cloud pre-fetch, triage,
      * stability re-classification + cost-gate, and bucketing to
@@ -487,7 +484,7 @@ public class ScheduledBatchEvaluationService {
      * @param pipelineRunId  orchestrated cycle id, or {@code null}
      * @param label          the bucket's human label, for the log line
      * @param warmedPrefixes the sky cache prefixes the primer warmed, or empty for a bucket that is
-     *                       never primed (bluebell, woodland) or when nothing was warmed
+     *                       never primed (woodland) or when nothing was warmed
      * @return the real handle on success; {@link EvaluationHandle#empty()} for any failure other
      *         than {@link OrphanedBatchException}
      * @throws OrphanedBatchException when a batch was created at Anthropic but its tracking row
@@ -692,8 +689,8 @@ public class ScheduledBatchEvaluationService {
             return;
         }
 
-        WeatherTriageService.TriageResult triage =
-                OpenMeteoSource.AURORA.call(() -> weatherTriageService.triage(candidates));
+        WeatherTriageService.TriageResult triage = OpenMeteoSource.AURORA.call(
+                () -> weatherTriageService.triage(candidates, nightWindows.restOfNight(clock.instant())));
         if (triage.viable().isEmpty()) {
             LOG.info("Aurora batch skipped: no locations passed weather triage");
             SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED,

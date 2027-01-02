@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.model.GlanceLine;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -27,9 +28,6 @@ import java.util.List;
  */
 @Component
 public class FrostMistHotTopicStrategy implements HotTopicStrategy {
-
-    /** The {@link HotTopic#type()} this strategy emits. */
-    public static final String TYPE = "FROST_MIST";
 
     /** The 2 m air temperature below which a misty sunrise is a frost-and-mist sunrise (strictly below). */
     static final double FROST_AIR_MAX_C = 0.0;
@@ -96,7 +94,8 @@ public class FrostMistHotTopicStrategy implements HotTopicStrategy {
         if (rows.isEmpty()) {
             return List.of();
         }
-        return PerDateHotTopicBuilder.perDate(rows, TYPE, LABEL, DETAIL, PRIORITY, DESCRIPTION,
+        return PerDateHotTopicBuilder.perDate(rows, TopicType.FROST_MIST.name(), LABEL, DETAIL,
+                PRIORITY, DESCRIPTION,
                 FrostMistHotTopicStrategy::enrich);
     }
 
@@ -114,9 +113,10 @@ public class FrostMistHotTopicStrategy implements HotTopicStrategy {
         List<HotTopicFact> facts = new ArrayList<>();
         facts.add(FrostAir.fact(coldest));
         facts.add(HotTopicFact.metric("valley mist", "likely at " + siteCount));
-        GlanceLine glance = new GlanceLine("dawn · " + FrostAir.shownCelsius(coldest) + " °C, " + siteCount, null,
-                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE));
-        // The clock time is left to HotTopicEventEnricher (EVENT_STAMPED_BY_DETECTOR).
+        String coldestShown = FrostAir.shownCelsius(coldest) + " °C, " + siteCount;
+        GlanceLine glance = new GlanceLine("dawn · " + coldestShown, null,
+                TopicType.FROST_MIST.isWeather(), "frost at dawn, " + coldestShown);
+        // The clock time is left to HotTopicEventEnricher (TopicType.Anchor.DETECTOR_OR_SUNRISE).
         return topic.withEvent(TargetType.SUNRISE.name(), null)
                 .withScience(facts, SnowFreshHotTopicStrategy.FROST_NOTE)
                 .withGlance(glance);

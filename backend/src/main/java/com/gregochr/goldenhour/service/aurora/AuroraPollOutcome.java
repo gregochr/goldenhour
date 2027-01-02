@@ -22,13 +22,15 @@ import java.util.Objects;
  * @param held    whether a night poll held an active alert rather than end it on an estimate: its
  *                {@code level} is below MODERATE, the alert stands, and the reading that will decide
  *                it is still due
+ * @param refreshed whether this poll's refresh before dark wrote new scores to the standing alert: only a
+ *                poll that SUPPRESSed can
  */
 public record AuroraPollOutcome(boolean dark, AlertLevel level, AuroraStateCache.Action action,
-        TriggerType trigger, boolean held) {
+        TriggerType trigger, boolean held, boolean refreshed) {
 
     /**
-     * Rejects an outcome without an action, with a level and no trigger (or the reverse), or a hold
-     * that is not a night poll's NONE at a level below MODERATE.
+     * Rejects an outcome without an action, with a level and no trigger (or the reverse), a hold that is
+     * not a night poll's NONE at a level below MODERATE, or a refresh by a poll that did not SUPPRESS.
      */
     public AuroraPollOutcome {
         Objects.requireNonNull(action, "action");
@@ -39,6 +41,9 @@ public record AuroraPollOutcome(boolean dark, AlertLevel level, AuroraStateCache
                 && !level.isAlertWorthy())) {
             throw new IllegalArgumentException(
                     "only a night poll with a level below MODERATE holds, and it consults nothing");
+        }
+        if (refreshed && action != AuroraStateCache.Action.SUPPRESS) {
+            throw new IllegalArgumentException("only a SUPPRESS poll refreshes the standing alert");
         }
     }
 
@@ -52,7 +57,7 @@ public record AuroraPollOutcome(boolean dark, AlertLevel level, AuroraStateCache
      */
     public AuroraPollOutcome(boolean dark, AlertLevel level, AuroraStateCache.Action action,
             TriggerType trigger) {
-        this(dark, level, action, trigger, false);
+        this(dark, level, action, trigger, false, false);
     }
 
     /**
@@ -63,7 +68,7 @@ public record AuroraPollOutcome(boolean dark, AlertLevel level, AuroraStateCache
      * @return the outcome
      */
     public static AuroraPollOutcome held(AlertLevel level, TriggerType trigger) {
-        return new AuroraPollOutcome(true, level, AuroraStateCache.Action.NONE, trigger, true);
+        return new AuroraPollOutcome(true, level, AuroraStateCache.Action.NONE, trigger, true, false);
     }
 
     /**

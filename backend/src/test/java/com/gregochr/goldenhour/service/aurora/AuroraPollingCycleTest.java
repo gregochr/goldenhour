@@ -1,6 +1,8 @@
 package com.gregochr.goldenhour.service.aurora;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gregochr.goldenhour.model.TonightWindow;
+import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -21,7 +23,6 @@ import com.gregochr.goldenhour.service.batch.BatchTriggerSource;
 import com.gregochr.goldenhour.service.evaluation.EvaluationResult;
 import com.gregochr.goldenhour.service.evaluation.EvaluationService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
-import com.gregochr.solarutils.SolarCalculator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -109,6 +111,8 @@ class AuroraPollingCycleTest {
     @Mock
     private DynamicSchedulerService dynamicSchedulerService;
 
+    private static final AuroraNightWindows NIGHTS = new AuroraNightWindows(new SolarService());
+
     private final MovableClock clock = new MovableClock();
     private final FakeNoaa noaa = new FakeNoaa();
     private final List<EvaluationTask.Aurora> claudeCalls = new ArrayList<>();
@@ -133,8 +137,8 @@ class AuroraPollingCycleTest {
         // What the edges answer IF they are asked. Whether a poll asks is the behaviour under test;
         // every test here reaches at least one NOTIFY that asks, so no stub goes unused. The Bortle
         // roster is stubbed per test, at the level that test scores at.
-        when(weatherTriage.triage(List.of(kielder))).thenReturn(new WeatherTriageService.TriageResult(
-                List.of(kielder), List.of(), Map.of(kielder, 10)));
+        when(weatherTriage.triage(eq(List.of(kielder)), argThat(this::isWithinOneDarkNight))).thenReturn(
+                new WeatherTriageService.TriageResult(List.of(kielder), List.of(), Map.of(kielder, 10)));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
         when(evaluationService.evaluateNow(any(EvaluationTask.Aurora.class), eq(BatchTriggerSource.SCHEDULED)))
@@ -180,7 +184,8 @@ class AuroraPollingCycleTest {
             assertThat(task.viableLocations()).containsExactly(kielder);
         });
         // Exactly one triage across all three polls: the quiet ones cost no Open-Meteo call either.
-        verify(weatherTriage).triage(List.of(kielder));
+        verify(weatherTriage).triage(List.of(kielder), TriagePeriod.fromNow(
+                utc("2027-01-14T22:00").toInstant(), utc("2027-01-15T05:00").toInstant()));
     }
 
     @Test
@@ -599,12 +604,17 @@ class AuroraPollingCycleTest {
         kielderIsEligibleAt(properties.getBortleThreshold().getModerate());
         noaa.blocks = kpProduct(2.33, Map.of("2027-01-14T21:00", 6.33));
 
-        // Every poll from 09:00 to 17:25 is before dusk (17:25:42).
-        List<Transition> transitions = pollEveryFiveMinutes("2027-01-14T09:00", "2027-01-14T17:30");
-
+        // The opening point of the refresh before dark is 16:25:42, an hour before dusk.
+        List<Transition> transitions = pollEveryFiveMinutes("2027-01-14T09:00", "2027-01-14T16:25");
         assertThat(transitions).containsExactly(
                 new Transition("2027-01-14T09:00", "day", AuroraStateCache.Action.NOTIFY));
         assertThat(noaa.fetchAllCalls).isEqualTo(1);
+
+        // From there the refresh reads one more snapshot for its free check; the cloud has not moved, so
+        // it is not read again.
+        assertThat(pollEveryFiveMinutes("2027-01-14T16:25", "2027-01-14T17:30")).isEmpty();
+        assertThat(noaa.fetchAllCalls).isEqualTo(2);
+        assertThat(claudeCalls).hasSize(1);
     }
 
     @Test
@@ -650,7 +660,9 @@ class AuroraPollingCycleTest {
 
         assertThat(outcome.action()).isEqualTo(AuroraStateCache.Action.SUPPRESS);
         assertThat(claudeCalls).as("no further Claude call").hasSize(1);
-        verify(weatherTriage, times(1)).triage(List.of(kielder));
+        TonightWindow night = NIGHTS.forDate(LocalDate.of(2027, 1, 14));
+        verify(weatherTriage, times(1)).triage(List.of(kielder),
+                TriagePeriod.fromDusk(night.dusk().toInstant(), night.dawn().toInstant()));
         verify(locationRepository).findAllById(List.of(1L));
         assertThat(stateCache.isActive()).isTrue();
         assertThat(stateCache.getCachedScores()).isEqualTo(scored);
@@ -784,8 +796,8 @@ class AuroraPollingCycleTest {
         AuroraAlertSnapshotStore store = new AuroraAlertSnapshotStore(snapshotRepository, locationRepository,
                 new ObjectMapper(), clock);
         AuroraOrchestrator orchestrator = new AuroraOrchestrator(noaa, weatherTriage, machine,
-                locationRepository, properties, evaluationService, modelSelectionService, store, clock);
-        return new AuroraPollingJob(orchestrator, properties, new SolarCalculator(),
+                locationRepository, properties, evaluationService, modelSelectionService, store, NIGHTS, clock);
+        return new AuroraPollingJob(orchestrator, properties, NIGHTS,
                 dynamicSchedulerService, clock);
     }
 
@@ -898,6 +910,13 @@ class AuroraPollingCycleTest {
             blocks.add(new KpForecast(start, start.plusHours(3), kp));
         }
         return blocks;
+    }
+
+    /** Whether the hours asked about lie inside one night's darkness, which every poll's must. */
+    private boolean isWithinOneDarkNight(TriagePeriod period) {
+        TonightWindow night = NIGHTS.currentOrNext(period.from());
+        return !period.from().isBefore(night.dusk().toInstant()) && period.to().isAfter(period.from())
+                && !period.to().isAfter(night.dawn().toInstant());
     }
 
     /** A clock the test moves by hand. */

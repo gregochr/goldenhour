@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -275,8 +277,7 @@ class HotTopicGlanceDecoratorTest {
     @Test
     @DisplayName("weather types with no strategy glance print the first served fact value")
     void weatherTypes_firstFact() {
-        for (String type : List.of("CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE",
-                "AURORA", "NLC")) {
+        for (String type : List.of("CLEARANCE", "AURORA", "NLC")) {
             HotTopic t = topic(type, D1).withScience(List.of(HotTopicFact.metric("k", "first"),
                     HotTopicFact.metric("k2", "second")), null);
 
@@ -284,10 +285,98 @@ class HotTopicGlanceDecoratorTest {
         }
     }
 
+    // ── Snow: one family line per date ──────────────────────────────────────
+
+    private static HotTopic snow(String type, LocalDate date, String fact) {
+        HotTopic t = topic(type, date);
+        return fact == null ? t : t.withScience(List.of(HotTopicFact.metric(null, fact)), null);
+    }
+
+    private static HotTopic mistSnow(LocalDate date, String fact, boolean frost) {
+        HotTopicFact snowFact = HotTopicFact.metric(null, fact);
+        return topic("SNOW_MIST", date).withScience(
+                frost ? List.of(snowFact, FrostAir.fact(-2.0)) : List.of(snowFact), null);
+    }
+
+    private List<String> partsOf(HotTopic... topics) {
+        return decorator.decorate(List.of(topics)).stream().map(t -> t.glance().inFamily()).toList();
+    }
+
+    @Test
+    @DisplayName("each snow type alone says what it is, and keeps its first fact as the value")
+    void snow_alone() {
+        assertThat(glanceOf(snow("SNOW_FRESH", D1, "on the ground")))
+                .isEqualTo(new GlanceLine("on the ground", null, true, "lying"));
+        assertThat(glanceOf(snow("SNOW_FRESH", D1, "fresh ~5 cm")).inFamily()).isEqualTo("lying, fresh ~5 cm");
+        assertThat(glanceOf(snow("SNOW_FRESH", D2, "~11 cm more forecast")).inFamily())
+                .isEqualTo("lying, ~11 cm more forecast");
+        assertThat(glanceOf(snow("SNOW_POSSIBLE", D1, "forecast")).inFamily()).isEqualTo("possible");
+        assertThat(glanceOf(snow("SNOW_POSSIBLE", D1, "~8 cm forecast")))
+                .isEqualTo(new GlanceLine("~8 cm forecast", null, true, "possible, ~8 cm"));
+        assertThat(glanceOf(snow("SNOW_TOPS", D1, "Helvellyn")))
+                .isEqualTo(new GlanceLine("Helvellyn", null, true, "tops: Helvellyn"));
+        assertThat(glanceOf(mistSnow(D1, "lying", false)).inFamily()).isEqualTo("lying with mist");
+        assertThat(glanceOf(mistSnow(D1, "fresh ~5 cm", true)).inFamily())
+                .isEqualTo("lying with mist and frost, fresh ~5 cm");
+    }
+
+    @Test
+    @DisplayName("a fact-less (simulated) snow topic states its type, and the tops with no summit say nothing")
+    void snow_factless() {
+        assertThat(glanceOf(snow("SNOW_FRESH", D1, null))).isEqualTo(new GlanceLine(null, null, true, "lying"));
+        assertThat(glanceOf(snow("SNOW_POSSIBLE", D1, null)).inFamily()).isEqualTo("possible");
+        assertThat(glanceOf(mistSnow(D1, null, false)).inFamily()).isEqualTo("lying with mist");
+        assertThat(glanceOf(snow("SNOW_TOPS", D1, null)).inFamily()).isNull();
+    }
+
+    @Test
+    @DisplayName("a full snow day joins into one sentence that says lying once")
+    void snow_fullDay_saysLyingOnce() {
+        List<String> parts = partsOf(
+                mistSnow(D1, "fresh ~5 cm", false),
+                snow("SNOW_FRESH", D1, "fresh ~3 cm"),
+                snow("SNOW_FRESH", D1, "fresh ~4 cm"),
+                snow("SNOW_POSSIBLE", D1, "~8 cm forecast"),
+                snow("SNOW_POSSIBLE", D1, "~9 cm forecast"),
+                snow("SNOW_TOPS", D1, "Helvellyn"));
+
+        assertThat(parts).containsExactly("lying with mist, fresh ~5 cm", "fresh ~3 cm", null,
+                "possible, ~8 cm", null, "tops: Helvellyn");
+        String sentence = parts.stream().filter(Objects::nonNull).collect(Collectors.joining(" · "));
+        assertThat(sentence.split("lying", -1)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("after one of mist or lying, the other adds only a snowfall figure not yet said")
+    void snow_secondUnderfootAddsOnlyANewFigure() {
+        assertThat(partsOf(mistSnow(D1, "fresh ~5 cm", false), snow("SNOW_FRESH", D1, "fresh ~5 cm")))
+                .containsExactly("lying with mist, fresh ~5 cm", null);
+        assertThat(partsOf(mistSnow(D1, "lying", false), snow("SNOW_FRESH", D1, "on the ground")))
+                .containsExactly("lying with mist", null);
+        assertThat(partsOf(snow("SNOW_FRESH", D1, "on the ground"), mistSnow(D1, "fresh ~2 cm", false)))
+                .containsExactly("lying", "fresh ~2 cm");
+    }
+
+    @Test
+    @DisplayName("what one date said does not silence another")
+    void snow_datesAreIndependent() {
+        assertThat(partsOf(
+                snow("SNOW_FRESH", D1, "fresh ~5 cm"),
+                snow("SNOW_FRESH", D2, "fresh ~5 cm"),
+                snow("SNOW_POSSIBLE", D2, "forecast")))
+                .containsExactly("lying, fresh ~5 cm", "lying, fresh ~5 cm", "possible");
+    }
+
+    @Test
+    @DisplayName("a topic outside the families has no family part")
+    void nonFamilyTopic_noPart() {
+        assertThat(glanceOf(snow("AURORA", D1, "Kp 6")).inFamily()).isNull();
+    }
+
     @Test
     @DisplayName("calendar types print the first served fact value and are not weather-driven")
     void calendarTypes_firstFact() {
-        for (String type : List.of("METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE", "BLUEBELL")) {
+        for (String type : List.of("METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE")) {
             HotTopic t = topic(type, D1).withScience(List.of(HotTopicFact.metric("k", "first")), null);
 
             assertThat(glanceOf(t)).as(type).isEqualTo(new GlanceLine("first", null, false));
@@ -349,13 +438,5 @@ class HotTopicGlanceDecoratorTest {
 
         assertThat(decorator.decorate(in)).extracting(HotTopic::type)
                 .containsExactly("DUST", "MYSTERY", "AURORA");
-    }
-
-    @Test
-    @DisplayName("the weather set is exactly the thirteen plan types")
-    void weatherSet_isThePlanSet() {
-        assertThat(HotTopicGlanceDecorator.WEATHER_TYPES).containsExactlyInAnyOrder(
-                "STORM_SURGE", "MIST", "SEA_MIST", "FROST_MIST", "INVERSION", "DUST", "CLEARANCE",
-                "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC");
     }
 }

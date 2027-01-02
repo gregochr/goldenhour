@@ -3,11 +3,13 @@
  */
 
 /**
- * The right-hand controls a selected place must not be left under, by the selector that finds each (queried from the
- * map's chrome root) and the {@code right} offset the stylesheet gives it BEFORE the panel opens. Leaflet's own corner
- * is queried from its container and has none. While the panel is open each sits {@code panelWidth} further left.
+ * The right-hand control a selected place must not be left under, queried from the map's chrome root: the
+ * scored-locations toast, faded or not. Its resting {@code right} offset is the stylesheet's own custom property
+ * {@link TOAST_REST_RIGHT} (`map.css`, `.wf-map-scored-legend`). Leaflet's own corner is queried from its container and
+ * has none. While the panel is open each sits {@code panelWidth} further left.
  */
-const OBSTACLES = [['[data-testid="photocast-scored-legend"]', 54]];
+const TOAST_SELECTOR = '[data-map-obstacle="toast"], [data-map-obstacle="toast-faded"]';
+const TOAST_REST_RIGHT = '--wf-toast-rest-right';
 /** The top-left chrome (the window control and what hangs under it): left-anchored, so it never shifts with the panel. */
 const LEFT_OBSTACLES = [
   '[data-testid="wf-map-chrome-tl"] *', '[data-testid="wf-win-control"]', '[data-testid="wf-map-chrome-bl"] *',
@@ -30,11 +32,13 @@ export function controlObstacles(container, size, panelWidth) {
   const parent = container.parentElement;
   const origin = container.getBoundingClientRect();
   const found = [
-    ...OBSTACLES.flatMap(([selector, base]) => [...(parent ? parent.querySelectorAll(selector) : [])]
-      .map((el) => [el, base])),
+    ...[...(parent ? parent.querySelectorAll(TOAST_SELECTOR) : [])]
+      .map((el) => [el, Number.parseFloat(getComputedStyle(el).getPropertyValue(TOAST_REST_RIGHT)) || 0]),
     ...[...container.querySelectorAll(LEAFLET_CORNER_SELECTOR)].map((el) => [el, 0]),
   ];
   const leftRects = LEFT_OBSTACLES.flatMap((selector) => [...(parent ? parent.querySelectorAll(selector) : [])])
+    // An open warning's popover is not chrome the panel's pan must clear.
+    .filter((el) => !el.closest('.wf-warnpop'))
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width > 1 && r.height > 1)
     .map((r) => ({

@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.controller;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.CoastalStructure;
 import com.gregochr.goldenhour.entity.LocationAccessNoteEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -10,6 +9,7 @@ import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.LocationSubRegionRow;
 import com.gregochr.goldenhour.model.ParkingSpot;
+import com.gregochr.goldenhour.model.PlaceSeason;
 import com.gregochr.goldenhour.repository.LocationAccessNoteRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,8 +79,8 @@ class LocationJsonContractTest extends AbstractControllerTest {
     }
 
     @Test
-    @WithMockUser
-    @DisplayName("GET /api/locations renders the exact pinned JSON contract")
+    @WithMockUser(roles = "PRO_USER")
+    @DisplayName("GET /api/locations renders the exact pinned JSON contract, highlights included for Pro")
     void getLocations_rendersExactJsonContract() throws Exception {
         RegionEntity region = RegionEntity.builder()
                 .id(9L).name("Lake District").enabled(true)
@@ -114,7 +114,6 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 .mistProne(true)
                 .gridLat(55.61)
                 .gridLng(-1.71)
-                .bluebellExposure(BluebellExposure.WOODLAND)
                 .coastalStructure(CoastalStructure.PIER)
                 .structureFacesDeg(45)
                 .structureLabel("Bamburgh Pier")
@@ -127,6 +126,7 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 .drivePointLat(55.5834)
                 .drivePointLon(-1.6537)
                 .drivePointWalkMinutes(25)
+                .knownFor("An old wreck on the sand")
                 .build();
         LocationEntity minimal = LocationEntity.builder()
                 .id(2L).name("Minimal Spot").lat(1.0).lon(2.0)
@@ -140,6 +140,8 @@ class LocationJsonContractTest extends AbstractControllerTest {
 
         when(parkingSpotService.byLocation()).thenReturn(Map.of(1L,
                 List.of(new ParkingSpot("Example Bay", 55.59, -1.66, "At low water", 8))));
+        when(seasonCalendar.byLocation()).thenReturn(Map.of(1L,
+                List.of(new PlaceSeason("example-bloom", "Above Example Farm"), new PlaceSeason("other", null))));
 
         String expectedJson = "["
                 + "{\"id\":1,\"name\":\"Bamburgh Castle\",\"lat\":55.609,\"lon\":-1.7099,"
@@ -155,14 +157,17 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"skyBrightnessSqm\":21.1,\"shoreNormalBearingDegrees\":90.0,"
                 + "\"effectiveFetchMetres\":5000.0,\"avgShelfDepthMetres\":12.0,"
                 + "\"coastalTidal\":true,\"elevationMetres\":30,\"overlooksWater\":true,\"mistProne\":true,"
-                + "\"gridLat\":55.61,\"gridLng\":-1.71,\"bluebellExposure\":\"WOODLAND\","
+                + "\"gridLat\":55.61,\"gridLng\":-1.71,"
                 + "\"coastalStructure\":\"PIER\",\"structureFacesDeg\":45,\"structureLabel\":\"Bamburgh Pier\","
                 + "\"woodlandOnly\":false,\"subRegionId\":71,\"subRegionName\":\"Northumberland Coast\","
                 + "\"valleyFloorMetres\":120,\"valleyFloorLat\":55.6,\"valleyFloorLng\":-1.72,"
                 + "\"tideLat\":55.39,\"tideLng\":-1.6,\"drivePointName\":\"Seahouses\","
                 + "\"drivePointLat\":55.5834,\"drivePointLon\":-1.6537,\"drivePointWalkMinutes\":25,"
                 + "\"parkingSpots\":[{\"name\":\"Example Bay\",\"lat\":55.59,\"lon\":-1.66,"
-                + "\"whenToUse\":\"At low water\",\"walkMinutes\":8}]},"
+                + "\"whenToUse\":\"At low water\",\"walkMinutes\":8}],"
+                + "\"seasons\":[{\"code\":\"example-bloom\",\"note\":\"Above Example Farm\"},"
+                + "{\"code\":\"other\",\"note\":null}],"
+                + "\"knownFor\":\"An old wreck on the sand\"},"
                 + "{\"id\":2,\"name\":\"Minimal Spot\",\"lat\":1.0,\"lon\":2.0,"
                 + "\"solarEventType\":[],\"tideType\":[],\"locationType\":[],\"region\":null,"
                 + "\"enabled\":true,\"createdAt\":\"2026-01-01T00:00:00\","
@@ -172,12 +177,12 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"shoreNormalBearingDegrees\":null,\"effectiveFetchMetres\":null,"
                 + "\"avgShelfDepthMetres\":null,\"coastalTidal\":false,\"elevationMetres\":null,"
                 + "\"overlooksWater\":false,\"mistProne\":false,\"gridLat\":null,\"gridLng\":null,"
-                + "\"bluebellExposure\":null,\"coastalStructure\":null,\"structureFacesDeg\":null,"
+                + "\"coastalStructure\":null,\"structureFacesDeg\":null,"
                 + "\"structureLabel\":null,\"woodlandOnly\":false,\"subRegionId\":null,"
                 + "\"subRegionName\":null,\"valleyFloorMetres\":null,\"valleyFloorLat\":null,"
                 + "\"valleyFloorLng\":null,\"tideLat\":null,\"tideLng\":null,\"drivePointName\":null,"
                 + "\"drivePointLat\":null,\"drivePointLon\":null,\"drivePointWalkMinutes\":null,"
-                + "\"parkingSpots\":[]}"
+                + "\"parkingSpots\":[],\"seasons\":[],\"knownFor\":null}"
                 + "]";
 
         mockMvc.perform(get("/api/locations"))

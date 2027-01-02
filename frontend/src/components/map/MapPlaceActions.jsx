@@ -164,7 +164,7 @@ export default function MapPlaceActions({
   useMapsApp(); // redraws the link when the maps app changes
   const past = Boolean(event?.past);
   const go = past ? null : placeGo({
-    location, event, scoreIndex, driveMinutes, driveTo, walkMinutes, distanceMiles,
+    location, event, scoreIndex, journey: { driveMinutes, walkMinutes }, driveTo, distanceMiles,
   });
   return (
     <div className={className} data-testid={testId}>

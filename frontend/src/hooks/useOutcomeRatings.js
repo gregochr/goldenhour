@@ -6,6 +6,7 @@ import {
   coversDate, entriesFromRows, keepLocalWrites, optimisticMine, rolledBackMine, rowKey, settledSeen, starSeen,
   stillFailed, storedMine, toggledSet, wasReadDate,
 } from './outcomeRatingsModel.js';
+import { isProRole } from '../utils/roles.js';
 
 export { rowKey, settledSeen };
 
@@ -403,7 +404,7 @@ function useRatingWrites(ctx) {
 export function useOutcomeRatings({
   role, rewound = false, from, to, refreshKey = null,
 }) {
-  const canRate = role === 'ADMIN' || role === 'PRO_USER';
+  const canRate = isProRole(role);
   const isLite = role === 'LITE_USER';
 
   // One empty map per hook instance (never shared module state), returned while rewound.

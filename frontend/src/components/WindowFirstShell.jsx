@@ -191,7 +191,7 @@ const WRAP_MAX_WIDTH = '1080px';
 export default function WindowFirstShell(props) {
   const {
     onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
-    onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen, onOpenOperations,
+    locations, mapPane, operationsPane, operationsOpen, onOpenOperations,
     onCloseOperations, healthPill,
     healthDot, healthStatusLine, light, onSetPostcode, homeCoords, onScreenChange,
     mapHandoff, onOpenMapTab, settingsOpen,
@@ -217,8 +217,8 @@ export default function WindowFirstShell(props) {
   // and Operations edges that call the closer during render.
   const {
     searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
-    lensPopover, setLensPopover, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
-    openSheetLayer, closeShellLayers, planPage, setPlanPage,
+    lensSheetOpen, setLensSheetOpen, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
+    openSheetLayer, refreshSheetCard, closeShellLayers, planPage, setPlanPage,
   } = useShellLayerState();
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
   const areaFind = useAreaFind(searchSeed != null || areaSheet != null);
@@ -237,9 +237,9 @@ export default function WindowFirstShell(props) {
   } = useShellScreenState({ mapPane, operationsOpen, operationsPane, onScreenChange });
   // The Further ahead feed, the screen's state around it and its two jumps (`useShellFurtherAhead`, F6).
   const {
-    favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
-    setGraduatedIds, markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
-    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
+    favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel,
+    markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
+    toggleQuietDay, laneBlocks, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
   } = useShellFurtherAhead({
     todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems, settingsPending, loading,
     heatStripCards, heatSpots, placesPending });
@@ -285,11 +285,11 @@ export default function WindowFirstShell(props) {
   });
 
   useLiftToApp({
-    evaluationScores, onEvaluationScoresChange, seasonalFeatures: briefing?.seasonalFeatures, onSeasonalFeaturesChange,
+    evaluationScores, onEvaluationScoresChange,
   });
 
   // Which modal layers are up (`utils/shellLayers.js`, where the Escape order is documented).
-  const { stackedOverLayer, modalOpenOverLayer } = shellLayersUp({ sheetCard, areaSheet, searchSeed, guideModal, planPage });
+  const { stackedOverLayer, modalOpenOverLayer } = shellLayersUp({ sheetCard, areaSheet, searchSeed, guideModal, planPage, lensSheetOpen });
   /**
    * Ask PhotoCast's entry and sheet (plan §2.6, F1b).
    *
@@ -350,7 +350,7 @@ export default function WindowFirstShell(props) {
   useBackLayer({ open: askSheetShown, onBack: closeAskSheet });
   // The Map's List door (`useShellMapList`, F5): the ranked spot list over the Map, refused over any other layer.
   const { mapListDoor } = useShellMapList({
-    askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer,
+    askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer, refreshSheetCard,
   });
   // Where an Ask surface's focus returns, and the upsell's controls (`useShellAskRestore`, F5).
   const {
@@ -382,7 +382,7 @@ export default function WindowFirstShell(props) {
     openWindowOnMap, findOffered, openFind, findButton, openPlaceOnMap, mapFindWindows, pickFindLocation,
     pickFindWindow, pickFindRegion, pickFindArea,
   } = useShellFindDoors({
-    showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, setLensPopover, shellRef,
+    showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, shellRef,
     mapOpen, onFindOpenChange, sheetCard, areaSheet, heatStripCards, forecastDates, detailScoreIndex, openMap,
     overtake, onFindOnMap, areaFromFindRef, openSheetLayer, setOrigin, setAreaSheet,
   });
@@ -400,7 +400,7 @@ export default function WindowFirstShell(props) {
   });
 
   const { conflict, applyConflictAction, lensPast } = useShellLensPlan({
-    windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef,
+    windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef, lensSheetOpen,
   });
 
 
@@ -411,9 +411,9 @@ export default function WindowFirstShell(props) {
     askDockEntry, askEntryKind, askSurface, askSheetShown, askDockShown, openAskSheet, openAskDock,
   });
 
-  // The phone's light and lens popovers are let go during render when their buttons are not drawn (F6).
+  // The phone's light popover and filter sheet are let go during render when their buttons are not drawn (F6).
   const lightShown = useShellPopoverReleases({
-    origin, awayLight, light, isMobile, lightPopOpen, setLightPopOpen, lensPopover, setLensPopover, lensPast,
+    origin, awayLight, light, isMobile, lightPopOpen, setLightPopOpen, lensSheetOpen, setLensSheetOpen,
   });
 
   return (
@@ -461,7 +461,7 @@ export default function WindowFirstShell(props) {
         searchOpen={searchSeed != null || stackedOverLayer} healthDot={healthDot} healthPill={healthPill}
         askRoom={!mapOpen && askFields} light={light} awayLight={awayLight} origin={origin} setOrigin={setOrigin}
         homePlace={homePlace} lightPopOpen={lightPopOpen} lightShown={lightShown} setLightPopOpen={setLightPopOpen}
-        setLensPopover={setLensPopover} closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
+        closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
         onOpenSettings={onOpenSettings} onSignOut={onSignOut} menuBtnRef={menuBtnRef} mastMenuOpen={mastMenuOpen}
         setMastMenuOpen={setMastMenuOpen} healthStatusLine={healthStatusLine} guideScreenPage={guideScreenPage}
         toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown} onOpenOperations={onOpenOperations}
@@ -494,8 +494,8 @@ export default function WindowFirstShell(props) {
         origin={origin}
         conflict={conflict}
         onVerdictAction={applyConflictAction}
-        popover={lensPopover}
-        onPopoverChange={setLensPopover}
+        sheetOpen={lensSheetOpen}
+        onSheetOpenChange={setLensSheetOpen}
       />
 
       {/* The screen's column: This week, then Further ahead. There is no tab panel and no hidden state any more: the
@@ -528,20 +528,19 @@ export default function WindowFirstShell(props) {
         picksFacts={picksFacts} heatSpots={heatSpots} reachById={reachById} effectiveReachById={effectiveReachById}
         hotTopics={briefing?.hotTopics} comingUpEntries={comingUp.events?.entries}
         comingUpEntryIds={comingUpEntryIds} planWindowKeys={planWindowKeys} showOnMap={showOnMap}
-        forecastDates={forecastDates} setGraduatedIds={setGraduatedIds} openQuietDays={openQuietDays}
-        toggleQuietDay={toggleQuietDay} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
+        forecastDates={forecastDates} openQuietDays={openQuietDays}
+        toggleQuietDay={toggleQuietDay} laneBlocks={laneBlocks} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
         askHighlight={askHighlight} todayStr={todayStr} light={light} origin={origin} homeCoords={homeCoords}
         picksLocked={picksLocked} searchHeld={stackedOverLayer || guideModal} setSearchSeed={setSearchSeed}
         loading={loading} empty={paneItems.length === 0} holding={holding} phase={phase} onStripDrawn={onStripDrawn}
       />
 
-      {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
-          already draw as a lane (`graduatedIds`, reported by the heat strip; runs stay listed), and the one-off NEW-badge bootstrap fires
-          when its heading first reaches the viewport (D6). */}
+      {/* FURTHER AHEAD: Coming up's almanac, as the bottom section of the screen. It lists every served date, whether
+          or not This week also draws it as a lane, and the one-off NEW-badge bootstrap fires when its heading first
+          reaches the viewport (one-screen-plan.md D6). */}
       <FurtherAhead
         id={FURTHER_AHEAD_ID}
         headingId={FURTHER_AHEAD_HEADING_ID}
-        graduatedIds={graduatedIds}
         onHeadingSeen={handleFurtherAheadSeen}
         status={comingUp.status}
         events={comingUp.events}

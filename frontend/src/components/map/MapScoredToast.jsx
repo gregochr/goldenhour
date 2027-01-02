@@ -83,7 +83,7 @@ export default function MapScoredToast({
     for (const key of briefingScores.keys()) {
       if (key.includes(suffix)) {
         return (
-          // `right-[54px]`, not `right-2`: Leaflet's own bottom-right corner stack now
+          // 54px from the right (`map.css`, `--wf-toast-rest-right`): Leaflet's own bottom-right corner stack now
           // holds the zoom control PLUS `CentreOnHomeControl` (map-tab-v2-plan.md §3 P7
           // moved both there from top-left), so this chip sits BESIDE that column rather
           // than under it — the same "clear the native stack" reasoning the old top-left
@@ -92,6 +92,9 @@ export default function MapScoredToast({
           // in this class (CLAUDE.md: a CSS claim is a browser claim).
           <div
             data-testid="photocast-scored-legend"
+            // Two values, not a removed attribute: once faded the labels ignore the toast, the place panel's pan
+            // (`utils/placePanelObstacles.js`) still counts it.
+            data-map-obstacle={isMobile && toastGone ? 'toast-faded' : 'toast'}
             // `wf-map-scored-legend` is a pure CSS hook (PR #741 review) — the phone
             // media query lifts this clear of the new bottom bar the same way it lifts
             // `.wf-map-chrome-bl`; every Tailwind class above it is unmodified.

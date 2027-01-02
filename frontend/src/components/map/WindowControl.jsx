@@ -10,18 +10,22 @@ import { verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL } from '../../utils/windowFirstCards.js';
 import Caret from '../shared/Caret.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import { SunDown, SunUp } from '../shared/SunGlyphs.jsx';
 import WindowMenu from './WindowControlMenu.jsx';
 import RowClock from './RowClock.jsx';
+import SunNightSwitch from './SunNightSwitch.jsx';
 import {
-  HighWaterVerdict, KindChip, Medallion, StepTick, VerdictCell,
+  HighWaterVerdict, Medallion, StepTick, VerdictCell,
 } from './WindowControlParts.jsx';
+import { useShowerNames } from './useShowerNames.js';
+import { nightSegment } from '../../utils/mapSequences.js';
 import {
   useBetterFit, useClearOlderDayFailure, useFlashPhase, useMenuScroll, useOpenState, usePulldownFocus, useUnsaidLine,
   useWindowActions,
 } from './useWindowControl.js';
 import {
-  noStoredLineOf, nightPillName, pillPopupProps, prevDescribedBy, prevLabel, showEarlierGroup, splitDayGroups,
-  statusText, stepName, verdictOfRow, verdictAt, windowPosition, withPropDefaults,
+  kindText, noStoredLineOf, nightPillName, pillPopupProps, prevDescribedBy, prevLabel, showEarlierGroup,
+  splitDayGroups, statusText, stepName, verdictOfRow, verdictAt, windowPosition, withPropDefaults,
 } from './windowControlModel.js';
 import {
   ControlViewPropTypes, StatusLinesPropTypes, StepButtonPropTypes, PillBodyPropTypes,
@@ -33,11 +37,14 @@ import {
 export { FADE_MS, FLASH_MS } from './useWindowControl.js';
 export { KindChip, PICK_TEXT, RatedCell } from './WindowControlParts.jsx';
 
+/** What the `›` stepper says on the last night (night-nav-plan.md "Navigation"). */
+const LAST_NIGHT = 'Nights are forecast four days ahead';
+
 /**
  * The Map tab's single chronological window control — map-tab-v2-plan.md §3 P6,
  * docs/design/map-tab-v2/README.md "1. The window control".
  *
- * <p>One pill (kind chip · label · time · caret), flanked by `‹ ›` steppers, opening a day-grouped
+ * <p>The Sun / Night switch, then one pill (label · time · caret) flanked by `‹ ›` steppers, opening a day-grouped
  * dropdown that states each event's best achievable score — "choosing a window is then an informed
  * act rather than a guess" (README). This is the whole reason the menu computes a figure at all:
  * it is not decoration, it is what makes the choice informed.
@@ -74,8 +81,11 @@ export default function WindowControl(props) {
     onOpenChange, verdicts, scopeIsArea,
     onOpenWindowPanel, pillRef: pillRefProp, pillOverride, registerStep, canLoadOlder,
     olderDayLabel, olderDayLoadingLabel, onLoadOlderDay, emptyOlderDayLabel, ratedCounts, thinCounts, todayStr,
-    betterNext, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel, flashKey, pulldown,
+    betterNext, shaped, nightNav, flashKey, pulldown,
   } = withPropDefaults(props);
+  const showerNames = useShowerNames();
+  const inNight = nightNav?.mode === 'night';
+  const switchShown = Boolean(nightNav?.nightOffered);
   const flashPhase = useFlashPhase(flashKey);
   const { open, setOpen } = useOpenState(openProp, onOpenChange);
   const rootRef = useRef(null);
@@ -105,7 +115,8 @@ export default function WindowControl(props) {
   });
   const { active, loadable, loading, atStart, atEnd, prevLoads } = position;
   const activeVerdict = verdictOfRow(active, verdicts);
-  const listScope = verdictsScope(verdicts);
+  // Verdicts are about Sun windows: Night carries none, and says no scope for them.
+  const listScope = verdictsScope(inNight ? null : verdicts);
   const listScopeText = verdictScopeText(listScope);
 
   // A press on the MAP never dismisses — `useOutsideDismiss` carries that rule for all four map
@@ -142,7 +153,8 @@ export default function WindowControl(props) {
   const { earlierGroups, laterGroups } = useMemo(() => splitDayGroups(events), [events]);
   // The EARLIER header is drawn when there is anything under it: a past row, or a day to fetch.
   // So does a day that loaded empty: its line is the group's content when nothing else is (the T-4 floor).
-  const noStoredLine = noStoredLineOf(emptyOlderDayLabel);
+  // Older stored days are Sun windows: Night says nothing about them.
+  const noStoredLine = inNight ? null : noStoredLineOf(emptyOlderDayLabel);
   const actions = useWindowActions({
     events, activeIndex, onSelect, setOpen, open, rootRef, menuRef, pillRef, betterRef, betterNext,
     loadable, loading, prevLoads, atStart, atEnd, onLoadOlderDay, registerStep,
@@ -156,14 +168,16 @@ export default function WindowControl(props) {
 
   // Genuinely nothing to show — no briefing, no forecast domain, nothing fetched yet. Distinct
   // from `!active` below: an EMPTY list has no dropdown to offer either, where a non-empty list
-  // with no matching row still has somewhere useful for the pill to send the reader.
-  if (events.length === 0) return null;
+  // with no matching row still has somewhere useful for the pill to send the reader. The Sun / Night
+  // switch stays, or a Night with nothing to show would have no way back to Sun.
+  if (events.length === 0 && !switchShown) return null;
 
   return (
     <ControlView
       view={{
-        events, activeIndex, verdicts, scopeIsArea, shaped, thinCounts, ratedCounts, betterNext, auroraDoor, todayStr,
-        olderDayLabel, olderDayLoadingLabel, onOpenWindowPanel, pillOverride, auroraAlertNight, auroraAlertLevel,
+        events, activeIndex, verdicts, scopeIsArea, shaped, thinCounts, ratedCounts, betterNext, todayStr,
+        olderDayLabel, olderDayLoadingLabel, onOpenWindowPanel, pillOverride, nightNav, inNight, switchShown,
+        showerNames,
         ...position, activeVerdict, noStoredLine, listScope, listScopeText, earlierGroups, laterGroups,
         pulldown, pulldownOpen, pulldownToggleRef,
         isMobile, open, setOpen, rootRef, menuRef, pillRef, betterRef, betterHadFocus, flashPhase, showBetter, rowFocus, actions,
@@ -176,8 +190,7 @@ export default function WindowControl(props) {
 /** Draws the control from the view model {@link WindowControl} builds; owns no state of its own. */
 function ControlView({ view }) {
   const {
-    events, activeIndex, verdicts, atStart, atEnd, onlyOneWindow, prevLoads, olderDayLabel, noStoredLine, loading,
-    open, setOpen, rootRef, betterRef, betterHadFocus, flashPhase, showBetter, actions, failedLine, isMobile,
+    events, setOpen, rootRef, flashPhase, showBetter, actions, failedLine, isMobile, switchShown, nightNav, todayStr,
   } = view;
   // The failure takes the "is better" line's slot, on the widths that draw it.
   const showFailed = Boolean(failedLine) && !isMobile;
@@ -197,20 +210,23 @@ function ControlView({ view }) {
       data-flash={flashPhase}
       onKeyDown={actions.onKeyDown}
     >
+      {switchShown && <ModeSwitch nightNav={nightNav} todayStr={todayStr} setOpen={setOpen} pillRef={view.pillRef} />}
+      {events.length > 0 && <EventControls view={view} />}
+    </div>
+  );
+}
+
+ControlView.propTypes = ControlViewPropTypes;
+
+/** Everything but the switch: drawn only when there is a window list. */
+function EventControls({ view }) {
+  const { open, setOpen, betterRef, betterHadFocus, showBetter, actions, failedLine, isMobile } = view;
+  // The failure takes the "is better" line's slot, on the widths that draw it.
+  const showFailed = Boolean(failedLine) && !isMobile;
+  return (
+    <>
       <StatusLines view={view} />
-      <StepButton
-        testId="wf-win-prev"
-        /* On the oldest window with a day to fetch, `‹` does a different thing and says so: the name
-           is what it will fetch, not "Previous event" (outcome-rating-plan.md §2 #2, §4 #17). */
-        label={prevLabel({ prevLoads, olderDayLabel, activeIndex, atStart, events, verdicts })}
-        /* At the T-4 floor the disabled `‹` is explained by the status line (the same sentence the menu
-           shows), so a reader who lands on it with the menu closed is told why. */
-        describedBy={prevDescribedBy({ atStart, noStoredLine, loading, onlyOneWindow })}
-        disabled={atStart}
-        onPress={() => actions.step(-1)}
-        glyph={'\u2039'}
-        tickVerdict={atStart ? null : verdictAt(events, verdicts, activeIndex - 1)}
-      />
+      <PrevStep view={view} />
 
       <WindowPill {...pillProps(view)} />
 
@@ -228,34 +244,101 @@ function ControlView({ view }) {
         />
       )}
 
+      <NextStep view={view} />
+
+      {view.pulldown?.phone && <PulldownDoor view={view} />}
+
+      {open && <WindowMenu {...menuProps(view)} setOpen={setOpen} />}
+    </>
+  );
+}
+
+EventControls.propTypes = { view: PropTypes.object.isRequired };
+
+/** The `‹` stepper. */
+function PrevStep({ view }) {
+  const {
+    events, activeIndex, verdicts, atStart, onlyOneWindow, prevLoads, olderDayLabel, noStoredLine, loading, actions,
+  } = view;
+  return (
+    <StepButton
+      testId="wf-win-prev"
+      /* On the oldest window with a day to fetch, `‹` does a different thing and says so: the name
+         is what it will fetch, not "Previous event" (outcome-rating-plan.md §2 #2, §4 #17). */
+      label={prevLabel({ prevLoads, olderDayLabel, activeIndex, atStart, events, verdicts })}
+      /* At the T-4 floor the disabled `‹` is explained by the status line (the same sentence the menu
+         shows), so a reader who lands on it with the menu closed is told why. */
+      describedBy={prevDescribedBy({ atStart, noStoredLine, loading, onlyOneWindow })}
+      disabled={atStart}
+      onPress={() => actions.step(-1)}
+      glyph={'\u2039'}
+      tickVerdict={atStart ? null : verdictAt(events, verdicts, activeIndex - 1)}
+    />
+  );
+}
+
+PrevStep.propTypes = { view: PropTypes.object.isRequired };
+
+/** The `›` stepper. On the last night it says how far ahead nights go. */
+function NextStep({ view }) {
+  const { events, activeIndex, verdicts, atEnd, onlyOneWindow, loading, inNight, actions } = view;
+  const lastNight = inNight && atEnd && !loading;
+  const onlyId = onlyOneWindow ? 'wf-win-only' : undefined;
+  return (
+    <>
       <StepButton
         testId="wf-win-next"
         label={stepName('Next event', activeIndex + 1, atEnd, events, verdicts)}
-        describedBy={onlyOneWindow ? 'wf-win-only' : undefined}
+        describedBy={lastNight ? 'wf-win-last-night' : onlyId}
+        title={lastNight ? LAST_NIGHT : undefined}
         disabled={atEnd}
         onPress={() => actions.step(1)}
         glyph={'\u203A'}
         tickVerdict={atEnd ? null : verdictAt(events, verdicts, activeIndex + 1)}
       />
-
-      {view.pulldown?.phone && <PulldownDoor view={view} />}
-
-      {open && <WindowMenu {...menuProps(view)} setOpen={setOpen} />}
-    </div>
+      {lastNight && <span id="wf-win-last-night" className="sr-only" data-testid="wf-win-last-night">{LAST_NIGHT}</span>}
+    </>
   );
 }
 
-ControlView.propTypes = ControlViewPropTypes;
+NextStep.propTypes = { view: PropTypes.object.isRequired };
+
+/** The Sun / Night switch, naming the night of the date on screen; a press also closes the window menu. */
+function ModeSwitch({ nightNav, todayStr, setOpen, pillRef }) {
+  const date = nightNav.activeRow?.date ?? todayStr;
+  const segment = nightSegment(nightNav.nights, date, todayStr);
+  return (
+    <SunNightSwitch
+      mode={nightNav.mode}
+      onChange={(mode) => { setOpen(false); nightNav.setMode(mode); }}
+      nightName={segment.name}
+      nightKind={segment.kind}
+      unmountFocusRef={pillRef}
+    />
+  );
+}
+
+ModeSwitch.propTypes = {
+  nightNav: PropTypes.shape({
+    mode: PropTypes.string,
+    nights: PropTypes.arrayOf(PropTypes.object),
+    activeRow: PropTypes.shape({ date: PropTypes.string }),
+    setMode: PropTypes.func,
+  }).isRequired,
+  todayStr: PropTypes.string,
+  setOpen: PropTypes.func.isRequired,
+  pillRef: PropTypes.shape({ current: PropTypes.any }),
+};
 
 /** The pill's props, picked from the view model. */
 function pillProps(view) {
   const {
     pillRef, pillOverride, open, setOpen, loading, olderDayLoadingLabel, active, activeVerdict, shaped, scopeIsArea,
-    thinCounts, auroraAlertNight, auroraAlertLevel,
+    thinCounts,
   } = view;
   return {
     pillRef, pillOverride, open, setOpen, loading, olderDayLoadingLabel, active, activeVerdict, shaped, scopeIsArea,
-    thinCounts, auroraAlertNight, auroraAlertLevel,
+    thinCounts,
   };
 }
 
@@ -278,13 +361,11 @@ function menuProps(view) {
       selectRow: actions.selectRow,
       shaped: view.shaped,
       verdicts: view.verdicts,
-      auroraAlertNight: view.auroraAlertNight,
-      auroraAlertLevel: view.auroraAlertLevel,
+      showerNames: view.showerNames,
     },
     rowFocus: view.rowFocus,
     ratedCounts: view.ratedCounts,
     onOpenWindowPanel: view.onOpenWindowPanel,
-    auroraDoor: view.auroraDoor,
     pillRef: view.pillRef,
     // Desktop: the pull-down block heads the menu, outside the listbox (the phone's rides its own popover).
     pulldown: view.pulldown && !view.pulldown.phone ? view.pulldown.content : null,
@@ -354,7 +435,7 @@ function StatusLines({ view }) {
 StatusLines.propTypes = StatusLinesPropTypes;
 
 /** A `‹` / `›` stepper: its glyph and the verdict tick of the neighbour it would step to. */
-function StepButton({ testId, label, describedBy, disabled, onPress, glyph, tickVerdict }) {
+function StepButton({ testId, label, describedBy, title, disabled, onPress, glyph, tickVerdict }) {
   return (
     <button
       type="button"
@@ -362,6 +443,7 @@ function StepButton({ testId, label, describedBy, disabled, onPress, glyph, tick
       aria-label={label}
       className="wf-win-step"
       aria-describedby={describedBy}
+      title={title}
       disabled={disabled}
       onClick={onPress}
     >
@@ -375,7 +457,7 @@ StepButton.propTypes = StepButtonPropTypes;
 
 /** What the pill holds, by state: the older-day fetch in flight, the active window's content, or "No forecast". */
 function PillBody({
-  loading, olderDayLoadingLabel, active, activeVerdict, scopeIsArea, thinCounts, auroraAlertNight, auroraAlertLevel,
+  loading, olderDayLoadingLabel, active, activeVerdict, scopeIsArea, thinCounts,
 }) {
   if (loading) {
     // The fetch in flight (§2 #2, §4 #10). Not timed: it lasts as long as the request does.
@@ -398,28 +480,32 @@ function PillBody({
       activeVerdict={activeVerdict}
       scopeIsArea={scopeIsArea}
       thinCounts={thinCounts}
-      auroraAlertNight={auroraAlertNight}
-      auroraAlertLevel={auroraAlertLevel}
     />
   );
 }
 
 PillBody.propTypes = PillBodyPropTypes;
 
-/** The pill's content for the window on screen: kind chip, day, time, pick medallion, and past tag or verdict. */
-function ActivePillContent({
-  active, activeVerdict, scopeIsArea, thinCounts, auroraAlertNight, auroraAlertLevel,
-}) {
+/** The pill's content for the window on screen: day, time, pick medallion, and past tag or verdict. */
+function ActivePillContent({ active, activeVerdict, scopeIsArea, thinCounts }) {
+  // A Sun row also draws which it is: the glyph at every width, the word where the frame has room (map.css).
+  const solar = active.kind === 'solar';
+  const Glyph = active.eventType === 'SUNRISE' ? SunUp : SunDown;
   return (
     <>
-      <KindChip row={active} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
+      {/* The kind, spoken in its place at the head of the name; the drawn word and glyph below are aria-hidden. */}
+      <span className="sr-only">{kindText(active)}</span>
       {' '}
-      {/* The kind chip already reads SUNRISE/SUNSET, so the pill text is the day-only
-          form — `dayLabel`, never `label` (map-tab-v2-plan.md's kind-chip dedup). Falls
-          back to `label` for a caller that predates the field, rather than rendering
-          nothing. */}
-      <span className="wf-win-label">{active.dayLabel ?? active.label}</span>
+      {/* The day-only form, `dayLabel`: the kind is said above (`label` repeats it). Falls back to `label` for a
+          caller that predates the field, rather than rendering nothing. */}
+      <span className="wf-win-label">
+        {active.dayLabel ?? active.label}
+        {solar && <span className="wf-win-kind" aria-hidden="true">{` ${kindText(active).toLowerCase()}`}</span>}
+      </span>
       {' '}
+      {/* The phone clips the label, so it draws the kind as its own line over the time. */}
+      {solar && active.time && <span className="wf-win-kindline" aria-hidden="true">{kindText(active)}</span>}
+      {solar && <Glyph className="wf-win-sun" />}
       <RowClock time={active.time} pending={active.timePending} className="wf-win-time" />
       {/* ⚠️ Defensive, not load-bearing in a browser. The glued reading "20:28Also goodWorth
           iteverywhere in your area" is jsdom's: it computes no layout, so these flex items
@@ -483,6 +569,8 @@ function WindowPill({
       /* The tint is an inset left bar plus a matching border, keyed off the tier. A night row and
          an unscored one both carry no tier and so no tint, which is the design's own rule. */
       data-tier={activeVerdict?.tier || undefined}
+      // On a phone the pill shrinks to the time (`map.css`); with none (or while loading) it keeps its words.
+      data-time={!loading && (active?.time || active?.timePending) ? '' : undefined}
       className="wf-win-pill"
       aria-label={loading ? undefined : nightPillName(active, shaped)}
       title={active?.rosterNote || undefined}

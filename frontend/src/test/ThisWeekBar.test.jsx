@@ -6,7 +6,7 @@ import { mockOpenGuide } from './guideContextMock.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
-const BEST = { name: 'Mon 10 sunrise', place: 'Crimdon Beach', rating: 4 };
+const BEST = { name: 'tomorrow sunset', place: 'Hasty Bank' };
 
 const renderBar = (over = {}) => render(
   <ThisWeekBar
@@ -76,38 +76,43 @@ describe('ThisWeekBar', () => {
     );
   });
 
-  it('names the week\'s best by its visible words, the verdict word and a spoken tail', () => {
+  it('names the week\'s best by its visible words, with no rating, and a spoken tail', () => {
     renderBar({ weekBest: BEST });
-    expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, Worth it, the week\'s best, opens the map' }))
-      .toHaveAttribute('data-testid', 'this-week-best');
+    const button = screen.getByRole('button', { name: 'Best: tomorrow sunset · Hasty Bank, opens the map' });
+    expect(button).toHaveAttribute('data-testid', 'this-week-best');
+    expect(button.textContent).not.toContain('★');
   });
 
-  it('names a Standout best, printing that word and saying Worth it after it', () => {
-    renderBar({ weekBest: { ...BEST, rating: 5 } });
-    const button = screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, Standout, Worth it, the week\'s best, opens the map' });
-    expect(button.querySelector('[data-rating="5"] .wf-rmark')).toHaveAttribute('data-mark', 'standout');
-  });
-
-  it('truncates the name and place, never the rating: two parts that read as one line', () => {
+  it('gives way in order: the window, then the place', () => {
     renderBar({ weekBest: BEST });
     const line = screen.getByTestId('this-week-best').querySelector('.wf-sec-best-t');
 
-    expect(line.querySelector('.wf-sec-best-n').textContent).toBe('Mon 10 sunrise, Crimdon Beach,');
-    expect(line.querySelector('.wf-sec-best-r [data-rating="4"]')).not.toBeNull();
-    expect(line.textContent.replace(/\s+/g, ' ')).toBe('Mon 10 sunrise, Crimdon Beach, Worth it');
+    expect(line.querySelector('.wf-sec-best-w').textContent).toBe('Best: tomorrow sunset');
+    expect(line.querySelector('.wf-sec-best-n').textContent).toBe('Hasty Bank');
   });
 
-  it('leaves the word out when the best has no rating', () => {
-    renderBar({ weekBest: { ...BEST, rating: null } });
-    expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, the week\'s best, opens the map' }))
-      .toHaveAttribute('data-testid', 'this-week-best');
+  it('names an area with the card\'s verdict word where there is no place', () => {
+    renderBar({
+      weekBest: { name: 'tomorrow sunset', place: null, region: 'Northumberland & Tyneside', word: 'Maybe' },
+    });
+    const button = screen.getByRole('button', {
+      name: 'Best: tomorrow sunset · Northumberland & Tyneside, Maybe, opens the map',
+    });
+    expect(button.textContent).not.toContain('★');
+    expect(button.querySelector('.wf-sec-best-r:last-child').textContent).toBe(', Maybe');
+  });
+
+  it('draws the arrow hidden from assistive tech', () => {
+    renderBar({ weekBest: BEST });
+    const arrow = screen.getByTestId('this-week-best').querySelector(':scope > [aria-hidden="true"]');
+    expect(arrow).toHaveTextContent('›');
   });
 
   it('hands the press to openWeekBest with the event', () => {
     let pressed = null;
     const openWeekBest = vi.fn((event) => { pressed = event.currentTarget; });
     renderBar({ weekBest: BEST, openWeekBest });
-    const best = screen.getByRole('button', { name: /the week's best/ });
+    const best = screen.getByRole('button', { name: /^Best: tomorrow sunset/ });
     fireEvent.click(best);
     expect(openWeekBest).toHaveBeenCalledTimes(1);
     expect(pressed).toBe(best);
@@ -160,5 +165,45 @@ describe('ThisWeekBar', () => {
     const badge = screen.getByTestId('further-ahead-jump-badge');
     expect(badge).toHaveTextContent('◆');
     expect(badge).toHaveAttribute('class', 'wf-jump-badge wf-jump-badge-rare');
+  });
+});
+
+describe('ThisWeekBar, the week\'s best on a phone', () => {
+  const REGION = {
+    name: 'tomorrow sunset', place: null, region: 'Northumberland & Tyneside', word: 'Worth it',
+  };
+  const line = () => screen.getByTestId('this-week-best').querySelector('.wf-sec-best-t');
+  const shown = () => [...line().querySelectorAll('.wf-sec-best-n, .wf-sec-best-r')].map((el) => el.textContent);
+
+  it('puts the subject first and drops the visible "Best: "', () => {
+    renderBar({ isMobile: true, weekBest: BEST });
+    expect(shown()).toEqual(['Hasty Bank', ' · tomorrow', ' sunset']);
+    expect(line()).not.toHaveTextContent('Best:');
+  });
+
+  it('is named by its visible words, then what the line is and what the press does', () => {
+    renderBar({ isMobile: true, weekBest: BEST });
+    expect(screen.getByRole('button', {
+      name: 'Hasty Bank · tomorrow sunset, the week’s best, opens the map',
+    })).toBeInTheDocument();
+  });
+
+  it('keeps a date whole with its weekday in the part that goes last', () => {
+    renderBar({ isMobile: true, weekBest: { ...BEST, name: 'Thu 31 sunrise' } });
+    expect(shown().slice(1)).toEqual([' · Thu 31', ' sunrise']);
+  });
+
+  it('names an area by its short name with the card\'s word', () => {
+    renderBar({ isMobile: true, weekBest: REGION });
+    expect(screen.getByRole('button', {
+      name: 'Northumb., Worth it · tomorrow sunset, the week’s best, opens the map',
+    })).toBeInTheDocument();
+  });
+
+  it('leaves desktop and tablet with the window first and the full area name', () => {
+    renderBar({ weekBest: REGION });
+    expect(screen.getByRole('button', {
+      name: 'Best: tomorrow sunset · Northumberland & Tyneside, Worth it, opens the map',
+    })).toBeInTheDocument();
   });
 });

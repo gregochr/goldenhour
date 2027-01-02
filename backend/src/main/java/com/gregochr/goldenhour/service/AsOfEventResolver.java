@@ -39,9 +39,9 @@ import java.util.function.Supplier;
  * Plan tab read. It counts only if it had <em>arrived</em> by the event: its {@code evaluatedAt}
  * must be at or before it (a Batch API result submitted before the event can land a day after it,
  * and was not what the reader saw; a legacy result with no {@code evaluatedAt} is skipped). ⚠️ For a
- * <b>canopy-bearing</b> place (a WOODLAND or BLUEBELL type) {@code evaluatedAt} is not proof: an
- * OPEN_FELL recombination keeps the SKY result's {@code evaluatedAt} while the composite star exists
- * only once the bluebell lane merges, so the availability instant is the cached entry's region-level
+ * <b>canopy-bearing</b> place (a WOODLAND type) {@code evaluatedAt} is not proof: an
+ * old recombination of two results kept the SKY result's {@code evaluatedAt} although the composite star came
+ * later, so the availability instant is the cached entry's region-level
  * last write ({@link BriefingEvaluationService#getCachedEntryUpdatedAt}), which must also be at or
  * before the event. A later write by ANY place of the region sends the canopy place to step 2 — the
  * safe direction, since a guessed composite would calibrate against a star never seen. The run is
@@ -63,8 +63,8 @@ import java.util.function.Supplier;
  *
  * <p><b>The star the reader saw</b> ({@link AsOfEvent#forecastRating}): step 1's served {@code
  * rating} when it answered; else the step-2 row's {@code rating} ONLY for a place with no canopy
- * type, and <em>null</em> for a canopy-bearing place — its served star may have been recombined from
- * a sky and a bluebell result the cache has since replaced, no table keeps the combined value, and
+ * type, and <em>null</em> for a canopy-bearing place — its served star may have been recombined from two results
+ * the cache has since replaced, no table keeps the combined value, and
  * the sky row's star would be a number the reader never saw. Null means "not recoverable".
  *
  * <p><b>Batch-friendly.</b> {@link #resolveAll} resolves a whole roster's slot-day from one read of
@@ -131,16 +131,14 @@ public class AsOfEventResolver {
     }
 
     /**
-     * Whether a place can have a recombined (sky + bluebell) or canopy-only star: it carries a
-     * WOODLAND or BLUEBELL type.
+     * Whether a place can have a canopy-only star, or an old recombined one: it carries the WOODLAND type.
      *
      * @param location the place
      * @return true for a canopy-bearing place
      */
     public static boolean isCanopyBearing(LocationEntity location) {
         return location.getLocationType() != null
-                && (location.getLocationType().contains(LocationType.WOODLAND)
-                    || location.getLocationType().contains(LocationType.BLUEBELL));
+                && location.getLocationType().contains(LocationType.WOODLAND);
     }
 
     /**

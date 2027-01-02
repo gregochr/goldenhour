@@ -43,7 +43,7 @@ class WoodlandPromptBuilderTest {
                         null, null, precedingRainMm),
                 null,
                 new ComfortData(9.0, null, null),
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static AtmosphericData mistyStillDawn() {
@@ -157,7 +157,7 @@ class WoodlandPromptBuilderTest {
                         null, null, null),
                 null,
                 new ComfortData(9.0, null, null),
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test

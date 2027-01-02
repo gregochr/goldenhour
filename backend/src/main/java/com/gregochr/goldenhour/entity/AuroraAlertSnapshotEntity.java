@@ -73,6 +73,13 @@ public class AuroraAlertSnapshotEntity {
     @Column(name = "held_trigger", length = 30)
     private String heldTrigger;
 
+    /**
+     * The night (UTC date of its dusk) whose refresh before dark has been paid for, or attempted, or
+     * null (V256). Written before the Claude call, so a restart cannot pay twice.
+     */
+    @Column(name = "refresh_night")
+    private LocalDate refreshNight;
+
     /** When the row was last written. */
     @Column(name = "saved_at", nullable = false)
     private Instant savedAt;

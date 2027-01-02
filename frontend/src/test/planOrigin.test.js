@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AWAY_TIER_ID,
   canBeOrigin,
   gateSpotsByOrigin,
   originAction,
@@ -9,7 +8,6 @@ import {
   toOrigin,
 } from '../utils/planOrigin.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
-import { tierById } from '../utils/reachLens.js';
 
 /**
  * The origin — the frame of reference the whole Plan tab is written from (plan §4.8).
@@ -291,18 +289,4 @@ describe('planOrigin', () => {
     });
   });
 
-  describe('the away tier', () => {
-    it('names a tier the reach lens actually has, and its own threshold', () => {
-      // The id and the threshold are two ways of saying one thing and are used by two different
-      // consumers (the lens control, and the far mark). A drift between them would gate at one
-      // number and mark at another, which is exactly the bug `reachLens`' own labels are derived
-      // to prevent.
-      expect(tierById(AWAY_TIER_ID)).not.toBeNull();
-      expect(tierById(AWAY_TIER_ID).limitMinutes).toBe(90);
-    });
-
-    it('is tighter than the home planning area, which is what makes it a stay rather than a trip', () => {
-      expect(tierById(AWAY_TIER_ID).limitMinutes).toBeLessThan(GLANCE_MINUTES);
-    });
-  });
 });

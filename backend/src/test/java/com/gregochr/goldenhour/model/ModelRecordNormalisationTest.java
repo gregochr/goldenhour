@@ -276,9 +276,10 @@ class ModelRecordNormalisationTest {
     @DisplayName("CloudVerificationReport defaults every absent bucket list to empty")
     void cloudVerificationReport_nullLists_becomeEmpty() {
         CloudVerificationReport report = new CloudVerificationReport(DAY, DAY, 0L, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
 
         assertThat(report.byWindSunAngle()).isEmpty();
+        assertThat(report.blendUsedByDaysAhead()).isEmpty();
         assertThat(report.byConeStructure()).isEmpty();
         assertThat(report.byCorridor()).isEmpty();
         assertThat(report.byTriageCut()).isEmpty();
@@ -291,9 +292,13 @@ class ModelRecordNormalisationTest {
         CloudVerificationBucket bucket = mock(CloudVerificationBucket.class);
         List<CloudVerificationBucket> list = new ArrayList<>(List.of(bucket));
 
+        CloudVerificationReport.BlendDay day = new CloudVerificationReport.BlendDay(2, null, null, null, null, null);
+        List<CloudVerificationReport.BlendDay> days = new ArrayList<>(List.of(day));
+
         CloudVerificationReport report = new CloudVerificationReport(DAY, DAY, 1L, null, null, null, null,
-                null, list, list, list, list, list, 0.5, 0.25);
+                null, list, list, list, list, list, 0.5, 0.25, null, days);
         list.clear();
+        days.clear();
 
         assertThat(report.byWindSunAngle()).containsExactly(bucket);
         assertThat(report.byConeStructure()).containsExactly(bucket);
@@ -301,6 +306,7 @@ class ModelRecordNormalisationTest {
         assertThat(report.byTriageCut()).containsExactly(bucket);
         assertThat(report.byPromptable()).containsExactly(bucket);
         assertThat(report.vetoSeparation()).isEqualTo(0.5);
+        assertThat(report.blendUsedByDaysAhead()).containsExactly(day);
     }
 
     // ── small accessors ──────────────────────────────────────────────────────
@@ -323,10 +329,10 @@ class ModelRecordNormalisationTest {
     @Test
     @DisplayName("ExpandedHotTopicDetail.forLite() is a no-op without tide metrics and strips the counts with them")
     void expandedHotTopicDetail_forLite() {
-        ExpandedHotTopicDetail noTide = new ExpandedHotTopicDetail(List.of(), null, null);
+        ExpandedHotTopicDetail noTide = new ExpandedHotTopicDetail(List.of(), null);
         assertThat(noTide.forLite()).isSameAs(noTide);
 
-        ExpandedHotTopicDetail tide = new ExpandedHotTopicDetail(List.of(), null,
+        ExpandedHotTopicDetail tide = new ExpandedHotTopicDetail(List.of(),
                 new ExpandedHotTopicDetail.TideMetrics("KING", "FULL", 2, 3));
         ExpandedHotTopicDetail lite = tide.forLite();
         assertThat(lite.tideMetrics()).isEqualTo(new ExpandedHotTopicDetail.TideMetrics("KING", "FULL", null, null));

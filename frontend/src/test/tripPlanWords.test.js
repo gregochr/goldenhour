@@ -96,7 +96,7 @@ describe('headlineFor, several places', () => {
   it('names the last forecast when no place has a newer one', () => {
     const stale = [place(1, 'Sample Tor', 4, { fresh: false }), place(2, 'Invented Pool', 3, { fresh: false })];
     expect(headline(update(stale))).toStrictEqual({
-      headline: 'No new forecast since 04:30.', sub: 'Sample Tor looked best then, Worth it.', bestId: 1,
+      headline: 'No new forecast since 04:30 today.', sub: 'Sample Tor looked best then, Worth it.', bestId: 1,
     });
   });
 
@@ -110,12 +110,12 @@ describe('headlineFor, several places', () => {
   it('leads every row with the last forecast time when no place is fresh', () => {
     const stale = (id, name, stars, over = {}) => place(id, name, stars, { fresh: false, ...over });
     expect(headline(update([stale(1, 'A', 4), stale(2, 'B', 4)], { best: [1, 2] })))
-      .toStrictEqual({ headline: 'No new forecast since 04:30.', sub: 'A and B both look best, Worth it.', bestId: null });
+      .toStrictEqual({ headline: 'No new forecast since 04:30 today.', sub: 'A and B both look best, Worth it.', bestId: null });
     expect(headline(update([stale(1, 'A', 2), stale(2, 'B', 1)])).sub)
       .toBe('Neither place looks promising. A is highest rated, Poor.');
     const unrated = (id) => stale(id, 'x', null, { state: 'NOT_RATED', before: null });
     expect(headline(update([unrated(1), unrated(2)], { best: [] })))
-      .toStrictEqual({ headline: 'No new forecast since 04:30.', sub: 'Neither place has a rating.', bestId: null });
+      .toStrictEqual({ headline: 'No new forecast since 04:30 today.', sub: 'Neither place has a rating.', bestId: null });
   });
 
   it('gives no best for a tie, all poor or none rated', () => {
@@ -196,7 +196,7 @@ describe('headlineFor, one place', () => {
     expect(one(place(1, 'Sample Tor', 4, { before: null })).headline).toBe('Sample Tor: Worth it.');
     expect(one(place(1, 'Sample Tor', 4, { fresh: false }), { baselinePassed: false }).headline).toBe('Sample Tor: Worth it.');
     expect(one(place(1, 'Sample Tor', 4, { fresh: false })).headline)
-      .toBe('Sample Tor: Worth it. No new forecast since 04:30.');
+      .toBe('Sample Tor: Worth it. No new forecast since 04:30 today.');
     expect(one(place(1, 'Sample Tor', 4, { before: { state: 'STOOD_DOWN', stars: null } })).headline)
       .toBe('Sample Tor: Worth it, up from Poor.');
     expect(one(place(1, 'Sample Tor', null, { state: 'NOT_RATED' })).headline).toBe('Sample Tor: not rated.');
@@ -275,7 +275,7 @@ describe('changeLines', () => {
   it('names a place with no newer forecast only when another has one', () => {
     const stale = place(2, 'B', 3, { fresh: false });
     expect(texts([place(1, 'A', 4), stale]))
-      .toStrictEqual(['A: still Worth it.', 'B: Maybe. No new forecast since 04:30.']);
+      .toStrictEqual(['A: still Worth it.', 'B: Maybe. No new forecast since 04:30 today.']);
     expect(texts([place(1, 'A', 4, { fresh: false }), stale])).toStrictEqual([]);
   });
 
@@ -305,6 +305,15 @@ describe('stripLines', () => {
   it('names the day of a time that is not the event day', () => {
     expect(stripLines({ ...base, openFrom: Date.parse('2026-05-09T19:40:00Z') }).line2)
       .toBe('Opens by itself from about 20:40 (Sat)');
+  });
+
+  it('does not say "today" twice on a plan for today, and keeps any other day', () => {
+    const open = { ...base, plan: { ...plan, date: TODAY }, opened: true, headline: 'No change overnight.' };
+    expect(stripLines({ ...open, latest: '04:30 today' }).line2).toBe("Today's sunrise plan · latest forecast 04:30");
+    expect(stripLines({ ...open, latest: '21:10 yesterday' }).line2)
+      .toBe("Today's sunrise plan · latest forecast 21:10 yesterday");
+    expect(stripLines({ ...open, plan, latest: '04:30 today' }).line2)
+      .toBe("Tomorrow's sunrise plan · latest forecast 04:30 today");
   });
 
   it('leads with the headline once open', () => {

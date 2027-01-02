@@ -80,14 +80,13 @@ function refitter(map, points, options, onProgrammaticMove) {
 /**
  * Fits the map to a region's locations when handed off from a Plan-tab bet card.
  * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps. {@code target.instant} marks the
- * door that was waiting when the map first mounted: it jumps. {@code target.opensPlace} marks a door about to open a
- * place: the fit leaves the panel's room though it is not up yet, if it would dock ({@code panelWouldDock}).
+ * door that was waiting when the map first mounted: it jumps.
  * {@code target.keep} moves nothing and only says the view is framed. {@code target.clearChrome} (a phone's show-all door)
  * puts the top inset under the chrome as it stands, and once more if that changes soon after ({@code useChromeRefit}).
  */
 export default function FitBoundsController({
   target, active = true, onProgrammaticMove = undefined, placePanelOpen = false, onTakeView = undefined,
-  panelWouldDock = false, chromeNonce = 0, placeSelected = false,
+  chromeNonce = 0, placeSelected = false,
 }) {
   const map = useMap();
   const appliedKey = useRef(null);
@@ -108,7 +107,7 @@ export default function FitBoundsController({
     appliedKey.current = target.key;
     onProgrammaticMove?.();
     map.invalidateSize?.({ animate: false });
-    const rightInset = panelPx(map, placePanelOpen || (target.opensPlace && panelWouldDock));
+    const rightInset = panelPx(map, placePanelOpen);
     const { options, under } = fitOptionsFor(map, target, rightInset);
     const fit = () => map.fitBounds(L.latLngBounds(target.points), options);
     frame(map, fit, target.readerPick ? onTakeView : null);
@@ -129,7 +128,6 @@ FitBoundsController.propTypes = {
     paddingTopLeft: PropTypes.arrayOf(PropTypes.number),
     paddingBottomRight: PropTypes.arrayOf(PropTypes.number),
     instant: PropTypes.bool,
-    opensPlace: PropTypes.bool,
     readerPick: PropTypes.bool,
     keep: PropTypes.bool,
     clearChrome: PropTypes.bool,
@@ -137,7 +135,6 @@ FitBoundsController.propTypes = {
   active: PropTypes.bool,
   onProgrammaticMove: PropTypes.func,
   onTakeView: PropTypes.func,
-  panelWouldDock: PropTypes.bool,
   chromeNonce: PropTypes.number,
   placeSelected: PropTypes.bool,
 };

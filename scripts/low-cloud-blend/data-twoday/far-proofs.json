@@ -1,0 +1,1253 @@
+{
+ "direct_reads": {
+  "gone_from_bucket": [],
+  "largest_difference": 0.0,
+  "values": [
+   {
+    "date": "2026-12-24",
+    "event": "sunset",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026122221",
+    "source": 45.0,
+    "station": "UKMU0032410",
+    "table": 45.0
+   },
+   {
+    "date": "2026-11-11",
+    "event": "sunrise",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026110921",
+    "source": 100.0,
+    "station": "UKI0000EGWU",
+    "table": 100.0
+   },
+   {
+    "date": "2026-12-17",
+    "event": "sunrise",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026121521",
+    "source": 34.0,
+    "station": "UKI0000EGHI",
+    "table": 34.0
+   },
+   {
+    "date": "2026-10-07",
+    "event": "sunrise",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026100521",
+    "source": 100.0,
+    "station": "UKI0000EGGP",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-09",
+    "event": "sunset",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026110721",
+    "source": 13.0,
+    "station": "UKI0000EGQK",
+    "table": 13.0
+   },
+   {
+    "date": "2026-11-27",
+    "event": "sunset",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026112521",
+    "source": 100.0,
+    "station": "UKI0000EGVA",
+    "table": 100.0
+   },
+   {
+    "date": "2026-10-22",
+    "event": "sunset",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026102021",
+    "source": 6.0,
+    "station": "UKI0000EGXW",
+    "table": 6.0
+   },
+   {
+    "date": "2026-11-13",
+    "event": "sunrise",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026111121",
+    "source": 100.0,
+    "station": "UKI0000EGPL",
+    "table": 100.0
+   },
+   {
+    "date": "2026-12-17",
+    "event": "sunset",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026121521",
+    "source": 30.0,
+    "station": "UKI0000EGWC",
+    "table": 30.0
+   },
+   {
+    "date": "2026-12-16",
+    "event": "sunset",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026121421",
+    "source": 91.0,
+    "station": "UKI0000EGOS",
+    "table": 91.0
+   },
+   {
+    "date": "2026-11-09",
+    "event": "sunset",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026110721",
+    "source": 72.0,
+    "station": "UKI0000EGVP",
+    "table": 72.0
+   },
+   {
+    "date": "2026-12-12",
+    "event": "sunrise",
+    "lead": 1,
+    "model": "ukmo",
+    "run": "2026121021",
+    "source": 26.0,
+    "station": "UKI0000EGPA",
+    "table": 26.0
+   },
+   {
+    "date": "2026-10-08",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026100512",
+    "source": 28.2593,
+    "station": "UKI0000EGYH",
+    "table": 28.2593
+   },
+   {
+    "date": "2026-12-06",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026120312",
+    "source": 97.0,
+    "station": "UKI0000EGYH",
+    "table": 97.0
+   },
+   {
+    "date": "2026-11-04",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026110112",
+    "source": 100.0,
+    "station": "UKI0000EGWU",
+    "table": 100.0
+   },
+   {
+    "date": "2026-10-08",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026100512",
+    "source": 43.3704,
+    "station": "UKI0000EGHI",
+    "table": 43.3704
+   },
+   {
+    "date": "2026-11-21",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026111812",
+    "source": 7.5556,
+    "station": "UKI0000EGVA",
+    "table": 7.5556
+   },
+   {
+    "date": "2026-11-11",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026110812",
+    "source": 79.0741,
+    "station": "UKI0000EGDY",
+    "table": 79.0741
+   },
+   {
+    "date": "2026-12-10",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026120712",
+    "source": 64.0,
+    "station": "UKI0000EGYM",
+    "table": 64.0
+   },
+   {
+    "date": "2026-12-26",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026122312",
+    "source": 98.0,
+    "station": "UKI0000EGPL",
+    "table": 98.0
+   },
+   {
+    "date": "2026-12-10",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026120712",
+    "source": 3.0,
+    "station": "UKI0000EGWU",
+    "table": 3.0
+   },
+   {
+    "date": "2026-12-25",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026122212",
+    "source": 59.0,
+    "station": "UKI0000EGQM",
+    "table": 59.0
+   },
+   {
+    "date": "2026-10-17",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026101412",
+    "source": 13.2222,
+    "station": "UKI0000EGXE",
+    "table": 13.2222
+   },
+   {
+    "date": "2026-10-10",
+    "event": "sunset",
+    "lead": 2,
+    "model": "glob",
+    "run": "2026100712",
+    "source": 17.2963,
+    "station": "UKI0000EGXV",
+    "table": 17.2963
+   },
+   {
+    "date": "2026-11-18",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026111518",
+    "source": 64.0,
+    "station": "UKI0000EGWC",
+    "table": 64.0
+   },
+   {
+    "date": "2026-11-18",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026111518",
+    "source": 50.0,
+    "station": "UKI0000EGGW",
+    "table": 50.0
+   },
+   {
+    "date": "2026-12-12",
+    "event": "sunset",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026120918",
+    "source": 53.0,
+    "station": "UKI0000EGXT",
+    "table": 53.0
+   },
+   {
+    "date": "2026-10-24",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026102118",
+    "source": 38.0,
+    "station": "UKI0000EGXV",
+    "table": 38.0
+   },
+   {
+    "date": "2026-11-18",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026111518",
+    "source": 54.0,
+    "station": "UKI0000EGLL",
+    "table": 54.0
+   },
+   {
+    "date": "2026-10-25",
+    "event": "sunset",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026102218",
+    "source": 44.0,
+    "station": "UKI0000EGAC",
+    "table": 44.0
+   },
+   {
+    "date": "2026-10-16",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026101318",
+    "source": 100.0,
+    "station": "UKI0000EGKB",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-25",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026112218",
+    "source": 0.0,
+    "station": "UKI0000EGMD",
+    "table": 0.0
+   },
+   {
+    "date": "2026-12-10",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026120718",
+    "source": 64.0,
+    "station": "UKI0000EGLF",
+    "table": 64.0
+   },
+   {
+    "date": "2026-11-28",
+    "event": "sunset",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026112518",
+    "source": 97.0,
+    "station": "UKI0000EGCC",
+    "table": 97.0
+   },
+   {
+    "date": "2026-10-24",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026102118",
+    "source": 0.0,
+    "station": "UKI0000EGGP",
+    "table": 0.0
+   },
+   {
+    "date": "2026-11-08",
+    "event": "sunset",
+    "lead": 2,
+    "model": "icon",
+    "run": "2026110518",
+    "source": 51.0,
+    "station": "UKI0000EGVP",
+    "table": 51.0
+   },
+   {
+    "date": "2026-12-07",
+    "event": "sunset",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026120500",
+    "source": 98.0,
+    "station": "UKI0000EGNJ",
+    "table": 98.0
+   },
+   {
+    "date": "2026-11-06",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026110318",
+    "source": 91.0,
+    "station": "UKI0000EGXT",
+    "table": 91.0
+   },
+   {
+    "date": "2026-10-28",
+    "event": "sunset",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026102518",
+    "source": 1.0,
+    "station": "UKI0000EGCK",
+    "table": 1.0
+   },
+   {
+    "date": "2026-10-25",
+    "event": "sunset",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026102218",
+    "source": 7.0,
+    "station": "UKI0000EGVA",
+    "table": 7.0
+   },
+   {
+    "date": "2026-11-23",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026112018",
+    "source": 15.0,
+    "station": "UKI0000EGGW",
+    "table": 15.0
+   },
+   {
+    "date": "2026-11-07",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026110418",
+    "source": 55.0,
+    "station": "UKI0000EGSH",
+    "table": 55.0
+   },
+   {
+    "date": "2026-10-18",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026101518",
+    "source": 13.0,
+    "station": "UKI0000EGKB",
+    "table": 13.0
+   },
+   {
+    "date": "2026-10-09",
+    "event": "sunset",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026100618",
+    "source": 0.0,
+    "station": "UKI0000EGSH",
+    "table": 0.0
+   },
+   {
+    "date": "2026-11-15",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026111218",
+    "source": 100.0,
+    "station": "UKI0000EGPO",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-09",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026110618",
+    "source": 1.0,
+    "station": "UKI0000EGDM",
+    "table": 1.0
+   },
+   {
+    "date": "2026-12-03",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026113018",
+    "source": 0.0,
+    "station": "UKMU0043917",
+    "table": 0.0
+   },
+   {
+    "date": "2026-12-13",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "arpege",
+    "run": "2026121100",
+    "source": 0.0,
+    "station": "UKI0000EGSS",
+    "table": 0.0
+   },
+   {
+    "date": "2026-10-25",
+    "event": "sunset",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026102218",
+    "source": 19.4815,
+    "station": "UKI0000EGXZ",
+    "table": 19.4815
+   },
+   {
+    "date": "2026-10-16",
+    "event": "sunset",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026101318",
+    "source": 9.1111,
+    "station": "UKI0000EGNJ",
+    "table": 9.1111
+   },
+   {
+    "date": "2026-12-26",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026122318",
+    "source": 44.0,
+    "station": "UKI0000EGVA",
+    "table": 44.0
+   },
+   {
+    "date": "2026-12-10",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026120718",
+    "source": 23.0,
+    "station": "UKI0000EGNV",
+    "table": 23.0
+   },
+   {
+    "date": "2026-10-08",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026100518",
+    "source": 14.6667,
+    "station": "UKI0000EGXS",
+    "table": 14.6667
+   },
+   {
+    "date": "2026-10-18",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026101518",
+    "source": 0.8148,
+    "station": "UKI0000EGDM",
+    "table": 0.8148
+   },
+   {
+    "date": "2026-12-23",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026122018",
+    "source": 9.0,
+    "station": "UKI0000EGNJ",
+    "table": 9.0
+   },
+   {
+    "date": "2026-11-01",
+    "event": "sunset",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026102918",
+    "source": 100.0,
+    "station": "UKI0000EGNJ",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-09",
+    "event": "sunset",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026110618",
+    "source": 0.0,
+    "station": "UKI0000EGVN",
+    "table": 0.0
+   },
+   {
+    "date": "2026-12-16",
+    "event": "sunrise",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026121318",
+    "source": 6.0,
+    "station": "UKMU0043917",
+    "table": 6.0
+   },
+   {
+    "date": "2026-11-27",
+    "event": "sunset",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026112418",
+    "source": 66.0,
+    "station": "UKI0000EGLL",
+    "table": 66.0
+   },
+   {
+    "date": "2026-10-18",
+    "event": "sunset",
+    "lead": 2,
+    "model": "ecmwf",
+    "run": "2026101518",
+    "source": 20.8519,
+    "station": "UKI0000EGGW",
+    "table": 20.8519
+   },
+   {
+    "date": "2026-11-24",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026112012",
+    "source": 100.0,
+    "station": "UKI0000EGYD",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-21",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026111712",
+    "source": 0.0,
+    "station": "UKI0000EGGP",
+    "table": 0.0
+   },
+   {
+    "date": "2026-11-24",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026112012",
+    "source": 98.5556,
+    "station": "UKI0000EGFF",
+    "table": 98.5556
+   },
+   {
+    "date": "2026-11-13",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026110912",
+    "source": 97.6667,
+    "station": "UKI0000EGNM",
+    "table": 97.6667
+   },
+   {
+    "date": "2026-12-25",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026122112",
+    "source": 23.0,
+    "station": "UKI0000EGOV",
+    "table": 23.0
+   },
+   {
+    "date": "2026-11-19",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026111512",
+    "source": 92.4074,
+    "station": "UKI0000EGGP",
+    "table": 92.4074
+   },
+   {
+    "date": "2026-11-12",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026110812",
+    "source": 8.0,
+    "station": "UKI0000EGPL",
+    "table": 8.0
+   },
+   {
+    "date": "2026-10-10",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026100612",
+    "source": 3.5926,
+    "station": "UKI0000EGOS",
+    "table": 3.5926
+   },
+   {
+    "date": "2026-10-28",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026102412",
+    "source": 9.3704,
+    "station": "UKI0000EGNV",
+    "table": 9.3704
+   },
+   {
+    "date": "2026-10-09",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026100512",
+    "source": 4.8519,
+    "station": "UKI0000EGPU",
+    "table": 4.8519
+   },
+   {
+    "date": "2026-10-21",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026101712",
+    "source": 100.0,
+    "station": "UKI0000EGPU",
+    "table": 100.0
+   },
+   {
+    "date": "2026-10-23",
+    "event": "sunset",
+    "lead": 3,
+    "model": "glob",
+    "run": "2026101912",
+    "source": 100.0,
+    "station": "UKI0000EGMD",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-15",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026111118",
+    "source": 94.6667,
+    "station": "UKI0000EGLL",
+    "table": 94.6667
+   },
+   {
+    "date": "2026-10-12",
+    "event": "sunset",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026100818",
+    "source": 94.6667,
+    "station": "UKI0000EGKB",
+    "table": 94.6667
+   },
+   {
+    "date": "2026-12-27",
+    "event": "sunset",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026122318",
+    "source": 100.0,
+    "station": "UKI0000EGQK",
+    "table": 100.0
+   },
+   {
+    "date": "2026-10-28",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026102418",
+    "source": 72.0,
+    "station": "UKI0000EGGP",
+    "table": 72.0
+   },
+   {
+    "date": "2026-11-28",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026112500",
+    "source": 68.0,
+    "station": "UKI0000EGXE",
+    "table": 68.0
+   },
+   {
+    "date": "2026-12-08",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026120500",
+    "source": 0.0,
+    "station": "UKI0000EGXZ",
+    "table": 0.0
+   },
+   {
+    "date": "2026-10-13",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026100918",
+    "source": 84.6667,
+    "station": "UKI0000EGXS",
+    "table": 84.6667
+   },
+   {
+    "date": "2026-11-10",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026110618",
+    "source": 84.0,
+    "station": "UKI0000EGHH",
+    "table": 84.0
+   },
+   {
+    "date": "2026-12-08",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026120500",
+    "source": 24.0,
+    "station": "UKI0000EGYE",
+    "table": 24.0
+   },
+   {
+    "date": "2026-11-13",
+    "event": "sunset",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026110918",
+    "source": 65.0,
+    "station": "UKI0000EGHQ",
+    "table": 65.0
+   },
+   {
+    "date": "2026-11-19",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026111518",
+    "source": 65.3333,
+    "station": "UKI0000EGHH",
+    "table": 65.3333
+   },
+   {
+    "date": "2026-12-24",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "icon",
+    "run": "2026122018",
+    "source": 51.0,
+    "station": "UKI0000EGWC",
+    "table": 51.0
+   },
+   {
+    "date": "2026-10-11",
+    "event": "sunset",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026100718",
+    "source": 9.0,
+    "station": "UKW00035046",
+    "table": 9.0
+   },
+   {
+    "date": "2026-11-01",
+    "event": "sunset",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026102818",
+    "source": 100.0,
+    "station": "UKI0000EGYM",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-22",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026111818",
+    "source": 9.0,
+    "station": "UKI0000EGQL",
+    "table": 9.0
+   },
+   {
+    "date": "2026-12-24",
+    "event": "sunset",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026122018",
+    "source": 100.0,
+    "station": "UKI0000EGNM",
+    "table": 100.0
+   },
+   {
+    "date": "2026-12-02",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026112818",
+    "source": 100.0,
+    "station": "UKI0000EGXZ",
+    "table": 100.0
+   },
+   {
+    "date": "2026-12-05",
+    "event": "sunset",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026120118",
+    "source": 67.0,
+    "station": "UKI0000EGQM",
+    "table": 67.0
+   },
+   {
+    "date": "2026-12-18",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026121418",
+    "source": 93.0,
+    "station": "UKI0000EGDM",
+    "table": 93.0
+   },
+   {
+    "date": "2026-11-25",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026112112",
+    "source": 32.0,
+    "station": "UKI0000EGHH",
+    "table": 32.0
+   },
+   {
+    "date": "2026-12-26",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026122300",
+    "source": 91.0,
+    "station": "UKI0000EGHI",
+    "table": 91.0
+   },
+   {
+    "date": "2026-10-14",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026101018",
+    "source": 0.0,
+    "station": "UKI0000EGNJ",
+    "table": 0.0
+   },
+   {
+    "date": "2026-12-14",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026121100",
+    "source": 60.0,
+    "station": "UKI0000EGQL",
+    "table": 60.0
+   },
+   {
+    "date": "2026-10-28",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "arpege",
+    "run": "2026102418",
+    "source": 1.0,
+    "station": "UKI0000EGQM",
+    "table": 1.0
+   },
+   {
+    "date": "2026-12-27",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026122318",
+    "source": 2.0,
+    "station": "UKI0000EGCC",
+    "table": 2.0
+   },
+   {
+    "date": "2026-12-01",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026112718",
+    "source": 64.0,
+    "station": "UKI0000EGNJ",
+    "table": 64.0
+   },
+   {
+    "date": "2026-12-08",
+    "event": "sunset",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026120418",
+    "source": 100.0,
+    "station": "UKI0000EGOP",
+    "table": 100.0
+   },
+   {
+    "date": "2026-11-29",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026112518",
+    "source": 97.0,
+    "station": "UKI0000EGOS",
+    "table": 97.0
+   },
+   {
+    "date": "2026-11-08",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026110418",
+    "source": 12.7407,
+    "station": "UKI0000EGYE",
+    "table": 12.7407
+   },
+   {
+    "date": "2026-12-26",
+    "event": "sunset",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026122218",
+    "source": 56.0,
+    "station": "UKI0000EGUL",
+    "table": 56.0
+   },
+   {
+    "date": "2026-11-21",
+    "event": "sunset",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026111718",
+    "source": 65.7778,
+    "station": "UKI0000EGCK",
+    "table": 65.7778
+   },
+   {
+    "date": "2026-12-22",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026121818",
+    "source": 6.0,
+    "station": "UKI0000EGSH",
+    "table": 6.0
+   },
+   {
+    "date": "2026-11-03",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026103018",
+    "source": 71.5556,
+    "station": "UKI0000EGCC",
+    "table": 71.5556
+   },
+   {
+    "date": "2026-11-19",
+    "event": "sunset",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026111518",
+    "source": 22.037,
+    "station": "UKI0000EGHH",
+    "table": 22.037
+   },
+   {
+    "date": "2026-10-19",
+    "event": "sunset",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026101518",
+    "source": 11.0741,
+    "station": "UKI0000EGQM",
+    "table": 11.0741
+   },
+   {
+    "date": "2026-11-02",
+    "event": "sunrise",
+    "lead": 3,
+    "model": "ecmwf",
+    "run": "2026102918",
+    "source": 100.0,
+    "station": "UKI0000EGPO",
+    "table": 100.0
+   }
+  ],
+  "values_checked": 108,
+  "values_equal_to_0.01": 108
+ },
+ "geometry": {
+  "largest_error": {
+   "bearing_from_azimuth_deg": 3e-05,
+   "km_from_226": 0.0001
+  },
+  "points": 9240,
+  "sample": [
+   {
+    "azimuth": 226,
+    "bearing": 226.0,
+    "date": "2026-12-24",
+    "event": "sunset",
+    "far": [
+     55.149053,
+     -5.695011
+    ],
+    "km": 226.0,
+    "station": "UKMU0032410",
+    "viewpoint": [
+     56.588029,
+     -3.136204
+    ]
+   },
+   {
+    "azimuth": 118,
+    "bearing": 118.0,
+    "date": "2026-11-11",
+    "event": "sunrise",
+    "far": [
+     51.04667,
+     0.991099
+    ],
+    "km": 226.0,
+    "station": "UKI0000EGWU",
+    "viewpoint": [
+     52.035955,
+     -1.863943
+    ]
+   },
+   {
+    "azimuth": 128,
+    "bearing": 128.0,
+    "date": "2026-12-17",
+    "event": "sunrise",
+    "far": [
+     50.308129,
+     -0.115055
+    ],
+    "km": 226.0001,
+    "station": "UKI0000EGHI",
+    "viewpoint": [
+     51.58675,
+     -2.623095
+    ]
+   },
+   {
+    "azimuth": 98,
+    "bearing": 98.0,
+    "date": "2026-10-07",
+    "event": "sunrise",
+    "far": [
+     53.156761,
+     -1.177294
+    ],
+    "km": 226.0,
+    "station": "UKI0000EGGP",
+    "viewpoint": [
+     53.486972,
+     -4.535073
+    ]
+   },
+   {
+    "azimuth": 238,
+    "bearing": 238.0,
+    "date": "2026-11-09",
+    "event": "sunset",
+    "far": [
+     57.075732,
+     -5.116112
+    ],
+    "km": 226.0,
+    "station": "UKI0000EGQK",
+    "viewpoint": [
+     58.193171,
+     -1.94398
+    ]
+   },
+   {
+    "azimuth": 235,
+    "bearing": 235.0,
+    "date": "2026-11-27",
+    "event": "sunset",
+    "far": [
+     51.072228,
+     -3.0923
+    ],
+    "km": 226.0001,
+    "station": "UKI0000EGVA",
+    "viewpoint": [
+     52.268296,
+     -0.442232
+    ]
+   },
+   {
+    "azimuth": 253,
+    "bearing": 253.0,
+    "date": "2026-10-22",
+    "event": "sunset",
+    "far": [
+     52.844448,
+     -2.125913
+    ],
+    "km": 225.9999,
+    "station": "UKI0000EGXW",
+    "viewpoint": [
+     53.482456,
+     1.093182
+    ]
+   },
+   {
+    "azimuth": 124,
+    "bearing": 124.0,
+    "date": "2026-11-13",
+    "event": "sunrise",
+    "far": [
+     56.882879,
+     -5.846947
+    ],
+    "km": 226.0,
+    "station": "UKI0000EGPL",
+    "viewpoint": [
+     58.057758,
+     -8.931865
+    ]
+   }
+  ]
+ },
+ "nearest_cell_brute_force": {
+  "arpege": "60/60",
+  "ecmwf": "60/60",
+  "glob": "60/60",
+  "icon": "60/60",
+  "ukmo": "60/60"
+ },
+ "run_choice_against_cone": {
+  "compared": 83160,
+  "different": 0
+ },
+ "tables": {
+  "2": {
+   "entries": 101,
+   "highest": 100,
+   "lowest": 0,
+   "non_decreasing": true
+  },
+  "3": {
+   "entries": 101,
+   "highest": 100,
+   "lowest": 0,
+   "non_decreasing": true
+  },
+  "refit_equals_file": true
+ }
+}

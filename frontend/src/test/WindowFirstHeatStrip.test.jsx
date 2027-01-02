@@ -17,6 +17,11 @@ import { withMeasuredLayout } from './measuredLayoutKit.js';
 import { stubHeightsByClass } from './stubHeightsByClass.js';
 import { readAppCss } from './appCss.js';
 import { VERDICT_WORDS } from '../utils/verdictWords.js';
+import { spokenPlaceLine } from './spokenPlaceLine.js';
+import ThisWeekBar from '../components/shell/ThisWeekBar.jsx';
+import YourPlacesRow from '../components/YourPlacesRow.jsx';
+import { weekBestOf } from '../utils/weekBest.js';
+import { buildScoreIndex } from '../utils/locationSheet.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -61,6 +66,8 @@ vi.mock('../utils/heatThumbPaint.js', async (importOriginal) => {
 // convention, the `WindowRowFieldMap.test.jsx` precedent) so a test can flip it mid-run with
 // `rerender`, which a per-file matchMedia stub cannot do without flipping every other test in this
 // large file too (matrix-axis plan §6.4).
+vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
+vi.mock('../api/areasApi.js', () => ({ fetchAreaOutlook: vi.fn(() => Promise.resolve([])), fetchAreaDirectory: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 
 const TODAY = '2026-08-04';
@@ -420,7 +427,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -439,7 +446,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     ];
     await renderStrip({ cards: [ratedCard({ pool })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside',
     })).toBeInTheDocument();
   });
 
@@ -457,7 +464,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -627,11 +634,11 @@ describe('WindowFirstHeatStrip — what a card says', () => {
  * on, the label's four tiers and its silences, the counts, and the sentence.
  */
 describe('WindowFirstHeatStrip — the best you could actually reach', () => {
-  it('names the pool head and prints no rating chip: the rating is the map\'s, and the name says its word', async () => {
+  it('names the pool head and prints no rating chip: the rating is the map\'s, and the name says no rating', async () => {
     await renderStrip({ cards: [ratedCard()] });
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
     expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
-    expect(screen.getByRole('button', { name: /best Bamburgh Beach, Worth it/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /best place Bamburgh Beach/ })).toBeInTheDocument();
   });
 
   it('carries region, drive and leave-by in the title, and only the parts it has', async () => {
@@ -693,7 +700,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
         'Northumberland & Tyneside, 40 min, leave 20:11, high water — the water it wants',
       );
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, high water, right here',
       })).toBeInTheDocument();
     });
@@ -710,7 +717,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(glyph).toHaveAttribute('data-wide', 'true');
       expect(glyph.querySelector('path[data-letter]')).toHaveAttribute('data-letter', 'M');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, mid tide, right here',
       })).toBeInTheDocument();
     });
@@ -737,7 +744,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(screen.getByTestId('wf-heat-best'))
         .toHaveAttribute('title', 'Northumberland & Tyneside, 40 min, leave 20:11');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11',
       })).toBeInTheDocument();
     });
@@ -917,7 +924,7 @@ describe('WindowFirstHeatStrip — topics on the card', () => {
         hotTopics: [LUNAR_ECLIPSE_TOPIC],
       });
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, Worth it, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best place Bamburgh Beach, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
       })).toBeInTheDocument();
     });
   });
@@ -3644,13 +3651,18 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     useIsMobile.mockReturnValue(false);
   });
 
-  it('desktop: the lanes grid sits between the sticky day row and the first card row, outside .wf-dhrow', async () => {
+  it('desktop: one lane grid follows the last card row, holding the label and the list, outside .wf-dhrow', async () => {
     await renderStrip({ cards: COLUMNS, hotTopics: [tide(D4)] });
     const kids = Array.from(screen.getByTestId('wf-heat-grid').children);
     const dhrow = screen.getByTestId('wf-heat-dhrow');
     const lanes = screen.getByTestId('wf-glance-lanes');
-    expect(kids.indexOf(lanes)).toBe(kids.indexOf(dhrow) + 1);
-    expect(kids[kids.indexOf(lanes) + 1]).toHaveClass('wf-hrow');
+    const rows = kids.filter((el) => el.classList.contains('wf-hrow'));
+    expect(rows).toHaveLength(2);
+    const grid = kids[kids.indexOf(rows[1]) + 1];
+    expect(grid).toHaveClass('wf-lanegrid');
+    expect(grid).toContainElement(lanes);
+    expect(lanes.previousElementSibling).toBe(screen.getByTestId('wf-lane-label'));
+    expect(kids.indexOf(grid)).toBeGreaterThan(kids.indexOf(dhrow));
     expect(dhrow).not.toContainElement(lanes);
     expect(lanes).toHaveClass('wf-lanes');
     expect(lanes).not.toHaveClass('wf-dhrow');
@@ -3665,8 +3677,8 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     });
     const items = within(screen.getByTestId('wf-glance-lanes')).getAllByRole('listitem');
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveStyle({ '--ls': '1', '--le': '4', '--lr': '1' });
-    expect(items[1]).toHaveStyle({ '--ls': '2', '--le': '3', '--lr': '2' });
+    expect(items[0]).toHaveStyle({ '--ls': '1', '--le': '4', '--lr': '2' });
+    expect(items[1]).toHaveStyle({ '--ls': '2', '--le': '3', '--lr': '3' });
     const lane = within(items[0]).getByTestId('wf-glance-lane');
     expect(lane.style.getPropertyValue('--c')).toBe('#6CC3E0');
     expect(items[0].style.getPropertyValue('--c')).toBe('');
@@ -3748,7 +3760,7 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     id: 'spring-tide:run', type: 'spring-tide', startDate: D4, endDate: D6, coincidence: [], dayRanges: [],
   };
 
-  it('routes a press: a lane carrying a jump opens its window, never Coming up (the entry is drawn as the lane)', async () => {
+  it('routes a press: a lane carrying a jump opens its window, never Coming up', async () => {
     const onOpenLaneOnMap = vi.fn();
     await renderStrip({
       cards: COLUMNS,
@@ -3778,87 +3790,15 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     expect(lane.textContent).not.toMatch(/Coming up/);
   });
 
-  describe('reporting the entries the lanes carry, for Further ahead to leave out (D5)', () => {
-    it('reports the set of jump entries once the lanes are drawn', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([SPRING_RUN.id]));
+  it('draws no lane when the strip withdraws (no spots)', async () => {
+    await renderStrip({
+      cards: COLUMNS,
+      spots: [],
+      hotTopics: [tide(D4)],
+      comingUpEntries: [SPRING_RUN],
+      renderedEntryIds: new Set([SPRING_RUN.id]),
     });
-
-    it('reports an empty set when no lane carries an entry (an entry with no lane stays listed)', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [],
-        renderedEntryIds: new Set(),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-    });
-
-    it('reports an entry once however many lanes or days carry it, and not again when nothing changed', async () => {
-      const onLaneEntryIds = vi.fn();
-      const props = {
-        cards: COLUMNS,
-        hotTopics: [tide(D4, 1, 2), tide(D5, 2, 2), inversion(D6)],
-        comingUpEntries: [{ ...SPRING_RUN, endDate: D5 }],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      };
-      const view = await renderStrip(props);
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([SPRING_RUN.id]));
-      const calls = onLaneEntryIds.mock.calls.length;
-      await view.rerender();
-      expect(onLaneEntryIds.mock.calls.length).toBe(calls);
-    });
-
-    it('reports no entries when the strip withdraws (no spots), so the entry is not left out of both places', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        spots: [],
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      });
-      expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-      expect(onLaneEntryIds).not.toHaveBeenCalledWith(new Set([SPRING_RUN.id]));
-    });
-
-    it('takes its entries back when it unmounts', async () => {
-      const onLaneEntryIds = vi.fn();
-      const view = await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set([SPRING_RUN.id]),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([SPRING_RUN.id]));
-      await view.unmount();
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-    });
-
-    it('is not an entry the feed has not rendered: a jump needs a listed entry to point at', async () => {
-      const onLaneEntryIds = vi.fn();
-      await renderStrip({
-        cards: COLUMNS,
-        hotTopics: [tide(D4)],
-        comingUpEntries: [SPRING_RUN],
-        renderedEntryIds: new Set(),
-        onLaneEntryIds,
-      });
-      expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
-    });
+    expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
   });
 
   it('routes a press: a weather topic with a forecast opens the Map door, as the old block did', async () => {
@@ -3893,7 +3833,7 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
     expect(screen.queryByRole('button', { name: /Spring tide/ })).toBeNull();
   });
 
-  it('phone: each day\'s lanes are a cell directly under ITS OWN day header; lane-free days add nothing', async () => {
+  it('phone: each day\'s lanes are a cell after ITS OWN cards; lane-free days add nothing', async () => {
     useIsMobile.mockReturnValue(true);
     await renderStrip({ cards: COLUMNS, hotTopics: [tide(D5, 1, 2), tide(D6, 2, 2)] });
     expect(screen.queryByTestId('wf-glance-lanes')).toBeNull();
@@ -3902,12 +3842,55 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
       .map((el) => el.getAttribute('data-testid'));
     expect(kids).toEqual([
       'wf-heat-day', 'wf-heat-gone', 'wf-heat-card',
-      'wf-heat-day', 'wf-glance-lanes-day', 'wf-heat-card', 'wf-heat-card',
-      'wf-heat-day', 'wf-glance-lanes-day', 'wf-heat-card', 'wf-heat-empty',
+      'wf-heat-day', 'wf-heat-card', 'wf-heat-card', 'wf-glance-lanes-day',
+      'wf-heat-day', 'wf-heat-card', 'wf-heat-empty', 'wf-glance-lanes-day',
       'wf-heat-day', 'wf-heat-card', 'wf-heat-empty',
     ]);
     // The run is ONE lane drawn on each day it covers.
     expect(screen.getAllByTestId('wf-glance-lane')).toHaveLength(2);
+  });
+
+  // A family lane is keyed by its first member but taps through the first whose window can still be opened.
+  const snow = (type, eventType) => ({
+    type, label: type, date: D5, eventType, regions: [], family: 'SNOW', familyLabel: 'Snow',
+    glance: { weather: true, value: 'v', inFamily: type },
+  });
+  const merged = [snow('SNOW_FRESH', 'SUNRISE'), snow('SNOW_TOPS', 'SUNSET')];
+
+  it('routes a merged lane to the Map door with the tapping member\'s type and event', async () => {
+    const onShowOnMap = vi.fn();
+    await renderStrip({
+      cards: COLUMNS, hotTopics: merged, onShowOnMap, onOpenLaneOnMap: vi.fn(), forecastDates: [D5],
+      openableKeys: new Set([`${D5}:SUNSET`]),
+    });
+    fireEvent.click(screen.getByTestId('wf-glance-lane'));
+    expect(onShowOnMap).toHaveBeenCalledWith({
+      kind: 'event', date: D5, eventType: 'SUNSET', topicType: 'SNOW_TOPS',
+    });
+  });
+
+  it('routes a merged lane to the window with the tapping member\'s type and event', async () => {
+    const onOpenLaneOnMap = vi.fn();
+    await renderStrip({
+      cards: COLUMNS, hotTopics: merged, onOpenLaneOnMap, forecastDates: [], onShowOnMap: vi.fn(),
+      openableKeys: new Set([`${D5}:SUNSET`]),
+    });
+    fireEvent.click(screen.getByTestId('wf-glance-lane'));
+    expect(onOpenLaneOnMap).toHaveBeenCalledWith(`${D5}:SUNSET`, 'SNOW_TOPS');
+  });
+
+  it('opens the blocks the shell holds, and reports a press with the day and block', async () => {
+    const onLanesToggle = vi.fn();
+    const four = ['DUST', 'INVERSION', 'EQUINOX', 'CLEARANCE'].map((type) => ({
+      type, label: type, date: D5, eventType: 'SUNSET', regions: [],
+    }));
+    await renderStrip({ cards: COLUMNS, hotTopics: four, onLanesToggle });
+    expect(screen.getAllByTestId('wf-glance-lane')).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('wf-lane-more'));
+    expect(onLanesToggle).toHaveBeenCalledWith(`${D5}:day`);
+    cleanup();
+    await renderStrip({ cards: COLUMNS, hotTopics: four, lanesOpen: new Set([`${D5}:day`]) });
+    expect(screen.getAllByTestId('wf-glance-lane')).toHaveLength(4);
   });
 });
 
@@ -3979,7 +3962,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     const visible = [count, ...['wf-heat-verdict', 'wf-heat-blanked', 'wf-heat-best'].map((id) => screen.queryByTestId(id))]
       .filter(Boolean)
       // Glyphs and the separator dot are decoration; the words and figures are the label.
-      .map((el) => el.textContent.replace(/^· /, '').trim());
+      .map((el) => spokenPlaceLine(el.textContent.replace(/^· /, '').trim()));
     expect(visible.length).toBeGreaterThanOrEqual(2);
     visible.forEach((text) => expect(sentence.toLowerCase()).toContain(text.toLowerCase()));
   });
@@ -4250,7 +4233,7 @@ describe('WindowFirstHeatStrip — Your places on the best-spot line (find-and-f
     await renderStrip({ cards: [ratedCard()], wrap: (node) => withFavourites(node, { places: [1] }) });
     expect(screen.getByTestId('wf-heat-best-fav')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
-    expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/best Bamburgh Beach.*bookmarked/);
+    expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/best place Bamburgh Beach.*bookmarked/);
   });
 
   it('⚠️ marks nothing for a place inside a bookmarked area, an unbookmarked best, or no provider', async () => {
@@ -4302,18 +4285,44 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
 
   afterEach(() => { useIsMobile.mockReturnValue(false); });
 
+  it('This week prints no rating beside a place: top line, cards, watched lane and Your places hold no star', async () => {
+    const cards = CARDS.map((c, i) => (i === 1 ? { ...c, pickKind: 'best', pickRegion: 'North East' } : c));
+    await watching(['spring-tide:2026-08-04'], {
+      cards,
+      onOpenWatched: vi.fn(),
+      wrap: (node) => withFavourites(
+        <>
+          <ThisWeekBar isMobile={false} weekBest={weekBestOf(cards, null, TODAY)} openWeekBest={() => {}}
+            openFurtherAhead={() => {}} watchingCount={1} />
+          <YourPlacesRow spots={[{ id: 7, name: 'Crimdon Beach' }]}
+            windows={[{ key: `${D5}:SUNRISE`, date: D5, targetType: 'SUNRISE', label: 'Wed sunrise' }]}
+            scoreIndex={buildScoreIndex([{
+              locationId: 7, locationName: 'Crimdon Beach', date: D5, targetType: 'SUNRISE', rating: 4,
+            }])}
+            reachById={new Map()} allowedLocationIds={null} onOpenWindow={() => {}} onOpenPlace={() => {}}
+            onOpenArea={() => {}} />
+          {node}
+        </>,
+        { places: [7], dates: ['spring-tide:2026-08-04'] },
+      ),
+    });
+    expect(screen.getByTestId('this-week-best')).toHaveTextContent('Crimdon Beach');
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent('best Crimdon Beach');
+    expect(screen.getByTestId('your-places-chip')).toHaveTextContent('Crimdon Beach');
+    const attributes = [...document.querySelectorAll('[aria-label], [title]')]
+      .map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''}`);
+    expect([document.body.textContent, ...attributes].join(' ')).not.toMatch(/★|\bstars?\b/i);
+  });
+
   it('with no topic lane carrying the entry, adds a watched lane of its own: mark, name and metric over the plan', async () => {
-    const onLaneEntryIds = vi.fn();
-    await watching(['spring-tide:2026-08-04'], { onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['spring-tide:2026-08-04'], { onOpenWatched: vi.fn() });
     const lane = screen.getByTestId('wf-watched-lane');
     expect(lane.tagName).toBe('BUTTON');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(lane).toHaveTextContent('Spring tide, 4.6 m');
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
-      .toBe('sunrise 05:20, best Crimdon Beach, Worth it, tide on the light ›');
-    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach, Worth it, tide on the light, watching, Wednesday, opens that window on the map$/);
-    // The entry is reported, so Further ahead and Watching do not list it a second time.
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
+      .toBe('sunrise 05:20, best Crimdon Beach, tide on the light ›');
+    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach, tide on the light, watching, Wednesday, opens that window on the map$/);
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
   });
 
@@ -4321,10 +4330,10 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     await watching(['spring-tide:2026-08-04'], { hotTopics: [inversion(D5)], onOpenWatched: vi.fn() });
     const items = [...screen.getByTestId('wf-glance-lanes').children];
     expect(items.map((li) => li.getAttribute('data-testid') ?? 'topic')).toEqual(['wf-watched-lane-item', 'topic']);
-    // Wednesday is the second column; the watched lane takes row 1 and the topic lane (model row 1) row 2.
+    // Wednesday is the second column; the watched lane takes the first lane row (2, under the labels), the topic lane the next.
     expect(items[0].style.getPropertyValue('--ls')).toBe('2');
     expect(items[0].style.getPropertyValue('--le')).toBe('3');
-    expect(items.map((li) => li.style.getPropertyValue('--lr'))).toEqual(['1', '2']);
+    expect(items.map((li) => li.style.getPropertyValue('--lr'))).toEqual(['2', '3']);
   });
 
   it('presses through onOpenWatched with the window, the best place to focus and the pressed element', async () => {
@@ -4345,10 +4354,8 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
   });
 
   it('⚠️ DECORATES a topic lane that carries the entry that day, and never removes it (the two-question rule)', async () => {
-    const onLaneEntryIds = vi.fn();
     await watching(['spring-tide:2026-08-04'], {
       hotTopics: [tideTopic(D4, 1), tideTopic(D5, 2), tideTopic(D6, 3)],
-      onLaneEntryIds,
       onOpenWatched: vi.fn(),
       onOpenLaneOnMap: vi.fn(),
       openableKeys: new Set([`${D5}:SUNRISE`, `${D4}:SUNSET`]),
@@ -4358,35 +4365,30 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(within(lane).getByTestId('wf-watched-plan').textContent.replace(/\s+/g, ' '))
-      .toBe('Wed sunrise 05:20, best Crimdon Beach, Worth it, tide on the light ›');
+      .toBe('Wed sunrise 05:20, best Crimdon Beach, tide on the light ›');
     expect(lane).toHaveAccessibleName(/, watching/);
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     // Its own route is unchanged: it still opens its own window.
     fireEvent.click(lane);
     expect(lane.tagName).toBe('BUTTON');
   });
 
-  it('draws a meteor peak as text that says so, with no map route, and still takes the entry out of Further ahead', async () => {
+  it('draws a meteor peak as text that says so, with no map route', async () => {
     const meteor = {
       id: 'meteor:2026-08-05', type: 'meteor', title: 'Perseids', metric: '~100/hr', startDate: D5, endDate: D5,
       coincidence: [], dayRanges: [],
     };
-    const onLaneEntryIds = vi.fn();
-    await watching(['meteor:2026-08-05'], { comingUpEntries: [meteor], onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['meteor:2026-08-05'], { comingUpEntries: [meteor], onOpenWatched: vi.fn() });
     const lane = screen.getByTestId('wf-watched-lane');
     expect(lane.tagName).toBe('DIV');
     expect(lane).toHaveAttribute('data-kind', 'static');
     expect(within(lane).getByTestId('wf-watched-plan').textContent).toBe('clear-sky check on the night');
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([meteor.id]));
   });
 
   it('draws nothing for a watch with no window in the forecast, a reader whose list has not landed, or no watch', async () => {
-    const onLaneEntryIds = vi.fn();
     await watching(['spring-tide:2026-08-04'], {
-      cards: [stripCard(), CARDS[3]], onLaneEntryIds, onOpenWatched: vi.fn(),
+      cards: [stripCard(), CARDS[3]], onOpenWatched: vi.fn(),
     });
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
     cleanup();
     await renderStrip({
       cards: CARDS, comingUpEntries: [RUN], wrap: (node) => withFavourites(node, { status: 'loading', dates: ['spring-tide:2026-08-04'] }),
@@ -4408,12 +4410,10 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
   });
 
   it('⚠️ a watched entry a topic lane carries but whose plan finds no window still shows: the mark alone, no plan, no arrow', async () => {
-    const onLaneEntryIds = vi.fn();
     const noLight = CARDS.map((card) => ({ ...card, tide: { lightAlignment: 'NONE' }, bestReach: null }));
     await watching(['spring-tide:2026-08-04'], {
       cards: noLight,
       hotTopics: [tideTopic(D4, 1), tideTopic(D5, 2), tideTopic(D6, 3)],
-      onLaneEntryIds,
       onOpenWatched: vi.fn(),
       onOpenLaneOnMap: vi.fn(),
       openableKeys: new Set([`${D5}:SUNRISE`, `${D4}:SUNSET`]),
@@ -4425,17 +4425,13 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane.textContent).not.toContain('›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    // One home: the lane that carries it.
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
   });
 
-  it('with no lane carrying a plan-less watched entry, nothing is drawn and the entry is left for Watching', async () => {
-    const onLaneEntryIds = vi.fn();
+  it('with no lane carrying a plan-less watched entry, nothing is drawn here', async () => {
     const noLight = CARDS.map((card) => ({ ...card, tide: { lightAlignment: 'NONE' }, bestReach: null }));
-    await watching(['spring-tide:2026-08-04'], { cards: noLight, onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['spring-tide:2026-08-04'], { cards: noLight, onOpenWatched: vi.fn() });
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
   });
 
   it('⚠️ a decorated topic lane with a plan presses through the watched route: the window and the best place', async () => {
@@ -4566,8 +4562,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     });
   });
 
-  it('⚠️ a watched entry whose plan day has no column here still has its topic lane marked (mark only), one home', async () => {
-    const onLaneEntryIds = vi.fn();
+  it('⚠️ a watched entry whose plan day has no column here still has its topic lane marked (mark only)', async () => {
     // D6's only window has a kind the grid has no row for, so it opens no column, but the tide is on its light.
     const noColumn = [
       CARDS[0],
@@ -4581,7 +4576,6 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     await watching(['spring-tide:2026-08-04'], {
       cards: noColumn,
       hotTopics: [tideTopic(D4, 1), tideTopic(D5, 2)],
-      onLaneEntryIds,
       onOpenWatched: vi.fn(),
       onOpenLaneOnMap: vi.fn(),
       openableKeys: new Set([`${D5}:SUNRISE`, `${D4}:SUNSET`]),
@@ -4590,11 +4584,9 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(within(lane).queryByTestId('wf-watched-plan')).toBeNull();
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
   });
 
-  it('with no lane to carry such an entry, it is not graduated: it stays for Watching', async () => {
-    const onLaneEntryIds = vi.fn();
+  it('with no lane to carry such an entry, draws nothing here', async () => {
     const noColumn = [
       CARDS[0],
       stripCard({
@@ -4602,9 +4594,8 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
         tide: { lightAlignment: 'HW' }, bestReach: null,
       }),
     ];
-    await watching(['spring-tide:2026-08-04'], { cards: noColumn, onLaneEntryIds, onOpenWatched: vi.fn() });
+    await watching(['spring-tide:2026-08-04'], { cards: noColumn, onOpenWatched: vi.fn() });
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
-    expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set());
   });
 
   it('the toast resolver promises "This week" only when the strip draws lanes: with no spots it answers nothing', async () => {
@@ -5075,7 +5066,7 @@ describe('WindowFirstHeatStrip — grid identity, paint counts and effect order'
     });
   });
 
-  it('runs its mount effects in one order: placement, watch home, lane ids, paint, Ask scroll, tile height', async () => {
+  it('runs its mount effects in one order: placement, watch home, paint, Ask scroll, tile height', async () => {
     const log = [];
     placeAllLabels.mockImplementationOnce(() => { log.push('place'); return new Map(); });
     drawGeo.mockImplementation(() => { log.push('paint'); return null; });
@@ -5089,7 +5080,6 @@ describe('WindowFirstHeatStrip — grid identity, paint counts and effect order'
 
     await withMeasuredThumbs(180, () => renderStrip({
       cards: CARDS,
-      onLaneEntryIds: () => { log.push('lane ids'); },
       highlightKeys: new Map([[`${TODAY}:SUNSET`, 1]]),
       wrap: (node) => (
         <FavouritesContext.Provider value={{ ...favouritesValue(), registerWatchHome }}>{node}</FavouritesContext.Provider>
@@ -5097,7 +5087,7 @@ describe('WindowFirstHeatStrip — grid identity, paint counts and effect order'
     }));
     drawGeo.mockImplementation(() => null);
 
-    expect([...new Set(log)]).toEqual(['place', 'watch home', 'lane ids', 'paint', 'ask scroll', 'tile height']);
+    expect([...new Set(log)]).toEqual(['place', 'watch home', 'paint', 'ask scroll', 'tile height']);
   });
 
   // A stale repaint shows as a paint with the old rating: the canvas host must hold the new paint callback first.

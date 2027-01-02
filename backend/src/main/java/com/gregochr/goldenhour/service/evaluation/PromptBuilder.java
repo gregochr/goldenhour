@@ -560,9 +560,6 @@ public class PromptBuilder {
         // Claude for mist_potential and never uses the valley mist wording.
         appendCoastalMistLine(sb, data.coastalMist());
 
-        // Bluebell left the standard prompt in Pass 3 — it has its own prompt
-        // (BluebellPromptBuilder) and visitor. The standard prompt scores the sky alone.
-
         appendForecastReliability(sb, data);
 
         sb.append("\n").append(getPromptSuffix());

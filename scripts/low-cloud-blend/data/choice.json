@@ -1,0 +1,53 @@
+{
+ "best_single": "icon",
+ "candidate": "mean_no_gfs",
+ "lines": {
+  "arpege": 23.0,
+  "ecmwf": 37.67,
+  "gfs": 30.0,
+  "icon": 61.0,
+  "mean_all": 47.734,
+  "mean_no_gfs": 47.43,
+  "ukmo": 66.41,
+  "ukmo10": 62.37,
+  "ukmo_half": 54.25
+ },
+ "lines_no_fog": {
+  "arpege": 24.0,
+  "ecmwf": 39.0,
+  "gfs": 37.0,
+  "icon": 62.0,
+  "mean_all": 48.6,
+  "mean_no_gfs": 48.25,
+  "ukmo": 68.75,
+  "ukmo10": 64.05,
+  "ukmo_half": 55.125
+ },
+ "tuning_days": 37,
+ "tuning_low_rate": 0.4441999371266897,
+ "tuning_units": 9543,
+ "tuning_units_no_fog": 9446,
+ "tuning_wrong": {
+  "arpege": 2398,
+  "ecmwf": 2365,
+  "gfs": 2979,
+  "icon": 2361,
+  "mean_all": 2101,
+  "mean_no_gfs": 2051,
+  "ukmo": 2753,
+  "ukmo10": 2585,
+  "ukmo_half": 2380
+ },
+ "tuning_wrong_no_fog": {
+  "arpege": 2397,
+  "ecmwf": 2346,
+  "gfs": 2862,
+  "icon": 2334,
+  "mean_all": 2067,
+  "mean_no_gfs": 2038,
+  "ukmo": 2680,
+  "ukmo10": 2490,
+  "ukmo_half": 2299
+ },
+ "tuning_wrong_ours_60": 2737
+}

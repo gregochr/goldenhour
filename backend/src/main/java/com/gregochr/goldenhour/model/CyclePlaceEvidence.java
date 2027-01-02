@@ -9,7 +9,7 @@ import java.util.Set;
  * {@code LocationFailureService}).
  *
  * <p>The facts are raw: whether the pipeline triaged the place (looked and answered without a
- * Claude call), whether collection errored for it, and in which result lanes (sky, bluebell,
+ * Claude call), whether collection errored for it, and in which result lanes (sky,
  * woodland) it received a successful or a failed Claude result. Everything else, "got through",
  * "failed" and "attempted", is derived from them.
  *
@@ -21,12 +21,10 @@ import java.util.Set;
 public record CyclePlaceEvidence(boolean triaged, boolean collectionFailed,
         Set<Lane> succeededLanes, Set<Lane> failedLanes) {
 
-    /** The three result lanes a Claude batch result can belong to, told apart by custom-id prefix. */
+    /** The two result lanes a Claude batch result can belong to, told apart by custom-id prefix. */
     public enum Lane {
         /** Sky prompt: {@code fc-} ids (and the manual {@code jf-}/force-submit ids). */
         SKY,
-        /** Bluebell prompt: {@code bb-} ids. */
-        BLUEBELL,
         /** Woodland prompt: {@code wd-} ids. */
         WOODLAND
     }

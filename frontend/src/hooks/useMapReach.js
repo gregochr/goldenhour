@@ -64,8 +64,8 @@ export function useMapReach({
    * {@code useState(0)}, which only caught up with the Plan on a door handoff.
    *
    * <p>⚠️ <b>Applied only where the reader's drives are measured.</b> The Plan's gate passes every spot for a reader
-   * with no measured drive (nothing to gate on), and a tier that is on by default (a weekday opens on 45 min) must
-   * not empty the Map of a reader whose home has no postcode. {@code reachMeasured} is the provider's once-computed
+   * with no measured drive (nothing to gate on), and a tier chosen on This week must not empty the Map of such a
+   * reader. {@code reachMeasured} is the provider's once-computed
    * answer for the active origin; a standalone mount derives it from the reach map in force.
    *
    * <p>A mount with no shared lens (a test, or any host without the provider) keeps a local state pinned to Any, so it

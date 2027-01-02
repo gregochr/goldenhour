@@ -5,6 +5,717 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.48.2] - 2027-01-02
+
+### Changed — on the map, weather warnings are now chips
+
+On the map, weather warnings are now chips alongside Mist and Snow, so the map is clearer. Tap one for the full Met
+Office warning.
+
+The Met Office credit stays visible at the foot of the map whenever a warning shows, and now carries the year the warning
+was issued. The full warning on the map also says when it was issued, and the acknowledgements page says that there can be
+a delay before a warning appears in PhotoCast.
+
+### Changed — the map's header says sunrise or sunset, with an even Day and Night switch
+
+The window button between ‹ and › now says which it is showing: the word beside the day on computers and tablets
+("Tomorrow sunrise 08:29"), Sunrise or Sunset over the time on a phone, and a sun-up or sun-down symbol where there is
+room for it. The switch beside it reads
+**Day | Night**, with two equal, much smaller halves; a night with an aurora, meteors or noctilucent cloud shows that
+symbol on Night, and its name in the tooltip and to screen readers.
+
+### Changed — five hand-copied server rules now have one home each
+
+No reader-visible change. Claude stop reasons are classified once (`ClaudeStopOutcome`), token
+prices are read through one per-tier switch in `CostCalculator`, the near-term/far-term boundary is
+one constant, "supermoon" is one test on `LunarPhaseService`, and the storm surge risk takes a
+plain "big water" flag (by tide height) where it used to take a spring/king tide name. The unused
+`isRareOpportunity` is gone.
+
+### Fixed — a batch reply cut short by the context window was parsed as if complete
+
+The forecast, aurora and Sky Eval batch paths now reject a `model_context_window_exceeded` stop as
+they reject `max_tokens`, as the synchronous path already did. The reply is never parsed (so a
+partial one cannot be salvaged into a stored forecast), its billed usage is kept on the failed row,
+and the retry phase picks a forecast request up again.
+
+### Docs — Behind the forecast tells photographers about the second opinion on low cloud
+
+"Where it's still improving" gains "A second opinion on low cloud": how four forecasts were compared with what
+airports recorded, that a sunrise or sunset today or tomorrow is now ruled out for low cloud only when the single
+forecast and the four together agree, why the four do not rule places out on their own, and that January's weather
+will decide whether it stays. The evidence and its limits are in `website-evidence.md`, and the counts are pinned
+to the recorded result by a test.
+
+### Changed — adding a field to a served record no longer means rewriting its copies
+
+No reader-visible, wire or stored-value change. The `with...` copy methods on `BriefingRegion`,
+`BriefingSlot`, `BriefingWindow` (and its `Pick`) and `HotTopic` listed every component by position,
+so a missed or swapped one silently nulled a field. They now use Lombok's `toBuilder()`, and
+`LocationDtoMapper` names each `LocationDto` field. The Lite and gated projections (`forLite`,
+`forGated`) stay positional on purpose, so that a new field cannot reach a Lite reader without
+someone deciding that it should. `RecordWitherPreservationTest` now covers `HotTopic` too.
+
+### Changed — a Worth it card with a Weak score gives its reason first
+
+On the map's place card, when a place is Worth it and neither Red Sky nor Golden Hour is Strong and at least one is Weak,
+the place's own written reason now shows above those two words. Where the reason was already brought forward (both Weak,
+or Poor with a Strong score) it now sits above the words too. A weather warning on the card stays
+above the reason.
+
+### Forecasting — North Sea sunrises get the low-cloud second opinion
+
+Many sunrises look out over the North Sea, where the low-cloud blend did not reach. The far point there can now be read, asking for the Met Office model by name. In the north, where the blend had been using another model's figure, the edge now sits further west. The same Model Config settings switch it. Today's number is unchanged.
+
+### Fixed — choosing a window on a phone could drag the map under the header
+
+The screen-reader words in the phone sheet's window list stretched the map view, so bringing a row into view scrolled the
+whole map up, leaving the warning chip behind the header. The sheet's section now keeps them inside its own scroller.
+
+### Changed — each map panel now says for itself that place labels must keep clear of it
+
+No reader-visible change. The label placer used to keep a list of the selectors of every panel drawn over the map, so a
+new panel meant editing a list elsewhere and renaming a class could silently stop labels avoiding it. Each surface now
+carries a `data-map-obstacle` attribute. The docked place panel's pan reads the scored toast's 54px offset from the
+stylesheet instead of keeping its own copy.
+
+### Changed — guide pictures of weather warnings follow your light or dark setting
+
+The guide and home page pictures that show a weather warning on the map now show the warning as a chip, and come in a
+light version for anyone whose device is set to light.
+
+### Changed — Highlights on the place card are now part of Pro
+
+What a place is known for, and the seasons on there with their notes, are now shown to Pro and Admin accounts. A Lite
+reader sees a "Highlights" Pro door on the places that have something to show. The server withholds the text rather
+than the app hiding it. Season names and dates elsewhere in the app are unchanged and stay free.
+
+### Docs — the website describes highlights as a Pro feature
+
+The home page has a card and a Pro pricing bullet for what places are known for and what's in season there. The FAQ has a
+new question about seasons, and the FAQ's Lite and Pro answer and Terms §4 list highlights under Pro. In the guide, the
+map page marks the highlights sentence as Pro and the Lite and Pro table has a row for it.
+
+### Changed — a simpler "Could PhotoCast look further ahead?" on Behind the forecast
+
+The graph no longer draws the dashed "A different day's forecast, same month: 42" line, and its caption and descriptions
+no longer mention it: it needed explaining and added little. The closing note on the sample behind the comparison has
+gone, and the paragraph introducing the comparison now says it covers 20 viewpoints across northern England.
+
+### Changed — three front-end rules now have one home each
+
+Nothing a reader sees changes. The drive and the walk from the drive point now travel to the leave-by helpers as one
+journey, and a caller that leaves the walk out fails a test instead of printing a departure that is too late. "Pro or
+Admin" is asked in one function. A new test reads the Java source to check the client's copies of the past-day limit,
+the neighbour floor, the sky order and the location types.
+
+### Fixed — forecast times on the place card say which day
+
+"First forecast for this sunset, made at 05:10" now reads "made at 05:10 today". Every time of this kind, on the place
+card and on a plan, names its day by the UK calendar: today, yesterday, or "on Sat" for older. Before, any time under a
+day old was shown bare, so yesterday evening's 21:13 looked like this evening's.
+
+### Removed — the unused bluebell exposure column
+
+The last piece of the bluebell-only code has gone: a database column nothing had read since v2.48.0 (V263). Releases
+before v2.48.0 can no longer start on a database that has this migration.
+
+### Fixed — "Best this week" has a border again when it isn't Worth it
+
+On This week, the week's best card now has a plain grey border when its verdict is not Worth it, so its label no longer
+floats above a borderless card. The amber ring and glow still mean Worth it only.
+
+### Docs — airport reports checked against the December sunsets and sunrise
+
+`far-cloud-p1-plan.md` §22 now records what airports reported towards the sun on the six Copt Hill evenings and mornings with a seen outcome, and what the four-model low-cloud blend would have said. Nothing changes in the app.
+
+## [v2.48.1] - 2027-01-01
+
+### Changed — the low-cloud blend is switched on with checkboxes, not configuration
+
+- Operations, Model Config now has a card, "Low cloud from four weather models", on the two batch tabs (admin only).
+  Tick a box to record what the four models say, to give places ruled out for low cloud a second chance, or to use the
+  mix two or three days ahead. Each box saves at once and takes effect on the next forecast run, with no restart.
+- The card shows when each half was last changed, and when it was first switched on to change ratings, in UK time.
+- The two configuration keys of v2.48.0 (`photocast.low-cloud-blend.mode` and `further-mode`) and their environment
+  variables are gone, and are ignored if still set. Everything starts switched off, so tick the boxes you want.
+- A change is refused while a forecast run is sending its requests. Apply database migration V262 as usual at start-up.
+
+## [v2.48.0] - 2027-01-01
+
+### Docs — a four-model blend calls low cloud better two days ahead
+
+On 44 test days at 55 airports, blending four weather models made 13.9% fewer wrong low-cloud calls two days ahead than today's number, and passed every
+mark fixed in advance. Rescaling the coarser model alone did not help. The suspected overnight rise in cloud, from the change of weather model, did not
+appear at our horizon points: places switch both ways about equally. Nothing changes in the app; January's days must confirm it first
+(`docs/engineering/two-day-low-cloud-plan.md` §11).
+
+### Chore — far-point low-cloud tables for two and three days ahead
+
+Collected the forecasts for the point 226 km towards the sun, two and three days ahead, before the source deletes
+them, and fitted the tables that would put a four-model blend there on the scale of the next day's Met Office figure.
+Measurement scripts and data only: the app is unchanged. The new tables have not been tested for skill.
+
+### Fixed — tests no longer depend on the year
+
+The date-label tests of the weather calls and daily spend charts (the long ranges included) pin the clock to their fixtures' year, and each chart has a test for last year's dates in a new year.
+
+The map chrome smoke test now waits for the map to settle before judging the toolbar (the Tide button is drawn only with a coast in view, and which place is best changes with the date), and also runs on a coastal place.
+
+### Fixed — the Night map no longer hides places by a subject chosen for sunrises and sunsets
+
+A place type or season chosen in Filters on a sunrise or sunset still narrowed the Night map, where the Subject row is not shown, so places were missing with no reason given. Night now ignores the subject filters, and does not count them on the Filters button. Going back to Sun brings your choices back as you left them.
+
+### Added — A scorer for testing more weather models
+
+The rules for picking a better low-cloud blend, and for proving it on days in early 2027, are now written as code and
+tested. One correction too: the saved forecasts from ECMWF's AI model are now filled in between its six-hourly steps
+the same way the live weather service does it. Nothing has been scored, and the app does not change.
+
+### Docs — The best mix of extra weather models, chosen for testing
+
+Of five ways to extend the low-cloud blend, one cleared the bar: adding Denmark's high-detail model and ECMWF's AI model,
+with a sharper ECMWF forecast. It made 4% fewer wrong calls than the four-model blend from mid-November to late December.
+It still has to prove itself on days from January and February. The app does not change.
+
+### Measurement — the star check for the low-cloud blend
+
+Scripts and test-scope code only; nothing in the app changes. `scripts/low-cloud-blend/star-check/` exports a
+night of two- and three-day sky requests, sends each again to Haiku 5.5 (thinking) with the blend's sun-side
+low cloud in place of today's, and judges how stars move against the marks of
+`low-cloud-blend-all-days-plan.md` §6 and §10. Running it is the owner's step and costs about $0.25.
+
+### Added — a second look at sunrises and sunsets stood down for low cloud (off by default)
+
+A new setting can let a sunrise or sunset for today or tomorrow back in when one forecast puts low cloud over the sun's
+horizon but the blend of four forecasts says it is 60% or less. The slot is then rated using the blend's low cloud, and
+rain or poor visibility can still stand it down. It never rules anything out. It is switched off unless
+`photocast.low-cloud-blend.mode` is set to `rescue`, so nothing changes until then.
+
+### Added — a second look at low cloud, recorded but not yet used
+
+When switched on, the batch forecast cycle can now ask four weather models for the low cloud towards the sun and store
+what their blend says beside today's single-model figure, including whether a sunrise or sunset stood down for low
+cloud would have been let back in. Nothing you see changes: no rating, stand-down or message to Claude is affected. It
+is off by default (`photocast.low-cloud-blend.mode`).
+
+### Feature — forecasts two and three days ahead can now use the mix of four weather models
+
+- `photocast.low-cloud-blend.further-mode` gains two values, `two-days` and `two-and-three-days`. It is still
+  **off by default**, so nothing changes until it is switched on.
+- When it is on, every ordinary sky forecast that far ahead uses the mix's low cloud towards the sun, both to decide
+  whether to rate it and in what Claude is told. Some places will gain stars and some will lose them.
+- If the mix is not available, the usual figure is used. A failed request is retried the same way, but is never ruled
+  out just because the mix has gone.
+- The app now records whether the mix was used, and the usual figure for the point further towards the sun. The
+  cloud checking report lists mixed forecasts on their own, split by how many days ahead they were.
+
+### Feature — a hidden second look at low cloud two and three days ahead
+
+- A new setting, `photocast.low-cloud-blend.further-mode`, **off by default**. Set to `record`, the app notes what a
+  mix of four weather models says about low cloud towards the sun for forecasts two and three days ahead, beside the
+  figure it uses now. No rating, message or page changes.
+- It only does so when the forecast hour is at least 51 hours away.
+- With `mode` set to `record` or `rescue`, forecasts two or more days ahead are no longer recorded using the one-day
+  numbers. The record now also keeps the mix's figures for the hours before sunrise or sunset and for the cloud upwind.
+
+### Docs — a faster order for switching on the four-model low-cloud figure
+
+- The second chance for today and tomorrow goes on at release, with no hidden days first. Two and three days ahead follow a day later, after one night's check that stars move the right way.
+- Using it for every place today and tomorrow still waits for January's results.
+
+### Docs — plan: the low-cloud blend for every day we rate
+
+`docs/engineering/low-cloud-blend-all-days-plan.md` plans the four-forecast blend two and three days ahead, on top of the build for today and tomorrow: its own switch, hidden days first, a check of the stars before it goes on, and January's test deciding whether it stays. If January also passes ruling slots out, today and tomorrow use the blend in full too. The 27 January drift rerun gains a cut-off at the first switch-on. Nothing is built.
+
+### Changed — the user guide describes seasons instead of bluebells
+
+The guide's map, Further ahead and forecast pages now describe seasons (bluebells, heather and others) and place
+highlights as the app shows them.
+
+### Chore — a cut-off for the skipped-slot drift rerun
+
+`drift.py` takes an optional `--cutoff`, so the 27 January rerun can use only slots skipped and looked at again before a low-cloud blend is first switched on. Without it the output is unchanged.
+
+### Added — could PhotoCast look further ahead?
+
+Behind the forecast has a new section on whether PhotoCast could look further ahead: a hint for four to six days
+ahead that was tried and left out, and how far low-cloud forecasts fell from the recorded weather, at each
+number of days ahead. The FAQ gives the short answer and links to it, and the home page and guide no longer say that
+nearer forecasts are more reliable. No change to the app. The figures come from
+`scripts/measurements/early-look/leads.py`, with its output in
+`docs/engineering/evidence/forecast-by-day-2026-12-31/`.
+
+### Added — "What do you shoot?"
+
+The first visit, registration and Settings now ask what you shoot besides sunrise and sunset: night-sky events
+(aurora, meteor showers, noctilucent cloud; on unless you turn it off) and dark-sky nights (off unless you turn it
+on). Readers who already have an account are asked once, and "Not now" keeps the defaults.
+
+### Added — tools to measure low cloud two days ahead
+
+- `scripts/low-cloud-blend/twoday_*.py` and `data-twoday/`: the extraction, airport truth and pre-registered scorer for
+  `docs/engineering/two-day-low-cloud-plan.md`. Measurement only; production is unchanged.
+- The extraction follows Open-Meteo's own grid cells (`cell_selection=land`) and gap filling, checked against its
+  live API on forecasts only.
+
+### Docs — plan: low cloud two days ahead
+
+Two days ahead our low cloud appears to come from a coarser Met Office model than it does the next day, because the detailed one stops at 54 hours.
+The plan measures how much of the overnight jump in cloud that explains, and tests whether a blend of four models calls low cloud better two days ahead.
+Measurement only; the pass marks are fixed before anything is scored (`docs/engineering/two-day-low-cloud-plan.md`).
+
+### Changed — the map now has two modes, Sun and Night
+
+A switch at the top of the map chooses between Sun and Night. Sun steps through sunrises and sunsets, every day,
+and never stops on a night. Night gives one map per night for the next four nights, and the switch names what is on,
+such as aurora or a meteor shower. The arrows, the list and the phone's "Other nights" stay in the mode you are in,
+and each night is listed with its date, what is on and its verdict. A night past tomorrow is titled by its weekday, such
+as "Sunday night", with the date beside it. On a phone the sunrise or sunset is shown as a
+time beside the switch.
+
+A night's map is dark in both light and dark themes. On an aurora night, two buttons choose between the aurora map
+and the dark-sky map, and Lite readers see a Pro button there explaining what aurora ratings add. The Aurora and
+Meteors buttons are no longer on sunrise and sunset maps. The title gives the night's verdict and the best place
+within your drive time, and the list follows your drive time too. A night with no ratings yet says so and shows the
+dark-sky places unrated. If an aurora alert is live but not yet rated, the map says so and points you to Dark sky.
+
+In This week, the Aurora and Meteors cards now open that night, not the sunset. The Meteors card is named for the
+shower, both name the best place, and if you shoot dark-sky nights you also get a "Dark sky" card on a night whose
+best place is Worth it. When an aurora alert ends, Night stays on the same night and moves to its dark-sky map, and
+the night in progress stays on the map until dawn. The guide describes both modes, and the stargazing job on the
+Operations screen now says it covers four nights.
+
+### Fixed — SpotBugs has enough memory for the grown codebase
+
+The backend build could pass every test and then fail because SpotBugs ran out of memory while writing its report. Its forked
+JVM now has 1024 MB instead of the plugin's default 512 MB. Nothing about what it checks has changed.
+
+### Added — Seasons in Further ahead
+
+Further ahead now has a row for each season that a place has, with its true dates, its icon and when it is usually at
+its best, with the day it began when that has been reported. A season added in Operations appears with no code change. Seasons do not
+raise the NEW badge, cannot be watched and are not part of Ask PhotoCast's answers.
+
+Removes three unused stylesheet rules (`.wf-tide-strip-count` and its `none` variant, `.sky-bg-track`) to keep the entry CSS under its ceiling.
+
+### Added — seasons on the place card, the map and Operations
+
+Seasons are now a list an admin keeps, not code. Operations → Places has a Seasons panel to add and edit a season (name,
+icon, usual dates), switch it off, say it is "out now" or "over" this year, and delete one no place has. A location's
+add and edit forms tick the seasons it has, each with an optional note, and take a "Known for" line. The place card shows
+a Highlights block with the seasons that are on at the window's date and what the place is known for, for every reader,
+and the map's Filters offer a Pro chip for each season that is on, in place of the built-in bluebell one.
+
+### Added — seasons as a list, with bluebells as its first row
+
+A season is now a row, not code: a name, an icon, usual dates and this year's "out" and "over" reports, linked to the
+places that have it. `GET /api/seasons` serves the seasons for readers, `/api/admin/seasons` edits them, and a location
+carries its seasons (each with an optional note) and a "known for" line. Bluebells (18 April to 18 May) is seeded and
+linked to every bluebell place (V255).
+What readers and the admin see of it is in the entry for the season screens.
+
+### Removed — the bluebell rating
+
+The bluebell prompt, condition score, batch lane, visitor, "Bluebell conditions" hot topic and card badge are gone
+(`docs/engineering/place-highlights-plan.md` S1). An in-season bluebell wood is now handled exactly as it is out of
+season: an enclosed wood by the woodland prompt, every other place by the sky prompt. Hillsides with bluebells are
+therefore rated on the sky alone, and no sky or woodland prompt changed. The forecast API no longer carries
+`bluebellScore`, `bluebellSummary` or `bluebellExposure` on an evaluation. Stored history (the `BLUEBELL` score rows,
+old `bb-` batch ids, saved briefing JSON) still loads. The bluebell location type, season settings and map filter chip
+remain until the next phase.
+
+### Changed — nights sit under their own day on This week
+
+On This week, a night's cards now sit right under their own day, instead of waiting below the longest day.
+
+### Changed — one catalogue of hot-topic kinds
+
+What the app knows about each hot-topic kind (family, night, rarity, event, places, glance flags) now lives in one
+enum, `TopicType`, in place of several hand-kept tables. Tests on both sides fail when a new kind is missing from a
+list. Nothing a reader sees changes.
+
+### Changed — the days four to six hint is described as a potential new feature
+
+Behind the forecast now calls the days four to six hint a potential new feature that was tested, and says plainly that even one word was wrong most of the time (309 of 762 hints held). Two hard-to-follow paragraphs after the graph were cut, with the dashed line explained in the caption. No app change.
+
+### Tests — the aurora banner press test no longer depends on render timing
+
+The test for pressing the banner after its night has ended moved the clock first and pressed afterwards. Under load, a
+late render from the page loading could land in between, take away the banner's door, and fail the test. The clock now
+moves in the same synchronous block as the press.
+
+### Docs — why the forecast does not go past three days
+
+A hint for the days after This week ("Early look": promising, unclear or grim for each sunrise and sunset four to six days
+ahead) was designed, checked and shelved. The check compared 127 archived forecast runs from April to December 2026 with
+the forecast on the day and with ERA5, against a pass mark written beforehand. Promising was right about 3 times in 10,
+and for sunsets no clearly better than the time of year. The plan and result are in
+`docs/engineering/early-look-check-plan.md`, the tool in `scripts/measurements/early-look/`. Nothing in the app changes.
+
+### Removed — the last of the bluebell-only code and data
+
+Bluebells are an ordinary season now, so nothing in the app knows them by name, and a new flower needs no code.
+
+- Gone: the bluebell location type, the exposure field, the season settings under `photocast.season`,
+  `seasonalFeatures` on the briefing, the bluebell forecast type, the bluebell gloss run type and the `bb-` batch id (V257).
+- The old `bluebell_exposure` column stays in the database, unused, so the previous release can still start after a
+  rollback. It is dropped in the release after.
+- The migration stops, changing nothing, if a bluebell place has no other scenic or woodland type, or if a saved score
+  or job run still uses a retired value.
+- Open hillsides that were typed as bluebell places now behave like any landscape: they have the Plan button, the
+  forecast history and the plain sentence, the sky star for passed windows and "How was it?" ratings, and can go in a
+  trip plan. Woods are unchanged.
+- An admin tab left open across the deploy needs a reload before saving one of these places.
+- A coastal place that was also typed as a bluebell place now gets the tide reason like any other.
+- An old `bb-` batch id in the logs is skipped as unknown.
+- Local development databases are cleaned up at startup.
+
+### Changed — aurora ratings are checked again before dark
+
+An aurora alert raised in the morning was rated on the morning's cloud forecast, and those ratings stood all night. An alert
+that stayed on for several nights kept the first night's ratings. Now, from an hour before dusk, PhotoCast re-reads the cloud
+for tonight, free of charge. If enough places have changed, or the ratings are from an earlier night, it rates them again,
+at most once per alert night.
+
+The level of the alert does not change and it does not show as new. If the check cannot read the cloud, or the new rating
+fails, the old ratings stay. When a reply from Claude leaves places unrated, its text is now kept with the call log.
+
+### Fixed — a place Claude left out of an aurora reply no longer takes its neighbour's score
+
+When Claude's aurora reply missed a place from the middle of the list, that place could be given the stars
+and summary of the next one, and nothing showed it. It is now marked as not assessed, so the refresh before
+dark counts it as unscored and the raw reply is kept for checking. A place whose name Claude only reworded
+still keeps its score when the reply is complete.
+
+### Docs — the aurora refresh plan carries measured costs
+
+Production's 11 aurora scorings since 6 November cost about 10p each, 16p at most, so the refresh before dark should cost
+under £1 a month, not the £3 first estimated. The plan also records two scorings with very short replies, cause unknown.
+
+## [v2.47.8] - 2026-12-31
+
+### Changed — Yellow weather warnings now sit under the day's cards
+
+A Yellow Met Office warning on This week now comes after the day's sunrise and sunset cards, as the first line under
+"Also today" or "Also tomorrow", so you reach the forecast sooner. Amber and Red warnings stay above the cards, and the
+cards still carry their warning markers.
+
+### Fixed — a failed woodland rating is retried in the same cycle
+
+A woodland request that came back unusable was dropped from the retry step, so that wood had no
+fresh rating until the next cycle. It is now retried once, in the same retry batch as failed sky
+requests and under the same cap of 5. Bluebell failures are still not retried.
+
+### Removed — the bluebell gloss nobody could see
+
+Each in-season briefing build paid Claude for a short headline on every bluebell region, and the text was
+replaced by the live hot topics before it was served. The gloss service is gone, along with the bluebell
+per-place figures in the hot topic's expanded detail and the bluebell row on the Models screen (V254).
+Tide topics are unchanged, briefings saved with the old fields still load, and old run rows keep their type.
+
+### Added — your interests are kept on your account
+
+The server can now remember whether you want night sky events and dark sky nights, and whether you have been
+asked. Night sky events start on and dark sky nights start off. Nothing on screen uses this yet.
+
+### Docs — A build plan for seasons and place highlights
+
+`docs/engineering/place-highlights-plan.md` plans one list of seasons, edited in Operations, so that adding snowdrops takes a row
+and no code. Bluebells move onto it first. Nothing in the app changes yet.
+
+### Added — a best place for each night, and named meteor showers
+
+Dark-sky forecasts now cover the next four nights, and each night names its best place, choosing the darkest sky when several are equally good. Meteor showers are named.
+
+### Changed — one statement of the night's nautical dawn
+
+The night answers now read nautical dawn at Durham from the same place as the rest of the aurora
+pipeline, instead of a second copy of the rule. An internal tidy-up: nothing changes for readers.
+
+### Changed — a meteor shower stays in Further ahead until its best hours end
+
+- A shower is stored under its evening date, so one best before dawn left the list at midnight, hours before it was
+  worth watching. It now stays until the end of its best hours (a clock time, or civil dawn), reading `now`, with
+  no map button once its date has passed. Watched showers keep their mark and count. Ask still drops it at midnight.
+- Every shower's entry now states the moon: `moon 14% lit — dark enough` under 25%, `moon 40% lit` above that, and
+  the washed-out line as before.
+- The shower sentence now reads `Quadrantids peak, around 80 meteors an hour…`, not `peaks`.
+
+### Docs — a plan to test more weather models in the low-cloud blend
+
+`docs/engineering/low-cloud-more-models-plan.md`: would DMI HARMONIE, ECMWF's AI model or ECMWF's full 9 km
+detail make fewer wrong low-cloud calls than the four-model blend? Candidates and pass marks are fixed before
+anything is scored, judged by airport cloud reports and proved on fresh days in 2027. Measurement only: nothing
+in the app changes, and January's marks for the four-model blend are untouched.
+
+### Added — Forecasts collected for testing more weather models
+
+Saved what four more weather models forecast for low cloud at the 55 airports used in the blend test, and what every
+model forecast at Dublin and Casement, before the public archive deletes the oldest days. Nothing has been scored yet,
+and the app does not change.
+
+### Fixed — A newly served location field is no longer dropped by the app
+
+The app rebuilt each place from `/api/locations` field by field, so a field the server added was silently
+lost until the list was updated too. Each served row is now carried whole, with only the derived and
+defaulted values written over it. Nothing a reader sees changes.
+
+### Changed — the public pages show live map pictures
+
+The map and weather warning pictures on the home page and in the guide are now captures of the live app rather
+than sample data or older versions, and their descriptions and captions match them.
+
+### Fixed — stray inversion scores are no longer stored for places that cannot have one
+
+Claude is offered an inversion score field at every place, so a place too low or not overlooking
+water could return one and have it saved to `forecast_score`. That row is now written only for
+eligible places. You should see no change: the calculator's own reading normally overrides this
+row. Rows already stored are left as they are.
+
+### Changed — Further ahead keeps the dates This week also shows
+
+Further ahead now lists every dated event the server serves, including meteor showers, supermoons and eclipses that This
+week also shows as a lane, so the row's details (best hours, direction, rate, the moon when it matters, Watch this date)
+are there. The Night sky filter chip no longer disappears with them, the new-arrival badge counts them, and a
+watched one starts open on a phone and can be the default detail on a computer. Lanes and watched marks are unchanged.
+This replaces the "graduation" rule; see `docs/engineering/further-ahead-keep-dates-plan.md`.
+
+### Fixed — Further ahead dust and eclipse figures are back to their usual colours in dark mode
+
+The dust and eclipse figures in Further ahead are drawn in their family colours again in dark mode. Light mode is unchanged.
+
+### Docs — the aurora refresh before dark is planned, and on hold
+
+Phase 2 of `docs/engineering/aurora-dark-hours-cloud-plan.md` is rewritten after a review against the code. It now re-reads
+the cloud for free before dark and pays for a new scoring only if enough places changed, at most once per alert night. The
+earlier outline's rule of scoring at the eased level is dropped. The build waits for measured costs and one real alert.
+
+### Fixed — Aurora cloud is judged over the night, not the hours just after scoring
+
+Aurora scoring looked at cloud for the current hour and the next six, whenever it ran. A heads-up scored in the
+morning therefore judged tonight on daytime cloud, which decided which places were stood down as overcast and the
+cloud figure the ratings were made from. It now reads the dark hours of the night being scored: from dusk (or from
+now, if the night has started) to dawn. A live "conditions now" alert still looks about six hours ahead, but stops
+at dawn. A longer December night gives places more chances of a clear hour, so fewer are stood down and more are
+rated.
+
+Not included: scores made earlier in the day are not refreshed before dark, so they still rest on the forecast as it
+stood when they were made.
+
+### Changed — dark-sky forecasts now cover the next four nights
+
+Stargazing conditions are scored for tonight and the next three nights, to match This week. Until
+the afternoon forecast has run, the fourth night is not scored yet. Ask PhotoCast still answers about
+tonight and tomorrow night only, as before.
+
+### Changed — Ask PhotoCast reads "tonight" as sunset first
+
+Ask "Best near home tonight" while tonight's sunset is still to come and you now get an answer about that sunset,
+and the answer says so. Once the sunset has passed, "tonight"
+means the night sky. Say "sunset" or ask about stars or aurora and you get exactly that, and while the map is on
+tonight's night row "tonight" means the night sky.
+
+### Added — Ask PhotoCast always points you to the night sky
+
+When Ask answers "tonight" with tonight's sunset and there is a night-sky forecast for your area, the answer now
+ends with "Meant the stars? Ask about tonight's night sky." every time, in the same words. Asking about tonight's
+night sky, stars or aurora now gets you the night answer, even before the sun has set.
+
+## [v2.47.7] - 2026-12-31
+
+### Changed — a Worth it sky with two Weak scores now reads Maybe
+
+A Worth it sky whose Red Sky and Golden Hour are both Weak now reads Maybe. Misty sunrises and cloud inversions
+are left as they were, because the view there can be worth the trip without a colourful sky. A rating reduced this
+way shows no headline. It applies to forecasts scored from this release on.
+
+### Fixed — backend tests compile again
+
+Test only: the inversion persistence test now passes the weak-scores cap to `ForecastResultHandler`,
+whose constructor gained it in a change merged alongside the test.
+
+### Docs — a plan for skies rated Worth it with both scores Weak, measured and on hold
+
+`docs/engineering/weak-scores-cap-plan.md` proposes holding a 4★ or 5★ sky to 3★ when Red Sky and Golden Hour are both
+Weak. The first production measurement found about one Worth it sky in ten affected, on too few dates to decide, so
+nothing is built. A second one found that the `[CLEARING]` label's rebound case needs no fix. Both queries are kept beside
+the plan (`weak-scores-cap.sql`, `clearing-rebound.sql`). No behaviour changes.
+
+### Changed — the guide shows This week as it now reads
+
+The guide's text and pictures of This week, the drive and rating button, Your places and weather warnings now match the
+screen: each day's warning, its sunrise and sunset, then what else is worth knowing, with places named without a rating.
+
+### Changed — the map's warning chips say "Warning: rain"
+
+On the map, the short warning chips no longer start with the level word: the phone's warning row and the labels on each
+region now read "Warning: rain" (or "Warning: wind, rain" on a region), the same words as the cards in This week. The
+chip's colour still shows the level, the spoken name still says it, and the full warning is unchanged.
+
+### Changed — the map groups snow and mist into one button each
+
+The map's hot topic buttons are now grouped the way This week's lanes are: one Snow button for the kinds of snow and one
+Mist button for the kinds of mist. Pressing it marks every place any of them applies to, and a place's card still says
+which kinds apply there.
+
+### Changed — the map opens with no place selected
+
+Tapping a sunrise or sunset card, or a lane that names no place, now opens the map with nothing selected
+and no panel over it, on a computer, tablet and phone alike. Before, a computer or tablet opened the best
+place's panel by itself. A tap on something that names a place, such as This week's best or one of your
+places, still opens that place.
+Where only one place is rated for that sunrise or sunset, the map no longer zooms right in on it: it shows
+your area, with that place in view.
+
+### Chore — low-cloud blend measured at our own places
+
+Part B of `docs/engineering/low-cloud-blend-at-our-places-plan.md` replays 103,517 stored runs with the four-model blend. It would change about one
+stand-down decision in six and, near airports, make 19% fewer wrong calls than the Met Office alone. Measurement only; nothing in the app changes.
+
+### Chore — a scorer for the low-cloud blend on fresh days
+
+A new script collects January's forecasts and airport reports and scores the pass marks that were fixed in advance, once. Nothing in the app changes.
+
+### Chore — low-cloud blend checked the way the app looks: passed
+
+Adds the offline scripts, data and result for Part A of `docs/engineering/low-cloud-blend-at-our-places-plan.md`. Using the app's own horizon
+geometry and stand-down rule, blending four weather models made 17% fewer wrong low-cloud calls than the Met Office alone on 43 test days,
+against a 10% pass mark set beforehand. No app behaviour changes.
+
+### Docs — plan for letting sunrises and sunsets back in
+
+`docs/engineering/low-cloud-blend-rescue-plan.md` plans a second look, by four forecasts together, at sunrises and sunsets that one forecast stands down for low cloud. Off by default. Nothing in the app changes yet.
+
+### Docs — pass marks for the low-cloud blend on fresh days
+
+`docs/engineering/low-cloud-blend-fresh-days-plan.md` fixes, before the days happen, how the four-model low-cloud blend will be judged on 1 to 28 January 2027,
+and whether it should decide alone or only let sunrises and sunsets back in. Nothing in the app changes.
+
+### Changed — the last stars on forecasts are gone behind the scenes
+
+The aurora forecast's stored and served one-line summaries now say a place's rating in words ("Embleton Bay, Worth it")
+rather than a row of stars, and Rewind's introduction no longer mentions stars. Nothing on a reader's screen changes: forecasts
+there were already in words. Past sunrises and sunsets, "How was it?" and the forecast history keep their stars.
+
+### Fixed — Cloud inversion readings are saved again
+
+The cloud inversion badge can now appear for elevated viewpoints over water. Claude's inversion score
+and potential were being dropped when a forecast was scored, so no scored forecast kept them.
+
+Earlier forecasts are not filled in.
+
+### Changed — five guide pictures no longer show forecast stars
+
+The guide's pictures of the aurora strip and banner, a place's panel on the map, bookmarking and Find were taken again,
+so ratings read as words, as they do in the app. They show example forecasts.
+
+### Fixed — Further ahead figures are easier to read in light mode
+
+The figure on each Further ahead row is now drawn in a slightly deeper shade of its colour, so it stays readable when the row is highlighted.
+
+### Changed — Your places says a shared line once
+
+When neighbouring places in Your places have the same line, such as "Tomorrow sunrise · Maybe", it now appears once,
+followed by the names. The order is the same, and each name still opens its own place.
+
+### Added — groundwork for saying each thing once on This week
+
+The forecast data now records which topics belong together (the kinds of snow, and the kinds of mist),
+which are for the night rather than the day, and what each one adds to a shared line. This is what lets
+This week's day lanes say each kind once.
+
+### Changed — one button for drive and rating on a phone
+
+On a phone, the drive and rating choices are now one button that says both, such as "Any drive · Any rating".
+Press it and a sheet opens with the choices; "today only" and "Back to Any" are in the sheet too. Desktop and
+tablet are unchanged.
+
+### Changed — This week names one best place, and keeps amber for Worth it
+
+The line at the top of This week now names the same best place as the card for that sunrise or sunset
+("Best: tomorrow sunset · Hasty Bank"). This week prints no rating beside a place, on that line, the cards or a watched
+date, so a place can't seem to disagree with its card's verdict. On a phone the place or area comes first and the
+sunrise or sunset follows it. Where the card has no best place to name, the line gives the area and its verdict word.
+The week's best card still says "Best this week", and wears the amber ring only when it is Worth it.
+
+### Changed — This week leads with the answer
+
+This week now leads with the answer: each day shows its warning, then its sunrise and sunset, then up to three things worth
+knowing, with snow, mist and the like each said once, and the night sky on its own.
+
+### Fixed — missing weather no longer counts as a clear or foggy night for stargazing
+
+When a forecast had no cloud reading for part of a night, stargazing treated that time as clear
+sky, and a missing visibility reading counted as fog. Those hours are now left out. If too much
+of a night is missing, the place is not rescored and keeps its earlier score where it has one,
+although Ask leaves it out of its night answer until it is scored again.
+
+### Added — the low-cloud blending test, and its result: pass
+
+`scripts/low-cloud-blend/` compares past forecasts from five weather models with airport cloud reports. An equal average of the Met
+Office, ICON-EU, ARPEGE and ECMWF made 19% fewer wrong low-cloud calls than the Met Office model alone over 43 days (21.5% wrong
+against 26.6%), clearing the 15% mark set in advance. Measurement only: nothing in the app changes. The result and its limits are in
+`docs/engineering/low-cloud-blend-plan.md` §9.
+
+### Docs — a plan to check the low-cloud blend at our own places
+
+`docs/engineering/low-cloud-blend-at-our-places-plan.md` sets out the step after the blend's first pass: whether the gain holds for the way
+the app looks at the horizon (three points 113 km towards the sun, blocked above 60%), and which sunrises and sunsets would have changed.
+The pass mark is fixed before any result is seen, and nothing in the app changes.
+
+### Fixed — Three things that broke with 200% text on a narrow phone
+
+With text enlarged to 200% on a 320px or 390px phone:
+
+- A week card cut off its verdict word ("Worth it") and dropped its count. They now sit under the time and wrap.
+- In Further ahead, a meteor shower's hourly rate was drawn over its name. It now sits under the date.
+- The admin's system status panel ran off the left edge of the screen. It now stays on screen, and scrolls where it is
+  taller than the room below.
+
+Text at its normal size looks as it did.
+
+### Changed — the drive filter starts at Any
+
+The drive filter now starts at Any every day, so you see every forecast first. Narrowing it still lasts for the day, with 'Back to Any' to undo. Being away no longer narrows it; drive times are still measured from where you're staying.
+
+## [v2.47.6] - 2026-12-30
+
+### Fixed — the Directions and Appearance choices in Settings fill their row
+
+The buttons bunched at the left and left empty space at the right. They now share the row evenly,
+and still move onto a second line when the names do not fit.
+
+### Changed — places forecast for one light only are labelled when you zoom in
+
+The grey map labels for places forecast only for sunrise, or only for sunset, now appear from zoom 10.5, so a wide map is
+no longer filled with them. A selected place, an Ask PhotoCast pick and a place a door names are still labelled at every
+zoom, and a selected topic still shows its symbol on a marked place.
+
+### Docs — a plan to test blending weather models, and the morning run closed
+
+`docs/engineering/low-cloud-blend-plan.md` sets out a test, on past dates and against airport cloud reports, of whether averaging
+several weather models forecasts low cloud better than the Met Office model alone. The pass mark is fixed before any result is seen,
+and nothing in the app changes. `morning-sunset-refresh-plan.md` §10 records that a later look at the day's sunset did not
+improve the low-cloud forecast in production, so the extra morning run is not being built.
+
+### Changed — Fresh screenshots on the public site
+
+The home page's Further ahead picture is a new production capture, and the folding-phone map picture was retaken, so it
+shows the current rating labels and verdict words. Alt text and image sizes match.
+
+### Fixed — Directions opens the Maps app on iPhone, iPad and Mac
+
+With Apple Maps chosen, "Directions" on an Apple device opened a web page that then asked about
+the app. It now opens the Maps app straight away, from the place card, the other places to park and
+the plan page. Google Maps, and Apple Maps on any other device, still open in a new tab.
+
+### Fixed — the map's hover card no longer shows a sky number on sunrise and sunset
+
+Hovering a place on the map showed "sky 5", its light-pollution class, which read like a forecast score
+beside the rating. It now says "Dark sky 5", as the side panel does, and appears only on astro and aurora
+windows.
+
 ## [v2.47.5] - 2026-12-30
 
 ### Changed — "Standout" stands alone beside the rating pill

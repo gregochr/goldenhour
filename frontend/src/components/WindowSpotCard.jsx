@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { departureWithDay } from '../utils/locationSheet.js';
+import { journeyFrom } from '../utils/leaveBy.js';
 import { isBadgeRating } from '../utils/windowFirstSpots.js';
 import { ratingFace } from '../utils/ratingFace.js';
 import RatingText from './map/RatingText.jsx';
@@ -34,13 +35,14 @@ function SpotHead({
       {isBadgeRating(badge) && (
         <span
           data-testid="window-spot-rating"
-          data-mark={ratingFace(badge, true).mark}
+          data-mark={ratingFace(badge, true, spot.eventType).mark}
+          data-night={spot.eventType === 'AURORA' ? 'aurora' : undefined}
           className="wf-spot-rating flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
         >
-          {/* The sheet lists a sunrise or sunset window still to come (a past one has no card), so its rating is
+          {/* The sheet lists a window still to come (a past one has no card), so its rating is
               always a word, drawn as the place card's pill is. A place the weather ruled out has no rating: the word
               "Poor", in the badge a rated Poor wears. */}
-          {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={badge} />}
+          {spot.ruledOut ? RULED_OUT_FACE.word : <RatingText rating={badge} eventType={spot.eventType} />}
         </span>
       )}
     </span>
@@ -53,6 +55,7 @@ SpotHead.propTypes = {
     locationName: PropTypes.string.isRequired,
     rating: PropTypes.number,
     ruledOut: PropTypes.bool,
+    eventType: PropTypes.string,
   }).isRequired,
   bookmarked: PropTypes.bool.isRequired,
   outside: PropTypes.bool.isRequired,
@@ -121,7 +124,7 @@ export default function WindowSpotCard({
   const outside = spot.gated === true;
   const badge = outside ? null : filterRankOf(spot.rating, spot.ruledOut);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
-  const leave = departureWithDay(spot.solarEventTime, spot.driveMinutes, spot.walkMinutes);
+  const leave = departureWithDay(spot.solarEventTime, journeyFrom(spot));
   // The region and the types share one line and one separator, so a spot with no region still
   // reads `Seascape` rather than a leading gap. Both halves are independently absent.
   const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean);
@@ -184,7 +187,7 @@ export default function WindowSpotCard({
           and 7.03:1 for the words, 13.98 and 6.74 on the lead card's gold wash.
 
           The line takes no `far` tint, unlike the reach line above it. That mark says a DRIVE is
-          beyond today's default tier, and `index.css` justifies it as sitting on "the very line
+          a long one (`isFarSpot`), and `index.css` justifies it as sitting on "the very line
           that is tinted" — the line printing the drive figure. A second tinted line about the same
           drive would double the accent without adding a fact. */}
       {leave && (
@@ -242,6 +245,9 @@ export const SPOT_SHAPE = {
   far: PropTypes.bool,
   /** Outside the reader's sub-regions (S5b-1); present only on a shaped body's spot. */
   gated: PropTypes.bool,
+  /** A night list's spot only: ASTRO or AURORA, and the server's order index. */
+  eventType: PropTypes.string,
+  serverRank: PropTypes.number,
 };
 
 WindowSpotCard.propTypes = {

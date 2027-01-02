@@ -95,7 +95,8 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
 import MapView from '../components/MapView.jsx';
-import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { getAstroConditions } from '../api/astroApi.js';
+import { night, readyNights } from './nightFixtures.js';
 import { getAuroraForecastResults } from '../api/auroraApi.js';
 import { setRewind } from '../utils/rewind.js';
 import { windowKey } from '../utils/windowKeys.js';
@@ -204,12 +205,17 @@ const KING_TIDE = {
   type: 'KING_TIDE', label: 'King tide', date: FRI, eventType: 'SUNRISE', regions: [NE], locationNames: [SPOT.name],
 };
 
+/** A reader who asked for dark-sky nights, so Friday's night (no event) is on offer. */
+const DARK_SKY_READER = { nightSkyEvents: true, darkSkyNights: true };
+/** Friday's dark-sky night, served. */
+const FRI_NIGHT = readyNights([night(FRI)]);
+
 let onSelectDate;
 /** The pane's own state, reachable from a test: the parent's date, its door, the pane's visibility, the served days. */
 const pane = { current: null };
 function Pane({
   startDate = TODAY, autoEventType = 'SUNSET', bigSeas: initialBigSeas = [FRIDAY_HW], windows = null,
-  forecastDates = [TODAY, FRI], briefingScores = undefined, hotTopics = [KING_TIDE],
+  forecastDates = [TODAY, FRI], briefingScores = undefined, hotTopics = [KING_TIDE], nights = undefined,
 }) {
   const [date, setDate] = React.useState(startDate);
   const [handoff, setHandoff] = React.useState(null);
@@ -237,6 +243,8 @@ function Pane({
       briefingScores={briefingScores}
       bigSeas={bigSeas}
       hotTopics={hotTopics}
+      nights={nights}
+      interests={DARK_SKY_READER}
       onSelectDate={(d, opts) => { onSelectDate(d, opts); setDate(d); }}
     />
   );
@@ -257,6 +265,12 @@ async function choose(id) {
   await act(async () => { fireEvent.click(row); });
 }
 
+/** Presses the Sun or Night half of the switch. */
+async function switchTo(option) {
+  const radio = screen.getAllByTestId('sun-night-option').find((r) => r.getAttribute('data-option') === option);
+  await act(async () => { fireEvent.click(radio); });
+}
+
 const lastSpots = () => probes.labels.at(-1).spots;
 const lastChips = () => probes.labels.at(-1).bigSeasChips;
 const pill = () => screen.getByTestId('wf-win-pill');
@@ -268,7 +282,6 @@ beforeEach(() => {
   probes.heat.length = 0;
   onSelectDate = vi.fn();
   mockRole = 'PRO_USER';
-  getAstroAvailableDates.mockResolvedValue([]);
   getAstroConditions.mockReset();
   getAstroConditions.mockResolvedValue([]);
   getAuroraForecastResults.mockClear();
@@ -503,7 +516,10 @@ describe('hwEventSweep: no heat, no stand-down, no fetch, no light-window chrome
   });
 
   it('fetches no night, aurora or astro scores for it', async () => {
-    await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
+    await renderMap({ startDate: FRI, autoEventType: 'SUNSET', nights: FRI_NIGHT });
+    // The night preview runs on mount, on any window: only what the row itself adds is judged.
+    expect(getAstroConditions).toHaveBeenCalled();
+    getAstroConditions.mockClear();
     await choose(HW_ID);
     expect(getAstroConditions).not.toHaveBeenCalled();
     expect(getAuroraForecastResults).not.toHaveBeenCalled();
@@ -544,15 +560,15 @@ describe('hwEventSweep: no heat, no stand-down, no fetch, no light-window chrome
 
 describe('hwEventSweep: nothing reads the row as a night', () => {
   it('the Regions jump menu shows no region rating on it (control: an astro night of the same date does)', async () => {
-    getAstroAvailableDates.mockResolvedValue([FRI]);
     getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 5 }]);
-    await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
-    await choose(`astro:${FRI}:ASTRO`);
+    await renderMap({ startDate: FRI, autoEventType: 'SUNSET', nights: FRI_NIGHT });
+    await switchTo('night');
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
     const rowsSay = () => screen.getAllByTestId('wf-jump-row').map((r) => r.textContent).join(' ');
     const rowMarks = () => screen.getAllByTestId('wf-jump-row').flatMap((r) => [...r.querySelectorAll('.wf-rmark')]);
     expect(rowsSay()).toMatch(/Worth it/);
     expect(rowMarks()).not.toHaveLength(0);
+    await switchTo('sun');
     await choose(HW_ID);
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
     expect(rowsSay()).not.toMatch(/★|Worth it|Standout|Maybe|Poor/);
@@ -560,16 +576,16 @@ describe('hwEventSweep: nothing reads the row as a night', () => {
   });
 
   it('a step between the row and a NIGHT resets the star floor like any solar to night step', async () => {
-    getAstroAvailableDates.mockResolvedValue([FRI]);
     localStorage.setItem(FLOOR_KEY, '4');
-    await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
+    await renderMap({ startDate: FRI, autoEventType: 'SUNRISE', nights: FRI_NIGHT });
     await choose(HW_ID);
     expect(localStorage.getItem(FLOOR_KEY)).toBe('4');
-    await choose(`astro:${FRI}:ASTRO`);
+    await switchTo('night');
     expect(localStorage.getItem(FLOOR_KEY)).toBeNull();
     // And back: night to the row resets again (nothing to reset here, but the step is not exempt).
     localStorage.setItem(FLOOR_KEY, '4');
-    await choose(HW_ID);
+    await switchTo('sun');
+    expect(pill()).toHaveTextContent('High water');
     expect(localStorage.getItem(FLOOR_KEY)).toBeNull();
   });
 
@@ -721,7 +737,6 @@ describe('hwEventSweep: expiry', () => {
 
   it('with no sunset on that date it lands on a reachable SOLAR window, never on that date\'s night', async () => {
     useTimers();
-    getAstroAvailableDates.mockResolvedValue([FRI]);
     // Friday has only a served sunrise and is not in the forecast dates: no filler sunset exists, but its
     // astro night is offered.
     await renderMap({
@@ -729,6 +744,7 @@ describe('hwEventSweep: expiry', () => {
       autoEventType: 'SUNRISE',
       forecastDates: [TODAY],
       windows: [windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE')],
+      nights: FRI_NIGHT,
     });
     await choose(HW_ID);
     expect(pill()).toHaveTextContent('High water');
@@ -738,6 +754,8 @@ describe('hwEventSweep: expiry', () => {
     expect(pill()).toHaveTextContent('Sunrise');
     expect(pill()).toHaveTextContent(FRI);
     expect(pill()).not.toHaveTextContent('Astro');
+    // Still in Sun, with the Night half there to press.
+    expect(screen.getAllByTestId('sun-night-option')[1]).toHaveAttribute('aria-checked', 'false');
   });
 
   it('with its own date outside the forecast it lands on the next date\'s window and hands that date to the parent', async () => {
@@ -771,24 +789,25 @@ describe('hwEventSweep: expiry', () => {
     expect(screen.getByTestId('map-status').textContent).toContain('High water has passed: now Sunset');
   });
 
-  it('⚠️ the row expiring hands the held topic back: Snow lying on, High water (held, Big seas auto), expiry, Snow lying is back', async () => {
+  it('⚠️ the row expiring hands the held topic back: the Snow family chip on, High water (held, Big seas auto), expiry, Snow is back', async () => {
     useTimers();
     const snow = (eventType) => ({
-      type: 'SNOW_FRESH', label: 'Fresh snow', date: FRI, eventType, regions: [NE], locationNames: [SPOT.name],
+      type: 'SNOW_FRESH', label: 'Fresh snow', family: 'SNOW', familyLabel: 'Snow', date: FRI, eventType, regions: [NE],
+      locationNames: [SPOT.name],
     });
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE', hotTopics: [snow('SUNRISE'), snow('SUNSET')] });
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-SNOW_FRESH')); });
-    expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-SNOW')); });
+    expect(screen.getByTestId('wf-topic-chip-SNOW')).toHaveAttribute('aria-pressed', 'true');
     await choose(HW_ID);
     expect(screen.getByTestId('wf-topic-chip-BIG_SEAS')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByTestId('wf-topic-chip-SNOW_FRESH')).toBeNull();
+    expect(screen.queryByTestId('wf-topic-chip-SNOW')).toBeNull();
     await advance(61 * 60 * 1000);
     expect(pill()).toHaveTextContent('Sunset');
-    // Big seas (auto) went with the row, never reported as "not on this window"; the held Snow lying is back.
-    expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
+    // Big seas (auto) went with the row, never reported as "not on this window"; the held Snow is back.
+    expect(screen.getByTestId('wf-topic-chip-SNOW')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByTestId('wf-topic-chip-BIG_SEAS')?.getAttribute('aria-pressed') ?? 'false').toBe('false');
     const said = screen.getByTestId('map-status').textContent;
-    expect(said).toBe('High water has passed: now Sunset 17:40 Snow lying back on.');
+    expect(said).toBe('High water has passed: now Sunset 17:40 Snow back on.');
     expect(said).not.toContain('not on this window');
   });
 

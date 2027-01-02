@@ -4,15 +4,20 @@ import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-libra
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { getAlmanac } from '../api/almanacApi.js';
+import { withFavourites } from './favouritesKit.jsx';
+
+let mockDesktop = false;
+vi.mock('../hooks/useIsDesktop.js', () => ({ useIsDesktop: () => mockDesktop }));
 
 /**
- * The shell's join between the days-ahead lanes and Further ahead (one-screen-plan.md O2, D5). A lane that carries an
- * almanac entry's jump draws that entry on the screen, so Further ahead leaves it out and the lane's tap goes to its
- * window; an entry no lane carries stays listed; a lane with nowhere to go is text. And the "Further ahead ↓" jump
- * stores the {@code comingUpFocus} request {@code openFurtherAhead} makes, which {@code FurtherAhead} answers.
+ * The shell's join between the days-ahead lanes and Further ahead (one-screen-plan.md O2,
+ * further-ahead-keep-dates-plan.md). A lane that carries an almanac entry's jump draws that entry on the screen, and
+ * Further ahead lists it all the same; the lane's tap goes to its window; a lane with nowhere to go is text. And the
+ * "Further ahead ↓" jump stores the {@code comingUpFocus} request {@code openFurtherAhead} makes, which
+ * {@code FurtherAhead} answers.
  *
- * <p>Scoped like {@code WindowFirstShellPlanWindowDoor.test.jsx}: what only the SHELL can be wrong about is that
- * the strip's reported lanes reach the section, and that the request reaches it and is cleared exactly once.
+ * <p>Scoped like {@code WindowFirstShellPlanWindowDoor.test.jsx}: what only the SHELL can be wrong about is that the
+ * lanes and the section read one feed, and that the request reaches the section and is cleared exactly once.
  */
 
 vi.mock('../api/almanacApi.js', () => ({
@@ -45,7 +50,7 @@ const HOT_TOPICS = [
     type: 'SPRING_TIDE', label: 'Spring tide', date: TODAY, eventType: null, regions: [],
     tideRun: { dayNumber: 1, dayCount: 3, peak: false },
   },
-  // A graduating type: its lane carries its entry's jump, so the entry leaves Further ahead (a tide run does not).
+  // Its lane carries its entry's jump.
   {
     type: 'SUPERMOON', label: 'Supermoon', date: TODAY, eventType: null, regions: [],
   },
@@ -120,10 +125,9 @@ const ctx = (overrides = {}) => ({
   reachLens: {
     tier: { id: '45', label: '45 min', limitMinutes: 45 },
     tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
+    defaultTier: { id: 'any', limitMinutes: null, label: 'Any' },
+    defaultTierId: 'any',
+    overridden: true,
     locked: false,
     selectTier: vi.fn(),
     resetToDefault: vi.fn(),
@@ -180,26 +184,28 @@ const FEED = {
 
 let originalGetContext;
 
-async function renderShell(ctxOverrides = {}) {
+async function renderShell(ctxOverrides = {}, { favourites } = {}) {
   originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = () => ({});
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx(ctxOverrides));
   const onOpenMapTab = vi.fn();
-  await act(async () => {
-    render(
-      <WindowFirstShell
-        onOpenSettings={vi.fn()}
-        onSignOut={vi.fn()}
-        onShowOnMap={vi.fn()}
-        onOpenMapTab={onOpenMapTab}
-        locations={[]}
-      />,
-    );
-  });
+  const shell = (
+    <WindowFirstShell
+      onOpenSettings={vi.fn()}
+      onSignOut={vi.fn()}
+      onShowOnMap={vi.fn()}
+      onOpenMapTab={onOpenMapTab}
+      locations={[]}
+    />
+  );
+  await act(async () => { render(favourites ? withFavourites(shell, favourites) : shell); });
   return { onOpenMapTab };
 }
 
 beforeEach(() => {
+  mockDesktop = false;
+  sessionStorage.clear();
+  localStorage.clear();
   getAlmanac.mockReset();
   getAlmanac.mockResolvedValue(FEED);
   Element.prototype.scrollIntoView = vi.fn();
@@ -221,43 +227,83 @@ const pillFor = async (type) => (await screen.findAllByTestId('wf-glance-lane'))
 const listedIds = () => Array.from(document.querySelectorAll('[data-testid="further-ahead"] [data-entry-id]'))
   .map((node) => node.getAttribute('data-entry-id'));
 
-describe('WindowFirstShell — Further ahead lists what This week does not draw as a lane (D5)', () => {
-  it('lists every entry until the strip has drawn its lanes, then leaves out a graduating one a lane carries', async () => {
-    await renderShell();
-    await waitFor(() => expect(getAlmanac).toHaveBeenCalled());
-    // The supermoon has a lane (it carries its entry's jump); the meteor shower has none, so it stays listed.
-    await waitFor(() => expect(document.querySelector(`[data-entry-id="${MOON_ENTRY.id}"]`)).toBeNull());
-    expect(listedIds()).toContain('meteor:2026-08-12:2026-08-12');
+describe('WindowFirstShell — Further ahead lists every date, whether or not This week draws it as a lane', () => {
+  const METEOR_ENTRY = entry({
+    id: 'meteor:2026-08-08:2026-08-08', title: 'Perseids', startDate: TODAY, endDate: TODAY,
+  });
+  const ECLIPSE_ENTRY = entry({
+    id: 'lunar-eclipse:2026-08-09', type: 'lunar-eclipse', family: 'eclipse', title: 'Lunar eclipse',
+    startDate: TOMORROW, endDate: TOMORROW, action: null,
+  });
+  const LANE_TOPICS = [
+    { type: 'METEOR', label: 'Perseids', date: TODAY, eventType: null, regions: [] },
+    { type: 'SUPERMOON', label: 'Supermoon', date: TODAY, eventType: null, regions: [] },
+    { type: 'LUNAR_ECLIPSE', label: 'Lunar eclipse', date: TOMORROW, eventType: null, regions: [] },
+  ];
+  const CARRIED = [METEOR_ENTRY.id, MOON_ENTRY.id, ECLIPSE_ENTRY.id];
+  const LANE_TYPES = ['METEOR', 'SUPERMOON', 'LUNAR_ECLIPSE'];
+  const overrides = () => ({ briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: LANE_TOPICS, days: DAYS } });
+
+  beforeEach(() => {
+    getAlmanac.mockResolvedValue({
+      ...FEED,
+      counts: { fixed: 3, forecast: 0, byFamily: { 'night-sky': 1, 'sun-moon': 1, eclipse: 1 } },
+      entries: [METEOR_ENTRY, MOON_ENTRY, ECLIPSE_ENTRY],
+    });
   });
 
-  it('keeps a tide run listed although a lane carries it (runs never graduate)', async () => {
-    await renderShell();
-    await waitFor(() => expect(document.querySelector(`[data-entry-id="${MOON_ENTRY.id}"]`)).toBeNull());
-    expect(await pillFor('SPRING_TIDE')).toHaveAccessibleName(/opens that window on the map$/);
-    expect(listedIds()).toContain(TIDE_ENTRY.id);
+  /** Waits for the three lanes to be drawn, so a list read after it is read with the lanes on screen. */
+  const lanesDrawn = async () => {
+    for (const type of LANE_TYPES) {
+      await waitFor(async () => expect(await pillFor(type)).toBeDefined());
+    }
+  };
+
+  it('keeps a meteor shower, a supermoon and an eclipse listed although each is drawn as a lane', async () => {
+    await renderShell(overrides());
+    await lanesDrawn();
+    expect(listedIds()).toEqual(CARRIED);
   });
 
-  it('keeps an entry listed when no lane carries it, in date order', async () => {
-    getAlmanac.mockResolvedValue({ ...FEED, entries: [entry({ id: 'meteor:2026-09-01', startDate: '2026-09-01', endDate: '2026-09-01' }), MOON_ENTRY] });
-    await renderShell();
-    await waitFor(() => expect(listedIds()).toEqual(['meteor:2026-09-01']));
-  });
-
-  it('draws a chip only for what is listed, so a chip never promises a row that is not there', async () => {
-    await renderShell();
-    await waitFor(() => expect(listedIds()).toHaveLength(2));
-    // The supermoon is a lane now, so sun-moon has nothing behind it here and its chip is not drawn; the coastal
-    // tide run stays listed, so its chip is.
+  it('draws the Night sky and Sun and moon chips although lanes carry their only dates', async () => {
+    await renderShell(overrides());
+    await lanesDrawn();
     const chips = screen.getAllByTestId('coming-up-chip').map((c) => c.getAttribute('data-chip'));
-    expect(chips).toContain('all');
-    expect(chips).toContain('coastal');
-    expect(chips).not.toContain('sun-moon');
-    expect(screen.getAllByTestId('coming-up-chip').every((c) => c.querySelector('.wf-cu-chip-count') === null)).toBe(true);
+    expect(chips).toEqual(['all', 'night-sky', 'sun-moon']);
+  });
+
+  it('phone: watched dates with a lane stay listed, marked and open, and the lanes keep the mark', async () => {
+    await renderShell(overrides(), {
+      favourites: { dates: ['meteor:2026-08-08', 'supermoon:2026-08-08', 'lunar-eclipse:2026-08-09'] },
+    });
+    await lanesDrawn();
+    expect(listedIds()).toEqual(CARRIED);
+    for (const id of CARRIED) {
+      const row = document.querySelector(`[data-testid="further-ahead"] [data-entry-id="${id}"]`);
+      expect(row).toHaveAttribute('data-watched', 'true');
+      expect(row).toHaveAttribute('data-open', 'true');
+    }
+    for (const type of LANE_TYPES) expect(await pillFor(type)).toHaveAttribute('data-watched', 'true');
+  });
+
+  it('desktop: a watched date that has a lane is the detail shown by default, not the first row', async () => {
+    mockDesktop = true;
+    await renderShell(overrides(), { favourites: { dates: ['lunar-eclipse:2026-08-09'] } });
+    await lanesDrawn();
+    expect(listedIds()[0]).toBe(METEOR_ENTRY.id);
+    expect(screen.getByTestId('further-ahead-detail-title')).toHaveTextContent('Lunar eclipse');
+  });
+
+  it('keeps a tide run listed with its lane, and every other entry with it', async () => {
+    getAlmanac.mockResolvedValue(FEED);
+    await renderShell();
+    expect(await pillFor('SPRING_TIDE')).toHaveAccessibleName(/opens that window on the map$/);
+    expect(listedIds()).toEqual(['meteor:2026-08-12:2026-08-12', TIDE_ENTRY.id, MOON_ENTRY.id]);
   });
 });
 
 describe('WindowFirstShell — one badge, counted from what Further ahead lists', () => {
-  it('shows the same number on the jump and the heading, leaving out a new graduating entry a lane already draws', async () => {
+  it('shows the same number on the jump and the heading, counting a new entry a lane also draws', async () => {
     const fresh = { bits: 8.2, interim: false, enteredWindow: '2026-08-08' };
     getAlmanac.mockResolvedValue({
       ...FEED,
@@ -268,22 +314,12 @@ describe('WindowFirstShell — one badge, counted from what Further ahead lists'
     await act(async () => {
       render(<WindowFirstShell onOpenSettings={vi.fn()} onSignOut={vi.fn()} onShowOnMap={vi.fn()} onOpenMapTab={vi.fn()} locations={[]} />);
     });
-    // The supermoon has a lane (graduated), so it is not counted; the meteor shower and the tide run (a run is
-    // listed whatever a lane carries) are.
-    await waitFor(() => expect(listedIds()).toHaveLength(2));
-    expect(listedIds()).not.toContain(MOON_ENTRY.id);
-    expect(screen.getByTestId('further-ahead-jump-badge')).toHaveTextContent('2');
-    expect(screen.getByTestId('further-ahead-heading-badge')).toHaveTextContent('2');
-    expect(screen.getByRole('button', { name: 'Further ahead, 2 new dates' })).toBeInTheDocument();
-  });
-});
-
-describe('WindowFirstShell — an entry never vanishes from both places', () => {
-  it('lists every entry when the strip draws nothing (no spots), because no lane carries any', async () => {
-    await renderShell({ heatSpots: [] });
-    await waitFor(() => expect(getAlmanac).toHaveBeenCalled());
-    await waitFor(() => expect(listedIds()).toContain(TIDE_ENTRY.id));
-    expect(listedIds()).toContain('meteor:2026-08-12:2026-08-12');
+    // The supermoon has a lane and is counted all the same, with the meteor shower and the tide run.
+    await waitFor(() => expect(listedIds()).toHaveLength(3));
+    expect(await pillFor('SUPERMOON')).toBeDefined();
+    expect(screen.getByTestId('further-ahead-jump-badge')).toHaveTextContent('3');
+    expect(screen.getByTestId('further-ahead-heading-badge')).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: 'Further ahead, 3 new dates' })).toBeInTheDocument();
   });
 });
 
@@ -295,8 +331,9 @@ describe('WindowFirstShell — a days-ahead lane goes to its window, never to Co
     await act(async () => { fireEvent.click(await pillFor('SPRING_TIDE')); });
 
     expect(onOpenMapTab).toHaveBeenCalledTimes(1);
-    // A window door: the map frames home and the window's best place together.
-    expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({ kind: 'event', frame: 'home-and-place' }));
+    // A window door: it names no place, so it asks for no camera frame.
+    expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({ kind: 'event' }));
+    expect(onOpenMapTab.mock.calls[0][0]).not.toHaveProperty('frame');
     // Nothing scrolled to an entry, nothing moved to a tab.
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     expect(screen.getByTestId('this-week-heading')).toBeInTheDocument();

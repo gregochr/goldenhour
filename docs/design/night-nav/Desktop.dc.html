@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night navigation: desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0} p,h2,h3{margin:0}
+.seg{display:flex;border:1px solid #64768B;border-radius:12px;overflow:hidden;flex:none}
+.seg button{border:none;background:none;font:600 14px Figtree,sans-serif;padding:0 12px;min-height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.lbl{position:absolute;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.mk{width:8px;height:8px;border-radius:2px;flex:none}
+.chip{min-height:34px;padding:0 12px;border-radius:999px;font:600 13px Figtree,sans-serif;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cap{font-size:14px;font-weight:700;margin:0 0 10px}
+</style>
+</helmet>
+<div style="width:2720px;height:960px;box-sizing:border-box;padding:32px 40px;background:#DCE2E8;color:#132030;font-family:Figtree,system-ui,sans-serif;display:flex;gap:80px"><div style="display:flex;flex-direction:column;flex:none"><p class="cap">Sunset map, aurora on tonight</p>
+<div style="width:1280px;height:800px;border-radius:18px;overflow:hidden;border:1px solid #B8C2CE;background:#FFFFFF;font-family:Figtree,sans-serif">
+  <div style="height:120px;box-sizing:border-box;padding:14px 18px;border-bottom:1px solid #D6DDE6;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+      <div><h2 style="font-size:19px;font-weight:800">Tonight sunset <span style='font-weight:500'>Thu 31</span></h2><p style="font-size:13px;color:#445366;margin-top:3px">Maybe · best: The Tees Transporter Bridge, Worth it · medium confidence</p></div>
+      <div style="display:flex;gap:6px;align-items:center">
+  <div class="seg" role="radiogroup" aria-label="Sun or Night">
+    <button type="button" role="radio" aria-checked="true" style="background:#132030;color:#FFFFFF"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>Sun</button>
+    <button type="button" role="radio" aria-checked="false" style="background:none;color:#132030;border-left:1px solid #8796A8"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 13V6M6.5 13V3.5M10 13V5M13.5 13V7.5"/></svg>Night · Aurora</button>
+  </div>
+  <button type="button" aria-label="Previous" style="min-height:44px;border-radius:12px;border:1px solid #8796A8;background:none;color:#132030;display:flex;align-items:center;justify-content:center;flex:none;width:40px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 3L4.5 7l4 4"/></svg></button>
+  <button type="button" aria-haspopup="listbox" style="min-height:44px;min-width:150px;border-radius:12px;border:1px solid #8796A8;background:#E5EAF0;color:#132030;font:600 14px Figtree,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;white-space:nowrap">Tonight 15:48<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg></button>
+  <button type="button" style="min-height:44px;border-radius:12px;border:1px solid #8796A8;background:none;color:#132030;display:flex;align-items:center;justify-content:center;flex:none;padding:0 12px;font:600 13px Figtree,sans-serif;color:#9A4A0B;gap:4px">Tomorrow sunrise is better ›</button>
+  <button type="button" aria-label="Next" style="min-height:44px;border-radius:12px;border:1px solid #8796A8;background:none;color:#132030;display:flex;align-items:center;justify-content:center;flex:none;width:40px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5.5 3l4 4-4 4"/></svg></button>
+</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <span style="min-height:36px;padding:0 12px;border:1px solid #8796A8;border-radius:10px;font-size:13px;display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Find</span>
+      <span style="min-height:36px;width:220px;padding:0 12px;border:1px solid #8796A8;border-radius:10px;font-size:13px;display:flex;align-items:center;color:#445366">Home · Cassop-cum-Quarrington</span>
+      <span style="min-height:36px;width:220px;padding:0 12px;border:1px solid #8796A8;border-radius:10px;font-size:13px;display:flex;align-items:center;color:#445366">Ask PhotoCast…</span>
+    </div>
+  </div>
+  <div style="position:relative">
+    <div style="position:relative;width:1280px;height:680px;overflow:hidden"><svg aria-hidden="true" width="1280" height="680" viewBox="0 0 1280 680" style="position:absolute;left:0;top:0"><rect width="1280" height="680" fill="#CFD8E1"/><path d="M0 39 L394 29 L624 0 L985 0 L1044 117 L1083 204 L1149 321 L1221 408 L1280 457 L1280 680 L0 680 L0 505 L164 457 L230 389 L98 321 L197 253 L131 175 L0 155 Z" fill="#E4E8EC" stroke="#9AA9B8" stroke-width="1.5"/><path d="M66 573 L181 544 L230 583 L115 622 Z" fill="#E4E8EC" stroke="#9AA9B8" stroke-width="1.5"/></svg><div aria-hidden="true" style="position:absolute;left:187px;top:220px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle, rgba(232,108,32,0.75) 0%, rgba(232,108,32,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:745px;top:199px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle, rgba(232,108,32,0.75) 0%, rgba(232,108,32,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:852px;top:284px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle, rgba(237,181,78,0.75) 0%, rgba(237,181,78,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:550px;top:332px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle, rgba(237,181,78,0.75) 0%, rgba(237,181,78,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:662px;top:124px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle, rgba(120,150,190,0.45) 0%, rgba(120,150,190,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:412px;top:145px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle, rgba(120,150,190,0.45) 0%, rgba(120,150,190,0) 70%)"></div><div class="lbl" style="left:102px;top:320px;background:#FFFFFF;color:#132030;border:1px solid #8796A8"><span class="mk" style="background:#C2410C"></span>The Duke of Portland Boathouse</div>
+<div class="lbl" style="left:640px;top:272px;background:#FFFFFF;color:#132030;border:1px solid #8796A8"><span class="mk" style="background:#C2410C"></span>The Tees Transporter Bridge</div>
+<div class="lbl" style="left:742px;top:306px;background:#FFFFFF;color:#132030;border:1px solid #8796A8"><span class="mk" style="background:#C2410C"></span>Saltburn-by-the-Sea</div>
+<div class="lbl" style="left:819px;top:340px;background:#FFFFFF;color:#132030;border:1px solid #8796A8"><span class="mk" style="background:#B7791F"></span>Whitby Piers</div>
+<div class="lbl" style="left:435px;top:394px;background:#FFFFFF;color:#132030;border:1px solid #8796A8"><span class="mk" style="background:#B7791F"></span>Cray Waterfalls</div>
+<div class="lbl" style="left:512px;top:449px;background:#FFFFFF;color:#132030;border:1px solid #8796A8"><span class="mk" style="background:#B7791F"></span>Fewston Reservoir</div>
+<div class="lbl" style="left:717px;top:170px;background:#FFFFFF;color:#132030;border:1px solid #8796A8"><span class="mk" style="background:none;border:1px solid #5A697B"></span>Alnmouth</div></div>
+    <div style="position:absolute;left:16px;top:14px;display:flex;gap:6px;z-index:2"><button type="button" class="chip" style="border:1px solid #8796A8;background:#FFFFFF;color:#132030">Regions</button><button type="button" class="chip" style="border:1px solid #8796A8;background:#FFFFFF;color:#132030">List</button><button type="button" class="chip" style="border:1px solid #8796A8;background:#FFFFFF;color:#132030">Tide</button><button type="button" class="chip" style="border:1px solid #8796A8;background:#FFFFFF;color:#132030">Filters</button><button type="button" class="chip" style="border:1px solid #8796A8;background:#FFFFFF;color:#132030">Snow</button></div>
+    
+    <div style="position:absolute;left:16px;bottom:16px;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#FFFFFF;color:#132030;font-size:12px;font-weight:600">Poor<span aria-hidden="true" style="width:80px;height:6px;border-radius:3px;background:linear-gradient(90deg,#8EA3BE,#EDB54E,#E86C20,#C43E10)"></span>Worth it</div>
+  </div>
+</div></div><div style="display:flex;flex-direction:column;flex:none"><p class="cap">Night with aurora: the same header, a dark map</p>
+<div style="width:1280px;height:800px;border-radius:18px;overflow:hidden;border:1px solid #B8C2CE;background:#FFFFFF;font-family:Figtree,sans-serif">
+  <div style="height:120px;box-sizing:border-box;padding:14px 18px;border-bottom:1px solid #D6DDE6;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+      <div><h2 style="font-size:19px;font-weight:800">Tonight <span style='font-weight:500'>Thu 31</span></h2><p style="font-size:13px;color:#445366;margin-top:3px">Maybe · best: The Duke of Portland Boathouse, Worth it · Kp 5 forecast</p></div>
+      <div style="display:flex;gap:6px;align-items:center">
+  <div class="seg" role="radiogroup" aria-label="Sun or Night">
+    <button type="button" role="radio" aria-checked="false" style="background:none;color:#132030"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>Sun</button>
+    <button type="button" role="radio" aria-checked="true" style="background:#132030;color:#FFFFFF;border-left:1px solid #8796A8"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 13V6M6.5 13V3.5M10 13V5M13.5 13V7.5"/></svg>Night · Aurora</button>
+  </div>
+  <button type="button" aria-label="Previous" style="min-height:44px;border-radius:12px;border:1px solid #8796A8;background:none;color:#132030;display:flex;align-items:center;justify-content:center;flex:none;width:40px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 3L4.5 7l4 4"/></svg></button>
+  <button type="button" aria-haspopup="listbox" style="min-height:44px;min-width:150px;border-radius:12px;border:1px solid #8796A8;background:#E5EAF0;color:#132030;font:600 14px Figtree,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;white-space:nowrap">Tonight 17:07<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg></button>
+  
+  <button type="button" aria-label="Next" style="min-height:44px;border-radius:12px;border:1px solid #8796A8;background:none;color:#132030;display:flex;align-items:center;justify-content:center;flex:none;width:40px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5.5 3l4 4-4 4"/></svg></button>
+</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <span style="min-height:36px;padding:0 12px;border:1px solid #8796A8;border-radius:10px;font-size:13px;display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Find</span>
+      <span style="min-height:36px;width:220px;padding:0 12px;border:1px solid #8796A8;border-radius:10px;font-size:13px;display:flex;align-items:center;color:#445366">Home · Cassop-cum-Quarrington</span>
+      <span style="min-height:36px;width:220px;padding:0 12px;border:1px solid #8796A8;border-radius:10px;font-size:13px;display:flex;align-items:center;color:#445366">Ask PhotoCast…</span>
+    </div>
+  </div>
+  <div style="position:relative">
+    <div style="position:relative;width:1280px;height:680px;overflow:hidden"><svg aria-hidden="true" width="1280" height="680" viewBox="0 0 1280 680" style="position:absolute;left:0;top:0"><rect width="1280" height="680" fill="#0B1117"/><path d="M0 39 L394 29 L624 0 L985 0 L1044 117 L1083 204 L1149 321 L1221 408 L1280 457 L1280 680 L0 680 L0 505 L164 457 L230 389 L98 321 L197 253 L131 175 L0 155 Z" fill="#1C2530" stroke="#3A4A5C" stroke-width="1.5"/><path d="M66 573 L181 544 L230 583 L115 622 Z" fill="#1C2530" stroke="#3A4A5C" stroke-width="1.5"/></svg><div aria-hidden="true" style="position:absolute;left:177px;top:210px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle, rgba(35,227,178,0.6) 0%, rgba(35,227,178,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:330px;top:219px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle, rgba(20,150,138,0.7) 0%, rgba(20,150,138,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:581px;top:284px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle, rgba(20,150,138,0.7) 0%, rgba(20,150,138,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:520px;top:84px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle, rgba(58,70,112,0.55) 0%, rgba(58,70,112,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:786px;top:189px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle, rgba(58,70,112,0.55) 0%, rgba(58,70,112,0) 70%)"></div><div class="lbl" style="left:102px;top:333px;background:#172029;color:#EDF2F7;border:1px solid #64768B"><span class="mk" style="background:#23E3B2"></span>The Duke of Portland Boathouse</div>
+<div class="lbl" style="left:589px;top:367px;background:#172029;color:#EDF2F7;border:1px solid #64768B"><span class="mk" style="background:#14968A"></span>West Burton Falls</div>
+<div class="lbl" style="left:589px;top:394px;background:#172029;color:#EDF2F7;border:1px solid #64768B"><span class="mk" style="background:#14968A"></span>Aysgarth Falls</div>
+<div class="lbl" style="left:666px;top:425px;background:#172029;color:#EDF2F7;border:1px solid #64768B"><span class="mk" style="background:#14968A"></span>Fountains Abbey</div>
+<div class="lbl" style="left:640px;top:456px;background:#172029;color:#EDF2F7;border:1px solid #64768B"><span class="mk" style="background:#14968A"></span>Brimham Rocks</div>
+<div class="lbl" style="left:640px;top:483px;background:#172029;color:#EDF2F7;border:1px solid #64768B"><span class="mk" style="background:#14968A"></span>Almscliffe Crag</div></div>
+    <div style="position:absolute;left:16px;top:14px;display:flex;gap:6px;z-index:2"><div role="radiogroup" aria-label="Which map" style="display:flex;border:1px solid #64768B;border-radius:999px;overflow:hidden;background:#172029"><button type="button" role="radio" aria-checked="true" class="chip" style="border:none;border-radius:0;background:#EDF2F7;color:#172029"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 13V6M6.5 13V3.5M10 13V5M13.5 13V7.5"/></svg>Aurora</button><button type="button" role="radio" aria-checked="false" class="chip" style="border:none;border-radius:0;background:none;color:#EDF2F7">Dark sky</button></div><button type="button" class="chip" style="border:1px solid #64768B;background:#172029;color:#EDF2F7">Regions</button><button type="button" class="chip" style="border:1px solid #64768B;background:#172029;color:#EDF2F7">List</button><button type="button" class="chip" style="border:1px solid #64768B;background:#172029;color:#EDF2F7">Filters</button></div>
+    <div style="position:absolute;left:16px;top:62px;width:520px;box-sizing:border-box;z-index:2;padding:10px 12px;border-radius:14px;background:#172029;color:#EDF2F7;border:1px solid #64768B;font-size:13px;line-height:1.45"><b style="display:inline-flex;align-items:center;gap:6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 13V6M6.5 13V3.5M10 13V5M13.5 13V7.5"/></svg>Aurora</b> · Kp 5 · glow across the whole UK</div>
+    <div style="position:absolute;left:16px;bottom:16px;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#172029;color:#EDF2F7;font-size:12px;font-weight:600">Poor<span aria-hidden="true" style="width:80px;height:6px;border-radius:3px;background:linear-gradient(90deg,#3A4670,#245E80,#14968A,#23E3B2,#C2FFEC)"></span>Worth it</div>
+  </div>
+</div></div></div></x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2720,"height":960}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.TideRunDay;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -167,7 +168,7 @@ class HotTopicEventEnricherTest {
         assertThat(stamped.eventType()).isEqualTo("SUNSET");
         assertThat(stamped.eventTime()).isEqualTo("21:41");
         assertThat(unstamped.eventType()).isEqualTo("SUNRISE");
-        assertThat(HotTopicEventEnricher.isStampedByDetector("SNOW_POSSIBLE")).isTrue();
+        assertThat(TopicType.SNOW_POSSIBLE.anchor().isStampedByDetector()).isTrue();
     }
 
     @Test
@@ -244,7 +245,7 @@ class HotTopicEventEnricherTest {
     @Test
     @DisplayName("KING_TIDE follows the tide's sunrise alignment")
     void kingTide_sunriseAligned() {
-        var tide = new ExpandedHotTopicDetail(null, null,
+        var tide = new ExpandedHotTopicDetail(null,
                 new ExpandedHotTopicDetail.TideMetrics("King", "Full", 3, 1));
         HotTopic result = enrichOne(topic("KING_TIDE", tide));
         assertThat(result.eventType()).isEqualTo("SUNRISE");
@@ -254,7 +255,7 @@ class HotTopicEventEnricherTest {
     @Test
     @DisplayName("SPRING_TIDE follows the tide's sunset alignment when sunset dominates")
     void springTide_sunsetAligned() {
-        var tide = new ExpandedHotTopicDetail(null, null,
+        var tide = new ExpandedHotTopicDetail(null,
                 new ExpandedHotTopicDetail.TideMetrics("Spring", "New", 0, 2));
         HotTopic result = enrichOne(topic("SPRING_TIDE", tide));
         assertThat(result.eventType()).isEqualTo("SUNSET");
@@ -263,7 +264,7 @@ class HotTopicEventEnricherTest {
     @Test
     @DisplayName("tide with no alignment gets no event")
     void tide_noAlignment_noEvent() {
-        var tide = new ExpandedHotTopicDetail(null, null,
+        var tide = new ExpandedHotTopicDetail(null,
                 new ExpandedHotTopicDetail.TideMetrics("Spring", "New", 0, 0));
         HotTopic result = enrichOne(topic("SPRING_TIDE", tide));
         assertThat(result.eventType()).isNull();
@@ -412,7 +413,7 @@ class HotTopicEventEnricherTest {
     @DisplayName("a tide topic with neither a run row nor tide metrics resolves no event")
     void tideTopic_noRunNoMetrics_resolvesNoEvent() {
         HotTopic noDetail = enrichOne(topic("SPRING_TIDE", null));
-        HotTopic noMetrics = enrichOne(topic("KING_TIDE", new ExpandedHotTopicDetail(null, null, null)));
+        HotTopic noMetrics = enrichOne(topic("KING_TIDE", new ExpandedHotTopicDetail(null, null)));
 
         assertThat(noDetail.eventType()).isNull();
         assertThat(noMetrics.eventType()).isNull();
@@ -466,27 +467,22 @@ class HotTopicEventEnricherTest {
     }
 
     @Test
-    @DisplayName("SUPERMOON backfills coastal locations, METEOR dark-sky ones and BLUEBELL the bluebell roster")
+    @DisplayName("SUPERMOON backfills coastal locations and METEOR dark-sky ones")
     void backfillRoster_followsTheTopicType() {
         LocationEntity coast = inRegion(2L, "Bamburgh", 55.6, -1.7, "Northumberland");
         LocationEntity dark = inRegion(4L, "Kielder", 55.2, -2.5, "Northumberland");
-        LocationEntity wood = inRegion(5L, "Rannerdale", 54.5, -3.3, "Northumberland");
         LocationEntity regionless = LocationEntity.builder().id(6L).name("Orphan").lat(1.0).lon(1.0)
                 .enabled(true).build();
         when(locationRepository.findCoastalLocations()).thenReturn(List.of(coast, regionless));
         when(locationRepository.findByBortleClassIsNotNullAndEnabledTrue()).thenReturn(List.of(dark, regionless));
-        when(locationRepository.findBluebellLocations()).thenReturn(List.of(wood, regionless));
 
         HotTopic supermoon = enrichOne(new HotTopic("SUPERMOON", "Supermoon", "d", DATE, 4, null,
                 List.of("Northumberland"), "desc", null));
         HotTopic meteor = enrichOne(new HotTopic("METEOR", "Meteors", "d", DATE, 4, null,
                 List.of("Northumberland"), "desc", null));
-        HotTopic bluebell = enrichOne(new HotTopic("BLUEBELL", "Bluebells", "d", DATE, 4, null,
-                List.of("Northumberland"), "desc", null));
 
         assertThat(supermoon.locationNames()).containsExactly("Bamburgh");
         assertThat(meteor.locationNames()).containsExactly("Kielder");
-        assertThat(bluebell.locationNames()).containsExactly("Rannerdale");
     }
 
     @Test

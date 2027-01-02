@@ -137,7 +137,10 @@ const LEGEND_ENDS = `<span class="ui">${STAND_DOWN}</span> to <span class="ui">$
 
 /** Every place a guide page types a verdict word, visible text and image alt text alike. */
 const GUIDE_PHRASES = {
-  'finding-places': [`${WORTH_IT} with 5 stars in reach`, `tomorrow's sunset, ${STAND_DOWN} with 2 stars`],
+  'finding-places': [
+    `tomorrow's sunrise, ${WORTH_IT}, and tomorrow's sunset, ${MAYBE}`,
+    `Hardraw Force, ${WORTH_IT}, and Ingleborough, ${STANDOUT_WORD}`,
+  ],
   'getting-started': [
     ...CHIPS,
     `limit "${WORTH_IT}" to locations`,
@@ -148,11 +151,11 @@ const GUIDE_PHRASES = {
   map: [
     `sunrise or sunset is ${poor} and a nearby one is better`,
     `Best bet, ${WORTH_IT} for the Lake District`,
-    `showing ${WORTH_IT} for the Northumberland Coast`,
+    `the window control showing ${WORTH_IT}, Find`,
     `running from ${STAND_DOWN} to ${WORTH_IT}.`,
     `${LEGEND_ENDS} on the legend bar`,
     `never marked ${poor} for it`,
-    `5 star ${WORTH_IT} rating`,
+    `${WORTH_IT} marked ${STANDOUT_WORD} with medium confidence`,
     `shows the colour scale from ${LEGEND_ENDS}`,
     `a ${MAYBE} rating beside the sunset and its time`,
     `Carrying ${WORTH_IT} · within 1h 30`,
@@ -172,9 +175,9 @@ const GUIDE_PHRASES = {
     `Bamburgh Castle is also rated ${WORTH_IT}.`,
     `your Mary's is rated ${MAYBE}`,
   ],
-  'further-ahead': [`best Crimdon Beach, ${WORTH_IT} · tide on the light →`],
+  'further-ahead': [`best Crimdon Beach · tide on the light →`],
   planning: [
-    `a ${WORTH_IT} sunrise marked Best this week and a ${STAND_DOWN} sunset`,
+    `today's sunrise and sunset cards, both ${WORTH_IT}, the sunset ringed in amber as Best this week`,
     `only the ones marked ${WORTH_IT} or ${MAYBE}`,
     `A hot topic on a ${WORTH_IT} sunrise`,
     `${ui(FLOOR_WORDS.ANY)}, ${ui(FLOOR_WORDS.MAYBE_UP)} or ${ui(FLOOR_WORDS.WORTH_IT)}. This works on Lite and Pro.`,
@@ -202,10 +205,10 @@ const GUIDE_PHRASES = {
     `${WORTH_IT}, ${MAYBE} or ${STAND_DOWN}, or a short note`,
     `A ${STAND_DOWN} sunrise can be a clear one, so when a ${STAND_DOWN} card's places`,
     `never appears on a ${MAYBE} or ${WORTH_IT} card`,
-    `best Fri sunrise, Crimdon Beach, ${WORTH_IT} ›`,
+    'Best: Fri sunrise · Crimdon Beach ›',
     `Wed 25 · ${NOTHING_BETTER} ›`,
     `how many places are worth it in the region that looks best, such as ${ui(worthItCount(23, 38, true, 'Northumberland'))}`,
-    `(marked ${ui(STANDOUT_WORD)} when it is one)`,
+    `(or ${ui(`${STANDOUT_WORD}: Bamburgh`)})`,
   ],
 };
 
@@ -235,7 +238,7 @@ describe('the public pages\' night words (night-words-plan.md N9, N10)', () => {
     ['guide/reading-the-forecast.html', promise],
     ['faq.html', `A dark-sky night stops at ${WORTH_IT}, ${because}.`],
     ['faq.html', promise],
-    ['guide/map.html', 'Aurora and astro nights use the same three words.'],
+    ['guide/map.html', 'Aurora and dark-sky nights use the same three words.'],
   ])('%s says "%s"', (page, phrase) => {
     expect(readLanding(page).replace(/\s+/g, ' ')).toContain(phrase);
   });

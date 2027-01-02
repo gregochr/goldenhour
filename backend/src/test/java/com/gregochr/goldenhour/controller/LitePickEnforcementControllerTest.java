@@ -24,7 +24,6 @@ import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.ForecastEvaluationDto;
 import com.gregochr.goldenhour.model.ForecastListDto;
 import com.gregochr.goldenhour.model.GlanceLine;
@@ -105,17 +104,8 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
     }
 
     private static HotTopic bluebellTopic() {
-        ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
-                new ExpandedHotTopicDetail.RegionGroup("North East", null, null, null, List.of(
-                        new ExpandedHotTopicDetail.LocationEntry(PICKED, "Woodland", "Best",
-                                new ExpandedHotTopicDetail.BluebellLocationMetrics(5, "WOODLAND", "In bloom"),
-                                null),
-                        new ExpandedHotTopicDetail.LocationEntry(UNPICKED, "Open fell", null,
-                                new ExpandedHotTopicDetail.BluebellLocationMetrics(4, "OPEN_FELL", "Good"),
-                                null)))),
-                new ExpandedHotTopicDetail.BluebellMetrics(5, "Excellent", 2), null);
         return new HotTopic("BLUEBELL", "Bluebell conditions", "In bloom today", DAY, 1, "BLUEBELL",
-                List.of("North East"), "description", detail)
+                List.of("North East"), "description", null)
                 .withScience(List.of(HotTopicFact.metric("conditions", "5/5 · excellent")), "note")
                 .withGlance(new GlanceLine("5/5 · excellent", null, false));
     }
@@ -130,7 +120,7 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                 List.of(slot(UNPICKED_ID, "Unregioned spot")), EVENT, window);
         return new DailyBriefingResponse(LocalDateTime.of(2999, 3, 25, 9, 0), "headline",
                 List.of(new BriefingDay(DAY, List.of(summary))), null, null, false,
-                List.of(bluebellTopic()), List.of());
+                List.of(bluebellTopic()));
     }
 
     private static ForecastListDto listRow(Long id, String name) {
@@ -153,8 +143,7 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                 java.util.Map.entry("targetDate", DAY), java.util.Map.entry("targetType", TargetType.SUNSET),
                 java.util.Map.entry("rating", 4), java.util.Map.entry("fierySkyPotential", 72),
                 java.util.Map.entry("goldenHourPotential", 80), java.util.Map.entry("summary", "Why"),
-                java.util.Map.entry("lowCloud", 10), java.util.Map.entry("bluebellScore", 4),
-                java.util.Map.entry("bluebellSummary", "Good"), java.util.Map.entry("headline", "A headline"),
+                java.util.Map.entry("lowCloud", 10), java.util.Map.entry("headline", "A headline"),
                 java.util.Map.entry("mistPotential", "LIKELY"));
         try {
             java.lang.reflect.RecordComponent[] comps = ForecastEvaluationDto.class.getRecordComponents();
@@ -256,30 +245,6 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
 
     @Test
     @WithMockUser(username = "anna", roles = "LITE_USER")
-    @DisplayName("GET /api/briefing as Lite: the bluebell topic loses unpicked ratings and aggregates, keeps labels")
-    void briefing_stripsTheBluebellTopic() throws Exception {
-        enforcementOnWithPicks();
-        when(briefingService.getCachedBriefingForApi()).thenReturn(briefing());
-        String topic = "$.hotTopics[0]";
-        String groupLocations = topic + ".expandedDetail.regionGroups[0].locations";
-
-        mockMvc.perform(get("/api/briefing"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath(topic + ".label").value("Bluebell conditions"))
-                .andExpect(jsonPath(topic + ".detail").value("today"))
-                .andExpect(jsonPath(topic + ".facts").doesNotExist())
-                .andExpect(jsonPath(topic + ".glance.value").doesNotExist())
-                .andExpect(jsonPath(topic + ".expandedDetail.bluebellMetrics.bestScore").doesNotExist())
-                .andExpect(jsonPath(topic + ".expandedDetail.bluebellMetrics.scoringLocationCount").value(2))
-                .andExpect(jsonPath(groupLocations + "[0].bluebellLocationMetrics.score").value(5))
-                .andExpect(jsonPath(groupLocations + "[0].badge").doesNotExist())
-                .andExpect(jsonPath(groupLocations + "[1].locationName").value(UNPICKED))
-                .andExpect(jsonPath(groupLocations + "[1].bluebellLocationMetrics").doesNotExist())
-                .andExpect(jsonPath(groupLocations + "[1].locationType").value("Open fell"));
-    }
-
-    @Test
-    @WithMockUser(username = "anna", roles = "LITE_USER")
     @DisplayName("GET /api/briefing as Lite with enforcement on: the body is no-store and carries no ETag")
     void briefing_isNoStoreWithNoEtag() throws Exception {
         enforcementOnWithPicks();
@@ -365,7 +330,7 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath(UNPICKED_SLOT + ".claudeRating").value(4))
                 .andExpect(jsonPath(REGION + ".bestRating").value(5))
                 .andExpect(jsonPath(WINDOW + ".bestRating").value(5))
-                .andExpect(jsonPath("$.hotTopics[0].expandedDetail.bluebellMetrics.bestScore").value(5))
+                .andExpect(jsonPath("$.hotTopics[0].facts[0].value").value("5/5 · excellent"))
                 .andReturn();
 
         assertThat(result.getResponse().getContentAsString()).doesNotContain("gated")
@@ -390,7 +355,7 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                         Confidence.HIGH, null, List.of(), null));
         return new DailyBriefingResponse(today().atTime(9, 0), "headline",
                 List.of(new BriefingDay(tomorrow, List.of(sunset))), null, null, false,
-                List.of(), List.of());
+                List.of());
     }
 
     @Test
@@ -627,8 +592,6 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.goldenHourPotential").doesNotExist())
                 .andExpect(jsonPath("$.summary").doesNotExist())
                 .andExpect(jsonPath("$.headline").doesNotExist())
-                .andExpect(jsonPath("$.bluebellScore").doesNotExist())
-                .andExpect(jsonPath("$.bluebellSummary").doesNotExist())
                 .andExpect(jsonPath("$.mistPotential").doesNotExist())
                 .andExpect(jsonPath("$.lowCloud").value(10))
                 .andExpect(header().doesNotExist(HttpHeaders.ETAG))
@@ -651,7 +614,6 @@ class LitePickEnforcementControllerTest extends AbstractControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gated").doesNotExist())
                 .andExpect(jsonPath("$.rating").value(4))
-                .andExpect(jsonPath("$.bluebellScore").value(4))
                 .andReturn();
 
         assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");

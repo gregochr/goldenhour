@@ -100,7 +100,7 @@ class SurgeCurveServiceTest {
 
         StormSurgeBreakdown direct = stormSurgeService.calculate(
                 STORM_PRESSURE_HPA, STORM_WIND_MS, ONSHORE_DIRECTION_DEG,
-                location.toCoastalParameters(), "REGULAR_TIDE");
+                location.toCoastalParameters(), false);
 
         List<Double> series = service.getCached().forLocation(ID_COASTAL, WINTER_DAY);
         assertThat(series.get(12)).isEqualTo(round(direct.totalSurgeMetres()));
@@ -263,7 +263,7 @@ class SurgeCurveServiceTest {
 
         StormSurgeBreakdown direct = stormSurgeService.calculate(
                 STORM_PRESSURE_HPA, STORM_WIND_MS, ONSHORE_DIRECTION_DEG,
-                location.toCoastalParameters(), "REGULAR_TIDE");
+                location.toCoastalParameters(), false);
 
         assertThat(direct.totalSurgeMetres()).isGreaterThan(0.0);
         assertThat(service.getCached().forLocation(ID_COASTAL, WINTER_DAY).get(12))
@@ -282,10 +282,10 @@ class SurgeCurveServiceTest {
 
         StormSurgeBreakdown fromMsl = stormSurgeService.calculate(
                 STORM_PRESSURE_HPA, STORM_WIND_MS, ONSHORE_DIRECTION_DEG,
-                location.toCoastalParameters(), "REGULAR_TIDE");
+                location.toCoastalParameters(), false);
         StormSurgeBreakdown fromSurface = stormSurgeService.calculate(
                 STORM_PRESSURE_HPA - ELEVATION_REDUCTION_HPA, STORM_WIND_MS, ONSHORE_DIRECTION_DEG,
-                location.toCoastalParameters(), "REGULAR_TIDE");
+                location.toCoastalParameters(), false);
 
         double plotted = service.getCached().forLocation(ID_COASTAL, WINTER_DAY).get(12);
         assertThat(plotted).isEqualTo(round(fromMsl.totalSurgeMetres()));

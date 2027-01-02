@@ -36,6 +36,12 @@ import java.util.Objects;
  * Selects (and, from commit 2, re-submits) a cycle's genuinely-failed forecast
  * requests for the RETRY_FAILED phase.
  *
+ * <p><b>Lanes.</b> Sky ({@code fc-}) and woodland ({@code wd-}) failures are retried, together, in
+ * one retry batch and under one cap. A woodland retry is
+ * the same request the first pass sends: the woodland prompt, no pending
+ * {@code forecast_evaluation} row, and no sky triage (a wood is exempt from it, because the
+ * triage rules stand down the heavy cloud that is good woodland light).
+ *
  * <p><b>What counts as retryable.</b> A failure is a request that was
  * <em>attempted and came back unusable</em> — a parse failure
  * ("Failed to parse evaluation response") or an API error on the request. These
@@ -61,7 +67,13 @@ import java.util.Objects;
  * once (no retry loops), bounding the per-cycle cost to
  * {@code <= cap requests x 1 retry}.
  *
- * <p><b>The retry-triage disposition write is not best-effort.</b> A retried slot that triages
+ * <p><b>A retry never stands a slot down for lack of the blend.</b> A sky slot whose first request used
+ * the low-cloud blend is reconstructed from the four-model prefetch ({@link RescueRetryPrefetch}). When
+ * the blend cannot be read for it now, a slot for today or tomorrow is left failed; a slot still two or
+ * more days ahead is retried on today's number unless that number would stand it down on low cloud.
+ * A slot left failed has no stand-down row and no disposition.
+ *
+ * <p><b>The retry-triage disposition write is not best-effort.</b> A retried sky slot that triages
  * away records a {@code SKIPPED_TRIAGED} disposition so the location auto-disable sees the place
  * was answered; if that insert fails it escapes {@link #submitRetry} as a
  * {@link RetryEvidenceException}, the orchestrator fails the RETRY_FAILED phase and the run before
@@ -80,6 +92,7 @@ public class BatchRetryService {
     private final ModelSelectionService modelSelectionService;
     private final EvaluationService evaluationService;
     private final ForecastDispositionService dispositionService;
+    private final RescueRetryPrefetch rescuePrefetch;
 
     /**
      * Per-cycle retry cap — both the budget ceiling and the systematic-failure
@@ -100,6 +113,7 @@ public class BatchRetryService {
      * @param evaluationService       submits the reconstructed requests as one retry batch
      * @param dispositionService      records a {@code SKIPPED_TRIAGED} disposition for a retried
      *                                slot whose fresh weather stands it down
+     * @param rescuePrefetch          prefetches for the slots that used the low-cloud blend
      * @param failureCap              per-cycle retry cap
      * @param clock                   supplies "today" for the retried request's model-tier
      *                                horizon, resolved in {@code Europe/London} by {@link ForecastHorizon}
@@ -111,6 +125,7 @@ public class BatchRetryService {
             ModelSelectionService modelSelectionService,
             EvaluationService evaluationService,
             ForecastDispositionService dispositionService,
+            RescueRetryPrefetch rescuePrefetch,
             @Value("${photocast.batch.retry-failure-cap:5}") int failureCap,
             java.time.Clock clock) {
         this.forecastBatchRepository = forecastBatchRepository;
@@ -120,6 +135,7 @@ public class BatchRetryService {
         this.modelSelectionService = modelSelectionService;
         this.evaluationService = evaluationService;
         this.dispositionService = dispositionService;
+        this.rescuePrefetch = rescuePrefetch;
         this.failureCap = failureCap;
         this.clock = clock;
     }
@@ -130,7 +146,7 @@ public class BatchRetryService {
      * <p>Reads failures only from the cycle's <em>precursor</em> (non-retry)
      * FORECAST batches — never from a retry batch — so a retry's own failures can
      * never be re-selected (single-retry guarantee). Failures are de-duplicated by
-     * {@code custom_id}; only parseable forecast custom ids are retained (a
+     * {@code custom_id}; only parseable sky and woodland custom ids are retained (a
      * malformed id cannot be reconstructed and is dropped from the set rather than
      * retried blindly).
      *
@@ -151,30 +167,17 @@ public class BatchRetryService {
         List<ApiCallLogEntity> failedRows = apiCallLogRepository.findFailedBatchCalls(batchIds);
 
         // De-duplicate by custom_id (a request has one failure row per precursor
-        // batch; defend against any double-write). Keep only parseable forecast
-        // ids — a malformed id, a location-not-found, or an aurora id in a forecast
-        // batch cannot be reconstructed into the same request, so it is not retried.
+        // batch; defend against any double-write). Keep only parseable sky and woodland
+        // ids — anything else is not retried.
         Map<String, RetrySelection.RetryFailure> byCustomId = new LinkedHashMap<>();
         for (ApiCallLogEntity row : failedRows) {
             String customId = row.getCustomId();
             if (customId == null || byCustomId.containsKey(customId)) {
                 continue;
             }
-            ParsedCustomId parsed;
-            try {
-                parsed = CustomIdFactory.parse(customId);
-            } catch (IllegalArgumentException e) {
-                LOG.warn("RETRY_FAILED: dropping unparseable failed custom_id '{}' "
-                        + "(pipelineRunId={})", customId, pipelineRunId);
-                continue;
-            }
-            if (parsed instanceof ParsedCustomId.Forecast f) {
-                byCustomId.put(customId, new RetrySelection.RetryFailure(
-                        customId, f.locationId(), f.date(), f.targetType(), f.evalRowId(),
-                        f.forced()));
-            } else {
-                LOG.warn("RETRY_FAILED: dropping non-forecast failed custom_id '{}' "
-                        + "(pipelineRunId={})", customId, pipelineRunId);
+            RetrySelection.RetryFailure failure = retryable(customId, pipelineRunId);
+            if (failure != null) {
+                byCustomId.put(customId, failure);
             }
         }
 
@@ -194,6 +197,29 @@ public class BatchRetryService {
         return RetrySelection.retry(new ArrayList<>(byCustomId.values()), failureCap);
     }
 
+    /** The failure to retry for a failed request's custom id, or {@code null} if it is not retried. */
+    private static RetrySelection.RetryFailure retryable(String customId, Long pipelineRunId) {
+        ParsedCustomId parsed;
+        try {
+            parsed = CustomIdFactory.parse(customId);
+        } catch (IllegalArgumentException e) {
+            LOG.warn("RETRY_FAILED: dropping unparseable failed custom_id '{}' "
+                    + "(pipelineRunId={})", customId, pipelineRunId);
+            return null;
+        }
+        if (parsed instanceof ParsedCustomId.Forecast f) {
+            return new RetrySelection.RetryFailure(customId, f.locationId(), f.date(),
+                    f.targetType(), f.evalRowId(), f.forced());
+        }
+        if (parsed instanceof ParsedCustomId.Woodland w) {
+            return new RetrySelection.RetryFailure(customId, w.locationId(), w.date(),
+                    w.targetType(), null, w.forced(), EvaluationTask.Forecast.PromptKind.WOODLAND);
+        }
+        LOG.warn("RETRY_FAILED: dropping failed custom_id '{}', its lane is not retried "
+                + "(pipelineRunId={})", customId, pipelineRunId);
+        return null;
+    }
+
     /**
      * Reconstructs the selected failures into the SAME (location, date, event)
      * requests the precursor batch sent and submits them as a single retry batch
@@ -203,9 +229,9 @@ public class BatchRetryService {
      * by horizon — the cheap, deterministic re-derivation; the retry runs minutes
      * after the original so the tier is the same in practice), and re-assembles the
      * atmospheric data via the same {@link ForecastService} path the original used.
-     * A request that cannot be reconstructed (location deleted, or weather has since
-     * turned unsuitable so assembly triages it away) is logged and left failed — it
-     * falls back to the next cycle, exactly as today.
+     * A request that cannot be reconstructed (location deleted, assembly failed, or, for a
+     * sky request only, weather has since turned unsuitable so assembly triages it away) is
+     * logged and left failed — it falls back to the next cycle.
      *
      * <p><b>Idempotent and single-pass.</b> If a retry batch already exists for the
      * cycle (a process restart re-entered the phase), submission is skipped — the
@@ -235,9 +261,11 @@ public class BatchRetryService {
                 .map(ForecastBatchEntity::getJobRunId)
                 .filter(Objects::nonNull)
                 .findFirst().orElse(null);
+        RescueRetryPrefetch.Prepared prepared =
+                rescuePrefetch.prepare(selection.failures(), dispositionJobRunId);
         List<EvaluationTask.Forecast> tasks = new ArrayList<>();
         for (RetrySelection.RetryFailure failure : selection.failures()) {
-            EvaluationTask.Forecast task = reconstruct(failure, dispositionJobRunId);
+            EvaluationTask.Forecast task = reconstruct(failure, dispositionJobRunId, prepared);
             if (task != null) {
                 tasks.add(task);
             }
@@ -268,9 +296,12 @@ public class BatchRetryService {
 
     /**
      * Reconstructs a single failed request, or returns {@code null} if it cannot be
-     * rebuilt (location gone, or assembly triaged it away, or any assembly error).
+     * rebuilt (location gone, any assembly error, or, for sky only, assembly triaged it away).
      *
-     * <p>R6: the retry re-fetches weather, so its rating belongs to a NEW pending row — never
+     * <p>A woodland request ignores the triage verdict, as {@code ScheduledBatchPass} does, and
+     * writes and abandons no pending row.
+     *
+     * <p>R6 (sky): the retry re-fetches weather, so its rating belongs to a NEW pending row — never
      * stapled onto the precursor's now-stale snapshot. A new row is persisted only once we know
      * this retry will actually be submitted (i.e. past the triage/null-data check below); a slot
      * that triages away on retry adds its own triage row via {@code fetchWeatherAndTriage} and
@@ -278,7 +309,7 @@ public class BatchRetryService {
      * case already did before this change.
      */
     private EvaluationTask.Forecast reconstruct(RetrySelection.RetryFailure failure,
-            Long dispositionJobRunId) {
+            Long dispositionJobRunId, RescueRetryPrefetch.Prepared prepared) {
         try {
             LocationEntity location = locationRepository.findById(failure.locationId()).orElse(null);
             if (location == null) {
@@ -287,16 +318,26 @@ public class BatchRetryService {
                 return null;
             }
             EvaluationModel model = modelFor(failure.date());
-            ForecastPreEvalResult pre = forecastService.fetchWeatherAndTriage(
-                    location, failure.date(), failure.targetType(), location.getTideType(),
-                    model, null);
-            if (pre.atmosphericData() == null || pre.triaged()) {
+            ForecastPreEvalResult pre = prepared.rescued().contains(failure.customId())
+                    ? prepared.preEval(forecastService, location, failure, model)
+                    : forecastService.fetchWeatherAndTriage(location, failure.date(),
+                            failure.targetType(), location.getTideType(), model, null);
+            if (pre == null) {
+                return null;
+            }
+            boolean woodland =
+                    failure.promptKind() == EvaluationTask.Forecast.PromptKind.WOODLAND;
+            if (pre.atmosphericData() == null || (pre.triaged() && !woodland)) {
                 LOG.warn("RETRY_FAILED: {} could not be reconstructed (triaged={}) "
                         + "— stays failed", failure.customId(), pre.triaged());
                 if (pre.triaged()) {
                     recordRetryTriage(location, failure, pre, dispositionJobRunId);
                 }
                 return null;
+            }
+            if (woodland) {
+                return new EvaluationTask.Forecast(location, failure.date(), failure.targetType(),
+                        model, pre.atmosphericData(), failure.promptKind(), null, failure.forced());
             }
             Long newRowId = forecastService.persistPendingEvaluation(pre);
             if (failure.precursorRowId() != null) {
@@ -308,7 +349,7 @@ public class BatchRetryService {
             }
             return new EvaluationTask.Forecast(location, failure.date(), failure.targetType(),
                     model, pre.atmosphericData(),
-                    EvaluationTask.Forecast.PromptKind.SKY, newRowId, failure.forced());
+                    failure.promptKind(), newRowId, failure.forced());
         } catch (RetryEvidenceException e) {
             throw e;
         } catch (Exception e) {

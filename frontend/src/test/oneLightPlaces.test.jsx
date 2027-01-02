@@ -16,13 +16,20 @@ import { oneLightWord } from '../utils/locationTypes.js';
 import { useMapPlacePools } from '../hooks/useMapPlacePools.js';
 import { useMapTideCues } from '../hooks/useMapTide.js';
 import { buildSpot } from '../utils/mapViewModel.js';
-import { chipBudget, chipCandidates } from '../utils/mapLabels.js';
+import {
+  ONE_LIGHT_LABEL_MIN_ZOOM, chipBudget, chipCandidates, fallbackChipSpots,
+} from '../utils/mapLabels.js';
 import { coastalInView, stripModel } from '../utils/mapTideFit.js';
-import { placeChipModel, tipRatingLine } from '../utils/mapLabelLayout.js';
+import { buildLabelFrame, placeChipModel, tipRatingLine } from '../utils/mapLabelLayout.js';
+import { placeBadgesAlone } from '../utils/mapLabelPlacement.js';
 import { buildRegionGlossIndex } from '../utils/mapCallout.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapLegendPanel from '../components/map/MapLegendPanel.jsx';
+import MapLabels from './mapLabelsHost.jsx';
+import {
+  chips, mapHolder, renderLabels, setupLabelHarness,
+} from './mapLabelsKit.js';
 import {
   LOCATION, SUNSET_EVENT, TODAY, makeMap, scoreRow,
 } from './placePanelKit.jsx';
@@ -33,6 +40,7 @@ vi.mock('../api/forecastApi.js', async (importOriginal) => ({
   getForecastDetail: vi.fn().mockResolvedValue({ solarEventTime: '2026-06-15T21:10:00' }),
 }));
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
+vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock());
 
 const place = (name, over = {}) => ({
   id: name, name, lat: 55, lon: -2, regionName: 'North East', locationType: ['LANDSCAPE'], ...over,
@@ -135,6 +143,12 @@ describe('buildSpot', () => {
     expect(spot({ ruledOut: true }).oneLight).toBeNull();
     expect(spot({ eventType: 'SUNRISE' }).oneLight).toBeNull();
   });
+
+  it('says whether a door named the place', () => {
+    expect(spot().doorNamed).toBe(false);
+    expect(spot({ focusLensNames: new Set(['Elsewhere']) }).doorNamed).toBe(false);
+    expect(spot({ focusLensNames: new Set(['Steel Rigg']) }).doorNamed).toBe(true);
+  });
 });
 
 describe('the label', () => {
@@ -161,10 +175,10 @@ describe('chipCandidates', () => {
   const one = (over = {}) => ({
     name: 'One', rid: 'Alone', rating: null, oneLight: 'Sunrise only', ...over,
   });
-  const names = (spots, zoom = 8, extra = {}) => chipCandidates({ spots, zoom, ...extra }).map((s) => s.name);
+  const names = (spots, zoom = 11, extra = {}) => chipCandidates({ spots, zoom, ...extra }).map((s) => s.name);
 
   it('gives a rated neighbour its space: the one-light spot gets no region, topic or warning place', () => {
-    const budget = chipBudget(8);
+    const budget = chipBudget(11);
     for (const over of [{}, { topicMarks: [{}] }, { warnIn: true }]) {
       expect(names([one(over), ...rated(budget + 2)])).not.toContain('One');
     }
@@ -178,14 +192,71 @@ describe('chipCandidates', () => {
 
   it('takes only what is left of the budget', () => {
     const many = Array.from({ length: 4 }, (_, i) => one({ name: `O${i}` }));
-    expect(names([...many, ...rated(chipBudget(8) - 2)])).toHaveLength(chipBudget(8));
+    expect(names([...many, ...rated(chipBudget(11) - 2)])).toHaveLength(chipBudget(11));
   });
 
   it('offers none that is out of view, and keeps the selection and an Ask pick first', () => {
-    const spots = [one(), ...rated(chipBudget(8) + 2)];
-    expect(names([one(), ...rated(1)], 8, { inViewNames: new Set(['R0']) })).toEqual(['R0']);
-    expect(names(spots, 8, { selectedName: 'One' })[0]).toBe('One');
-    expect(names([one({ askPick: { rank: 1 } }), ...rated(chipBudget(8) + 2)])[0]).toBe('One');
+    const spots = [one(), ...rated(chipBudget(11) + 2)];
+    expect(names([one(), ...rated(1)], 11, { inViewNames: new Set(['R0']) })).toEqual(['R0']);
+    expect(names(spots, 11, { selectedName: 'One' })[0]).toBe('One');
+    expect(names([one({ askPick: { rank: 1 } }), ...rated(chipBudget(11) + 2)])[0]).toBe('One');
+  });
+
+  it.each([
+    ['just below', ONE_LIGHT_LABEL_MIN_ZOOM - 0.01, ['R0']],
+    ['at', ONE_LIGHT_LABEL_MIN_ZOOM, ['R0', 'One']],
+    ['above', ONE_LIGHT_LABEL_MIN_ZOOM + 0.01, ['R0', 'One']],
+  ])('offers it only once zoomed in: %s the threshold', (_, zoom, expected) => {
+    expect(names([one(), ...rated(1)], zoom)).toEqual(expected);
+  });
+
+  it('labels from zoom 10.5', () => {
+    expect(ONE_LIGHT_LABEL_MIN_ZOOM).toBe(10.5);
+  });
+
+  it('keeps the selection, an Ask pick and a door-named place when zoomed out', () => {
+    const spots = [one(), ...rated(1)];
+    expect(names(spots, 8, { selectedName: 'One' })).toEqual(['One', 'R0']);
+    expect(names(spots, 8, { selectedName: 'One', inViewNames: new Set(['R0']) })).toEqual(['One', 'R0']);
+    expect(names([one({ askPick: { rank: 1 } }), ...rated(1)], 8)).toEqual(['One', 'R0']);
+    expect(names([one({ doorNamed: true }), ...rated(1)], 8)).toEqual(['R0', 'One']);
+  });
+
+  it('leaves rated places the same at either side of the threshold', () => {
+    const spots = [one(), ...rated(3)];
+    expect(names(spots, 8)).toEqual(['R0', 'R1', 'R2']);
+    expect(names(rated(3), 8)).toEqual(['R0', 'R1', 'R2']);
+  });
+
+  it('offers no big-seas fallback chip for it until zoomed in, unless a door named it', () => {
+    const fallback = (zoom, over) => fallbackChipSpots({
+      spots: [one(over), ...rated(1)], zoom, suppressedNames: new Set(['One']),
+    }).map((s) => s.name);
+    expect(fallback(8)).toEqual([]);
+    expect(fallback(11)).toEqual(['One']);
+    expect(fallback(8, { doorNamed: true })).toEqual(['One']);
+  });
+
+  it('still badges a topic-marked one when zoomed out, with no chip', () => {
+    const marked = one({ lat: 55, lng: -2, topicMarks: [{ name: 'Dust' }] });
+    const frame = buildLabelFrame({
+      width: 800,
+      height: 500,
+      zoom: 8,
+      spots: [marked],
+      selectedName: null,
+      bigSeasChips: [],
+      homeCoords: null,
+      rings: false,
+      reachMeasured: false,
+      toPoint: () => ({ x: 400, y: 250 }),
+      getBounds: null,
+      pxPerKm: () => 1,
+    });
+    expect(frame.chips).toEqual([]);
+    const placed = new Map();
+    placeBadgesAlone(frame, placed, [], new Set());
+    expect([...placed.keys()]).toEqual(['topic:One']);
   });
 });
 
@@ -306,5 +377,28 @@ describe('the legend', () => {
     const ring = screen.getByTestId('wf-legend-unrated-ring').parentElement;
     expect(ring).toHaveTextContent('no rating for this window');
     expect(ring).not.toHaveTextContent('not rated yet');
+  });
+});
+
+describe('zooming across the threshold', () => {
+  const h = setupLabelHarness({ zoom: ONE_LIGHT_LABEL_MIN_ZOOM - 0.1 });
+
+  it('adds and removes the label as the map settles', async () => {
+    currentMap = mapHolder.current;
+    const spots = [{
+      name: 'One', rid: 'Alone', lat: 55, lng: -2, rating: null, oneLight: 'Sunrise only',
+    }];
+    await renderLabels(h, <MapLabels spots={spots} />);
+    expect(chips()).toHaveLength(0);
+    const settle = async (zoom) => {
+      currentMap.zoom = zoom;
+      await act(async () => { currentMap.fire('zoomend'); });
+      await h.frames.run();
+    };
+    await settle(ONE_LIGHT_LABEL_MIN_ZOOM);
+    expect(chips()).toHaveLength(1);
+    await settle(ONE_LIGHT_LABEL_MIN_ZOOM - 0.1);
+    expect(chips()).toHaveLength(0);
+    currentMap = null;
   });
 });

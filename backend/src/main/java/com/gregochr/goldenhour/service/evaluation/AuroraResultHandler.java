@@ -13,11 +13,13 @@ import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.OpenMeteoSource;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
 import com.gregochr.goldenhour.service.aurora.ClaudeAuroraInterpreter;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,6 +54,8 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
     private final LocationRepository locationRepository;
     private final AuroraProperties auroraProperties;
     private final JobRunService jobRunService;
+    private final AuroraNightWindows nightWindows;
+    private final Clock clock;
 
     /**
      * Constructs the handler.
@@ -62,19 +66,25 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
      * @param locationRepository      Bortle-filtered candidate lookup
      * @param auroraProperties        Bortle thresholds per alert level
      * @param jobRunService           writer of {@code api_call_log} rows
+     * @param nightWindows            the dark hours the re-triage judges cloud over
+     * @param clock                   the instant the re-triage is made at
      */
     public AuroraResultHandler(ClaudeAuroraInterpreter claudeAuroraInterpreter,
             AuroraStateCache auroraStateCache,
             WeatherTriageService weatherTriageService,
             LocationRepository locationRepository,
             AuroraProperties auroraProperties,
-            JobRunService jobRunService) {
+            JobRunService jobRunService,
+            AuroraNightWindows nightWindows,
+            Clock clock) {
         this.claudeAuroraInterpreter = claudeAuroraInterpreter;
         this.auroraStateCache = auroraStateCache;
         this.weatherTriageService = weatherTriageService;
         this.locationRepository = locationRepository;
         this.auroraProperties = auroraProperties;
         this.jobRunService = jobRunService;
+        this.nightWindows = nightWindows;
+        this.clock = clock;
     }
 
     @Override
@@ -115,8 +125,9 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
      * Processes the single aurora batch response.
      *
      * <p>Re-runs Bortle filtering and weather triage at result-processing time (cloud
-     * cover may have changed since submission), parses Claude's multi-location response,
-     * and writes scores to {@link AuroraStateCache}. Rejected locations get a 1★ fallback.
+     * cover may have changed since submission), over the dark hours left of the current or next
+     * night, parses Claude's multi-location response, and writes scores to {@link AuroraStateCache}.
+     * Rejected locations get a 1★ fallback.
      *
      * @param parsedAlertLevel alert level decoded from the custom id
      * @param outcome          drained-of-SDK-types view of the aurora response
@@ -143,7 +154,8 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
 
         WeatherTriageService.TriageResult triage;
         try {
-            triage = OpenMeteoSource.AURORA.call(() -> weatherTriageService.triage(candidates));
+            triage = OpenMeteoSource.AURORA.call(
+                    () -> weatherTriageService.triage(candidates, nightWindows.restOfNight(clock.instant())));
         } catch (Exception e) {
             LOG.warn("Aurora batch result: weather re-triage failed: {}", e.getMessage());
             return AuroraBatchOutcome.failure("Weather re-triage failed: " + e.getMessage());
@@ -196,18 +208,15 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
     public EvaluationResult handleSyncResult(EvaluationTask.Aurora task,
             ClaudeSyncOutcome outcome, ResultContext context) {
 
-        persistSyncLog(context, outcome, task);
-
         if (!outcome.succeeded()) {
+            persistSyncLog(context, outcome, task, null);
             return new EvaluationResult.Errored(
                     outcome.errorType() != null ? outcome.errorType() : "unknown",
                     outcome.errorMessage());
         }
 
         try {
-            List<AuroraForecastScore> claudeScores = claudeAuroraInterpreter.parseBatchResponse(
-                    outcome.rawText(), task.alertLevel(),
-                    task.viableLocations(), task.cloudByLocation());
+            List<AuroraForecastScore> claudeScores = parseAndLog(task, outcome, context);
 
             // Sync path: the orchestrator (AuroraOrchestrator) holds the rejected
             // locations and merges scored + 1★ fallback before calling
@@ -219,6 +228,26 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
             LOG.warn("Aurora sync evaluation: parse/cache failed for {}: {}",
                     task.taskKey(), e.getMessage());
             return new EvaluationResult.Errored("parse_error", e.getMessage());
+        }
+    }
+
+    /**
+     * Parses the reply and then writes its log row, keeping the raw reply on the row when any place sent
+     * came back without a real score, so it can be explained. A parse failure still writes the row, and
+     * is rethrown.
+     */
+    private List<AuroraForecastScore> parseAndLog(EvaluationTask.Aurora task, ClaudeSyncOutcome outcome,
+            ResultContext context) {
+        List<AuroraForecastScore> scores = null;
+        try {
+            scores = claudeAuroraInterpreter.parseSentListResponse(
+                    outcome.rawText(), task.alertLevel(),
+                    task.viableLocations(), task.cloudByLocation());
+            return scores;
+        } finally {
+            boolean complete = scores != null && scores.size() >= task.viableLocations().size()
+                    && scores.stream().noneMatch(ClaudeAuroraInterpreter::isNotAssessed);
+            persistSyncLog(context, outcome, task, complete ? null : outcome.rawText());
         }
     }
 
@@ -247,8 +276,12 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
         }
     }
 
+    /**
+     * Writes the call's {@code api_call_log} row. {@code reply} is the raw reply to keep on it, or
+     * {@code null}; a failed call stores its error message instead.
+     */
     private void persistSyncLog(ResultContext context, ClaudeSyncOutcome outcome,
-            EvaluationTask.Aurora task) {
+            EvaluationTask.Aurora task, String reply) {
         if (context == null) {
             LOG.debug("Aurora sync: no api_call_log row for customId={} — no ResultContext was supplied",
                     task.taskKey());
@@ -266,7 +299,7 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
             jobRunService.logAnthropicApiCall(
                     context.jobRunId(), outcome.durationMs(),
                     outcome.loggedStatusCode(),
-                    outcome.succeeded() ? null : outcome.errorMessage(),
+                    outcome.succeeded() ? reply : outcome.errorMessage(),
                     new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType(),
                             outcome.requestId()),
                     ModelUsage.live(task.model(), tokens, outcome.cacheDiagnostics()),

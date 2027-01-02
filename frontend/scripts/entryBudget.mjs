@@ -5,9 +5,10 @@
 /**
  * Ceilings in gzip bytes, from clean `npm ci` builds (1 KB = 1024 bytes). JS: 276,415 bytes measured
  * 2026-12-27, plus 3 KB. CSS: 45,659 bytes measured 2026-12-27 after the map view's rules moved out of
- * the entry sheet (`src/map.css`), plus 1 KB.
+ * the entry sheet (`src/map.css`), plus 1 KB. CSS raised 256 bytes on 2026-12-31 for This week's lane
+ * labels, the "+N more" button and the warning line, which draw on the first screen and so cannot be lazy.
  */
-export const ENTRY_CEILINGS = { js: 279487, css: 46683 };
+export const ENTRY_CEILINGS = { js: 279487, css: 46939 };
 
 const LARGEST_SHOWN = 3;
 

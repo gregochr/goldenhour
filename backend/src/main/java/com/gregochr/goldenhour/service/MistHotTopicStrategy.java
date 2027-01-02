@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.MistPotential;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -64,9 +65,6 @@ import java.util.List;
  */
 @Component
 public class MistHotTopicStrategy implements HotTopicStrategy {
-
-    /** The {@link HotTopic#type()} this strategy emits. */
-    public static final String TYPE = "MIST";
 
     private static final String LABEL = "Valley mist";
 
@@ -134,7 +132,7 @@ public class MistHotTopicStrategy implements HotTopicStrategy {
             List<SlotSignals> rows = likely.stream().filter(s -> s.eventType() == event).toList();
             if (!rows.isEmpty()) {
                 topics.addAll(PerDateHotTopicBuilder.perDate(
-                        rows, TYPE, LABEL, DETAIL, PRIORITY, DESCRIPTION,
+                        rows, TopicType.MIST.name(), LABEL, DETAIL, PRIORITY, DESCRIPTION,
                         (topic, dayRows) -> enrich(topic, dayRows, event)));
             }
         }
@@ -170,11 +168,11 @@ public class MistHotTopicStrategy implements HotTopicStrategy {
         String value = "likely at " + sites + (sites == 1 ? " site" : " sites");
         String note = event == TargetType.SUNSET ? SUNSET_NOTE : SUNRISE_NOTE;
         // The time is left to HotTopicEventEnricher, which completes a detector-stamped event; see
-        // its EVENT_STAMPED_BY_DETECTOR.
+        // its TopicType.Anchor.
         String when = event == TargetType.SUNSET ? "dusk" : "dawn";
         String siteCount = sites + (sites == 1 ? " site" : " sites");
         GlanceLine glance = new GlanceLine(when + " · likely, " + siteCount, null,
-                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE));
+                TopicType.MIST.isWeather(), when + " likely, " + siteCount);
         return topic.withEvent(event.name(), null)
                 .withScience(List.of(HotTopicFact.metric("valley mist", value)), note)
                 .withGlance(glance);

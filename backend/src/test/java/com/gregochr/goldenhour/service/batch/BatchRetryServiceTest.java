@@ -1,5 +1,10 @@
 package com.gregochr.goldenhour.service.batch;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.off;
+import static org.mockito.Mockito.mock;
+import java.util.Map;
+import com.gregochr.goldenhour.service.PrefetchedInputs;
+import com.gregochr.goldenhour.model.CloudPointCache;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -36,11 +41,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -86,9 +93,19 @@ class BatchRetryServiceTest {
     private ForecastDispositionService dispositionService;
 
     private BatchRetryService service() {
+        return service(offPrefetch());
+    }
+
+    private BatchRetryService service(RescueRetryPrefetch rescuePrefetch) {
         return new BatchRetryService(forecastBatchRepository, apiCallLogRepository,
                 locationRepository, forecastService, modelSelectionService, evaluationService,
-                dispositionService, CAP, CLOCK);
+                dispositionService, rescuePrefetch, CAP, CLOCK);
+    }
+
+    /** The real retry prefetch with the blend off: it reads and fetches nothing. */
+    private static RescueRetryPrefetch offPrefetch() {
+        return new RescueRetryPrefetch(off(), null, null, null, null, null, CLOCK,
+                null, null, null);
     }
 
     private static ForecastBatchEntity precursor(String anthropicBatchId) {
@@ -218,7 +235,7 @@ class BatchRetryServiceTest {
     }
 
     @Test
-    @DisplayName("malformed and non-forecast custom ids are dropped, not retried")
+    @DisplayName("malformed ids and lanes that are not retried are dropped")
     void dropsUnreconstructableCustomIds() {
         when(forecastBatchRepository.findByPipelineRunIdAndRetryFalse(RUN_ID))
                 .thenReturn(List.of(precursor("msgbatch_A")));
@@ -860,6 +877,168 @@ class BatchRetryServiceTest {
         assertThat(service().failureCap()).isEqualTo(CAP);
     }
 
+    // ── woodland lane ──────────────────────────────────────────────────────────
+
+    private void givenFailedCustomIds(String... customIds) {
+        when(forecastBatchRepository.findByPipelineRunIdAndRetryFalse(RUN_ID))
+                .thenReturn(List.of(precursor("msgbatch_A")));
+        when(apiCallLogRepository.findFailedBatchCalls(List.of("msgbatch_A")))
+                .thenReturn(Arrays.stream(customIds)
+                        .map(id -> failedCall(id, "msgbatch_A", "parse_error"))
+                        .toList());
+    }
+
+    private void givenFarTermFetch(LocationEntity loc, boolean triaged) {
+        when(locationRepository.findById(loc.getId())).thenReturn(Optional.of(loc));
+        when(modelSelectionService.getActiveModel(RunType.BATCH_FAR_TERM))
+                .thenReturn(EvaluationModel.HAIKU);
+        when(forecastService.fetchWeatherAndTriage(eq(loc), eq(DATE), eq(TargetType.SUNRISE),
+                eq(loc.getTideType()), eq(EvaluationModel.HAIKU), isNull()))
+                .thenReturn(preEval(loc, DATE, TargetType.SUNRISE, triaged));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<EvaluationTask.Forecast> submitAndCapture(RetrySelection selection) {
+        when(evaluationService.submit(anyList(), eq(BatchTriggerSource.RETRY), eq(RUN_ID), eq(true)))
+                .thenReturn(new EvaluationHandle(5L, "msgbatch_retry", selection.failureCount()));
+        service().submitRetry(RUN_ID, selection);
+        ArgumentCaptor<List<EvaluationTask.Forecast>> captor = ArgumentCaptor.forClass(List.class);
+        verify(evaluationService).submit(captor.capture(), eq(BatchTriggerSource.RETRY),
+                eq(RUN_ID), eq(true));
+        return captor.getValue();
+    }
+
+    @Test
+    @DisplayName("a woodland failure alone is selected and resubmitted as a woodland request, with "
+            + "no pending row written or abandoned")
+    void woodlandFailureIsRetriedAsWoodland() {
+        LocationEntity wood = location(51L, "Hamsterley Forest");
+        givenFailedCustomIds(CustomIdFactory.forWoodland(51L, DATE, TargetType.SUNRISE));
+        givenFarTermFetch(wood, false);
+
+        List<EvaluationTask.Forecast> tasks = submitAndCapture(service().selectFailures(RUN_ID));
+
+        assertThat(tasks).singleElement().satisfies(t -> {
+            assertThat(t.promptKind()).isEqualTo(EvaluationTask.Forecast.PromptKind.WOODLAND);
+            assertThat(t.location()).isEqualTo(wood);
+            assertThat(t.date()).isEqualTo(DATE);
+            assertThat(t.targetType()).isEqualTo(TargetType.SUNRISE);
+            assertThat(t.model()).isEqualTo(EvaluationModel.HAIKU);
+            assertThat(t.evalRowId()).isNull();
+            assertThat(t.forced()).isFalse();
+        });
+        verify(forecastService, never()).persistPendingEvaluation(any());
+        verify(forecastService, never()).markAbandoned(any());
+    }
+
+    @Test
+    @DisplayName("a woodland retry whose weather trips sky triage is still submitted, keeps its "
+            + "forced marker and records no triage disposition")
+    void woodlandRetryIgnoresSkyTriage() {
+        LocationEntity wood = location(51L, "Hamsterley Forest");
+        givenFailedCustomIds(
+                CustomIdFactory.forWoodland(51L, DATE, TargetType.SUNRISE, true));
+        givenFarTermFetch(wood, true);
+
+        List<EvaluationTask.Forecast> tasks = submitAndCapture(service().selectFailures(RUN_ID));
+
+        assertThat(tasks).singleElement().satisfies(t -> {
+            assertThat(t.promptKind()).isEqualTo(EvaluationTask.Forecast.PromptKind.WOODLAND);
+            assertThat(t.forced()).isTrue();
+        });
+        verifyNoInteractions(dispositionService);
+    }
+
+    @Test
+    @DisplayName("sky and woodland failures go into ONE retry batch, each as its own kind; a "
+            + "bluebell failure is dropped")
+    void mixedLanesShareOneRetryBatch() {
+        LocationEntity coast = location(42L, "Bamburgh");
+        LocationEntity wood = location(51L, "Hamsterley Forest");
+        givenFailedCustomIds(
+                CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 555L),
+                CustomIdFactory.forWoodland(51L, DATE, TargetType.SUNRISE),
+                "bb-60-" + DATE + "-SUNRISE");
+        givenFarTermFetch(coast, false);
+        givenFarTermFetch(wood, false);
+        when(forecastService.persistPendingEvaluation(any())).thenReturn(999L);
+        RetrySelection selection = service().selectFailures(RUN_ID);
+
+        List<EvaluationTask.Forecast> tasks = submitAndCapture(selection);
+
+        assertThat(selection.failureCount()).isEqualTo(2);
+        assertThat(tasks)
+                .extracting(t -> t.location().getName(), EvaluationTask.Forecast::promptKind,
+                        EvaluationTask.Forecast::evalRowId)
+                .containsExactly(
+                        tuple("Bamburgh", EvaluationTask.Forecast.PromptKind.SKY, 999L),
+                        tuple("Hamsterley Forest",
+                                EvaluationTask.Forecast.PromptKind.WOODLAND, null));
+        verify(forecastService).markAbandoned(555L);
+    }
+
+    @Test
+    @DisplayName("sky and woodland failures count against one cap: together over it is SYSTEMATIC")
+    void capIsSharedAcrossLanes() {
+        List<String> ids = new ArrayList<>();
+        for (long i = 0; i < CAP; i++) {
+            ids.add(CustomIdFactory.forForecast(100L + i, DATE, TargetType.SUNRISE));
+        }
+        ids.add(CustomIdFactory.forWoodland(200L, DATE, TargetType.SUNRISE));
+        givenFailedCustomIds(ids.toArray(String[]::new));
+
+        RetrySelection selection = service().selectFailures(RUN_ID);
+
+        assertThat(selection.decision()).isEqualTo(RetrySelection.Decision.SYSTEMATIC);
+        assertThat(selection.failureCount()).isEqualTo(CAP + 1);
+        assertThat(selection.failures()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a woodland failure is not resubmitted when the cycle already has a retry batch")
+    void woodlandRetryIsIdempotent() {
+        givenFailedCustomIds(CustomIdFactory.forWoodland(51L, DATE, TargetType.SUNRISE));
+        ForecastBatchEntity retry = precursor("msgbatch_retry");
+        retry.setRetry(true);
+        when(forecastBatchRepository.findByPipelineRunIdAndRetryTrue(RUN_ID))
+                .thenReturn(List.of(retry));
+
+        RetrySubmitResult result = service().submitRetry(RUN_ID, service().selectFailures(RUN_ID));
+
+        assertThat(result).isEqualTo(RetrySubmitResult.none());
+        verifyNoInteractions(evaluationService, forecastService, locationRepository);
+    }
+
+    @Test
+    @DisplayName("a woodland failure whose place has been deleted submits nothing")
+    void woodlandRetryOfDeletedPlaceSubmitsNothing() {
+        givenFailedCustomIds(CustomIdFactory.forWoodland(51L, DATE, TargetType.SUNRISE));
+        when(locationRepository.findById(51L)).thenReturn(Optional.empty());
+
+        RetrySubmitResult result = service().submitRetry(RUN_ID, service().selectFailures(RUN_ID));
+
+        assertThat(result).isEqualTo(RetrySubmitResult.none());
+        verifyNoInteractions(evaluationService, forecastService);
+    }
+
+    @Test
+    @DisplayName("a woodland request whose weather fetch fails cannot be rebuilt and submits nothing")
+    void woodlandRetryThatCannotBeRebuiltSubmitsNothing() {
+        LocationEntity wood = location(51L, "Hamsterley Forest");
+        givenFailedCustomIds(CustomIdFactory.forWoodland(51L, DATE, TargetType.SUNRISE));
+        when(locationRepository.findById(51L)).thenReturn(Optional.of(wood));
+        when(modelSelectionService.getActiveModel(RunType.BATCH_FAR_TERM))
+                .thenReturn(EvaluationModel.HAIKU);
+        when(forecastService.fetchWeatherAndTriage(eq(wood), eq(DATE), eq(TargetType.SUNRISE),
+                eq(wood.getTideType()), eq(EvaluationModel.HAIKU), isNull()))
+                .thenThrow(new IllegalStateException("no weather"));
+
+        RetrySubmitResult result = service().submitRetry(RUN_ID, service().selectFailures(RUN_ID));
+
+        assertThat(result).isEqualTo(RetrySubmitResult.none());
+        verifyNoInteractions(evaluationService, dispositionService);
+    }
+
     private static List<ApiCallLogEntity> failuresFor(int count) {
         List<ApiCallLogEntity> rows = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
@@ -868,5 +1047,102 @@ class BatchRetryServiceTest {
             rows.add(failedCall(customId, "msgbatch_A", "parse_error"));
         }
         return rows;
+    }
+
+    // ── rescued slots (low-cloud-blend-rescue-plan.md §4) ─────────────────────
+
+    private static final Long JOB_RUN = 900L;
+    private static final String RESCUED_ID = CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 555L);
+    private static final PrefetchedInputs INPUTS = new PrefetchedInputs(Map.of(),
+            new CloudPointCache(Map.of()), null, null);
+
+    private RetrySelection rescuedSelection(LocationEntity loc, RetrySelection.RetryFailure... failures) {
+        when(locationRepository.findById(loc.getId())).thenReturn(Optional.of(loc));
+        when(modelSelectionService.getActiveModel(RunType.BATCH_FAR_TERM)).thenReturn(EvaluationModel.HAIKU);
+        when(forecastBatchRepository.findByPipelineRunIdAndRetryTrue(RUN_ID)).thenReturn(List.of());
+        ForecastBatchEntity precursor = precursor("msgbatch_A");
+        precursor.setJobRunId(JOB_RUN);
+        when(forecastBatchRepository.findByPipelineRunIdAndRetryFalse(RUN_ID)).thenReturn(List.of(precursor));
+        return RetrySelection.retry(List.of(failures), CAP);
+    }
+
+    private static RetrySelection.RetryFailure rescuedFailure() {
+        return new RetrySelection.RetryFailure(RESCUED_ID, 42L, DATE, TargetType.SUNRISE, 555L);
+    }
+
+    private RescueRetryPrefetch prepared(RetrySelection.RetryFailure failure, PrefetchedInputs inputs) {
+        RescueRetryPrefetch prefetch = mock(RescueRetryPrefetch.class);
+        when(prefetch.prepare(List.of(failure), JOB_RUN))
+                .thenReturn(new RescueRetryPrefetch.Prepared(Set.of(failure.customId()), Set.of(), inputs));
+        return prefetch;
+    }
+
+    private void givenRescuedFetch(LocationEntity loc, Optional<ForecastPreEvalResult> result) {
+        when(forecastService.fetchWeatherAndTriageRescued(loc, DATE, TargetType.SUNRISE, loc.getTideType(),
+                EvaluationModel.HAIKU, INPUTS)).thenReturn(result);
+    }
+
+    @Test
+    @DisplayName("a rescued slot is reconstructed from the prefetch, never on demand")
+    void rescuedSlotUsesThePrefetch() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+        ForecastPreEvalResult pre = preEval(loc, DATE, TargetType.SUNRISE, false);
+        givenRescuedFetch(loc, Optional.of(pre));
+        when(forecastService.persistPendingEvaluation(pre)).thenReturn(999L);
+        when(evaluationService.submit(List.of(new EvaluationTask.Forecast(loc, DATE, TargetType.SUNRISE,
+                        EvaluationModel.HAIKU, pre.atmosphericData(), EvaluationTask.Forecast.PromptKind.SKY,
+                        999L, false)), BatchTriggerSource.RETRY, RUN_ID, true))
+                .thenReturn(new EvaluationHandle(5L, "msgbatch_retry", 1));
+
+        RetrySubmitResult result = service(prepared(rescuedFailure(), INPUTS)).submitRetry(RUN_ID, selection);
+
+        assertThat(result.submittedCount()).isEqualTo(1);
+        verify(forecastService).markAbandoned(555L);
+        verify(forecastService, never()).fetchWeatherAndTriage(loc, DATE, TargetType.SUNRISE,
+                loc.getTideType(), EvaluationModel.HAIKU, null);
+    }
+
+    @Test
+    @DisplayName("a rescued slot with no blend stays failed: no stand-down row, no disposition, no submission")
+    void rescuedSlotWithoutABlendStaysFailed() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+        givenRescuedFetch(loc, Optional.empty());
+
+        RetrySubmitResult result = service(prepared(rescuedFailure(), INPUTS)).submitRetry(RUN_ID, selection);
+
+        assertThat(result.submittedCount()).isZero();
+        verifyNoInteractions(evaluationService, dispositionService);
+        verify(forecastService, never()).markAbandoned(555L);
+        verify(forecastService, never()).fetchWeatherAndTriage(loc, DATE, TargetType.SUNRISE,
+                loc.getTideType(), EvaluationModel.HAIKU, null);
+    }
+
+    @Test
+    @DisplayName("a rescued slot whose prefetch failed is not read at all")
+    void rescuedSlotWithoutAPrefetchStaysFailed() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+
+        service(prepared(rescuedFailure(), null)).submitRetry(RUN_ID, selection);
+
+        verifyNoInteractions(forecastService, evaluationService, dispositionService);
+    }
+
+    @Test
+    @DisplayName("a rescued slot the blend now refuses is stood down and recorded as usual")
+    void rescuedSlotTheBlendNowRefuses() {
+        LocationEntity loc = location(42L, "Bamburgh");
+        RetrySelection selection = rescuedSelection(loc, rescuedFailure());
+        givenRescuedFetch(loc, Optional.of(preEval(loc, DATE, TargetType.SUNRISE, true)));
+
+        service(prepared(rescuedFailure(), INPUTS)).submitRetry(RUN_ID, selection);
+
+        ArgumentCaptor<List<CandidateDisposition>> recorded = ArgumentCaptor.captor();
+        verify(dispositionService).persist(eq(JOB_RUN), recorded.capture());
+        assertThat(recorded.getValue()).extracting(CandidateDisposition::category)
+                .containsExactly(DispositionCategory.SKIPPED_TRIAGED);
+        verifyNoInteractions(evaluationService);
     }
 }

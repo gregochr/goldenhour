@@ -236,6 +236,37 @@ class BatchResultProcessorAuroraOrderTest {
     }
 
     @Test
+    @DisplayName("context-window stop: costs, logs a truncation row, then fails the batch; no handler")
+    void contextWindowStop_logsTruncationRowThenFailsBatch() {
+        stubStream(rejected("au-MODERATE-2026-04-07", StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED));
+        when(costCalculator.calculateCostMicroDollars(
+                EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0), true))
+                .thenReturn(1_234_567L);
+
+        processor.processResults(batch);
+
+        InOrder order = inOrder(costCalculator, jobRunService, batchRepository);
+        order.verify(costCalculator).calculateCostMicroDollars(
+                EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0), true);
+        order.verify(jobRunService).logBatchResult(
+                JOB_RUN_ID, BATCH_ID, "au-MODERATE-2026-04-07",
+                CallOutcome.failed("Claude's aurora response was cut short by the context window limit "
+                        + "(stop_reason=model_context_window_exceeded)", "truncation_error"),
+                ModelUsage.batch(EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0),
+                        CacheDiagnostics.EMPTY),
+                TargetEvent.NONE, null);
+        order.verify(batchRepository).save(batch);
+        order.verify(jobRunService).completeBatchRun(JOB_RUN_ID, 0, 1, 1_234_567L);
+        verifyNoMoreInteractions(auroraResultHandler, costCalculator, batchRepository, jobRunService);
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.FAILED);
+        assertThat(batch.getErrorMessage()).isEqualTo(
+                "Aurora batch request failed: Claude's aurora response was cut short by the context window "
+                        + "limit (stop_reason=model_context_window_exceeded)");
+        assertThat(logs()).contains(
+                "WARN Aurora batch: response cut short by the context window for 'au-MODERATE-2026-04-07'");
+    }
+
+    @Test
     @DisplayName("schema enforcement failure: costs, logs a reply_unreadable row, then fails the batch")
     void schemaEnforcementFailed_logsUnreadableRowThenFailsBatch() {
         stubStream(rejected("au-MODERATE-2026-04-07", StopReason.SCHEMA_ENFORCEMENT_FAILED));

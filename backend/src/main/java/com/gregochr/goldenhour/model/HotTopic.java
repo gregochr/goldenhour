@@ -6,6 +6,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import lombok.Builder;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -14,15 +16,15 @@ import java.util.List;
  * Hot Topics reach the Plan tab's matrix cards, the window popup's topic
  * rows, and the Hot topics door.
  *
- * <p>Examples: bluebell conditions, spring tides, storm surge, aurora,
+ * <p>Examples: spring tides, storm surge, aurora,
  * elevated dust, cloud inversion, supermoon, meteor showers.</p>
  *
- * @param type           topic type identifier, e.g. "BLUEBELL", "SPRING_TIDE", "AURORA"
- * @param label          short pill text, e.g. "Bluebell conditions"
- * @param detail         supporting detail, e.g. "Misty and still — Northumberland, Lake District"
+ * @param type           topic type identifier, e.g. "DUST", "SPRING_TIDE", "AURORA"
+ * @param label          short pill text, e.g. "Spring tide"
+ * @param detail         supporting detail, e.g. "Hazy — Northumberland, Lake District"
  * @param date           which day this topic applies to
  * @param priority       lower = more important; used for ordering (ties broken by date)
- * @param filterAction   optional map filter key to apply on tap, e.g. "BLUEBELL"; may be null
+ * @param filterAction   optional map filter key to apply on tap, e.g. "DUST"; may be null
  * @param regions        region names where conditions are best; may be empty
  * @param description    1–2 sentence explanation of the phenomenon for photographers; may be null
  * @param expandedDetail structured data for the expandable section of the pill; may be null
@@ -65,6 +67,7 @@ import java.util.List;
  *                       phone), an optional PEAK/FULL badge and whether it is weather-driven. Served
  *                       so the client never composes it per type; null on a topic nothing has
  *                       decorated (including cached JSON written before the field existed)
+ * @param showerName     the meteor shower's name ("Quadrantids"), on a METEOR topic only; null otherwise
  * @param liteDetail     the light-free sentence a LITE reader is served in place of {@code detail}
  *                       for a spring or king tide topic ("12 coastal locations"), or null. An
  *                       in-memory carrier, never serialised by either mapper
@@ -73,6 +76,7 @@ import java.util.List;
  *                       tide-light-pro-plan.md section 2) rather than the Pro sentence
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Builder(toBuilder = true)
 public record HotTopic(
         String type,
         String label,
@@ -108,6 +112,8 @@ public record HotTopic(
         String safetyNote,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         GlanceLine glance,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String showerName,
         @JsonIgnore
         String liteDetail) implements Comparable<HotTopic> {
 
@@ -132,6 +138,41 @@ public record HotTopic(
             return List.of();
         }
         return EVENT_NIGHT.equals(eventType) ? List.of(date, date.plusDays(1)) : List.of(date);
+    }
+
+    /**
+     * The family this kind is said with on This week ({@link TopicType.Group}).
+     * Derived from the type rather than stored, so briefings already cached serve it without a rebuild; a stored
+     * copy is ignored on read.
+     *
+     * @return the family key, or null when the topic stands on its own
+     */
+    @JsonProperty("family")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String family() {
+        return TopicType.of(type).map(t -> t.group().key()).orElse(null);
+    }
+
+    /**
+     * The family's printed name, derived as {@link #family()} is.
+     *
+     * @return the label, or null when the topic stands on its own
+     */
+    @JsonProperty("familyLabel")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String familyLabel() {
+        return TopicType.of(type).map(t -> t.group().label()).orElse(null);
+    }
+
+    /**
+     * Whether this topic belongs to its date's night rather than its day, derived as {@link #family()} is.
+     *
+     * @return true when the topic is listed with the night
+     */
+    @JsonProperty("night")
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public boolean night() {
+        return TopicType.of(type).map(t -> t.isNightFor(eventType)).orElse(false);
     }
 
     /**
@@ -163,10 +204,47 @@ public record HotTopic(
             @JsonProperty("surgeRun") SurgeRunDay surgeRun,
             @JsonProperty("rarityNote") String rarityNote,
             @JsonProperty("safetyNote") String safetyNote,
-            @JsonProperty("glance") GlanceLine glance) {
+            @JsonProperty("glance") GlanceLine glance,
+            @JsonProperty("showerName") String showerName) {
         this(type, label, detail, date, priority, filterAction, regions, description,
                 expandedDetail, eventType, eventTime, locationNames, eveningWindow, morningWindow,
-                facts, note, tideRun, surgeRun, rarityNote, safetyNote, glance, null);
+                facts, note, tideRun, surgeRun, rarityNote, safetyNote, glance, showerName, null);
+    }
+
+    /**
+     * Back-compatible constructor without a shower name.
+     *
+     * @param type           topic type identifier
+     * @param label          short pill text
+     * @param detail         supporting detail
+     * @param date           which day this topic applies to
+     * @param priority       lower = more important
+     * @param filterAction   optional map filter key; may be null
+     * @param regions        region names where conditions are best
+     * @param description    explanation of the phenomenon; may be null
+     * @param expandedDetail structured expandable data; may be null
+     * @param eventType      the photographic event type; may be null
+     * @param eventTime      local clock time; may be null
+     * @param locationNames  qualifying locations; may be null
+     * @param eveningWindow  NLC evening window; may be null
+     * @param morningWindow  NLC morning window; may be null
+     * @param facts          fact chips; may be null
+     * @param note           the look cue; may be null
+     * @param tideRun        tidal run row; may be null
+     * @param surgeRun       surge curve; may be null
+     * @param rarityNote     recurrence line; may be null
+     * @param safetyNote     warning; may be null
+     * @param glance         Coming up chip; may be null
+     */
+    public HotTopic(
+            String type, String label, String detail, LocalDate date, int priority, String filterAction,
+            List<String> regions, String description, ExpandedHotTopicDetail expandedDetail, String eventType,
+            String eventTime, List<String> locationNames, NlcWindow eveningWindow, NlcWindow morningWindow,
+            List<HotTopicFact> facts, String note, TideRunDay tideRun, SurgeRunDay surgeRun, String rarityNote,
+            String safetyNote, GlanceLine glance) {
+        this(type, label, detail, date, priority, filterAction, regions, description,
+                expandedDetail, eventType, eventTime, locationNames, eveningWindow, morningWindow,
+                facts, note, tideRun, surgeRun, rarityNote, safetyNote, glance, null, null);
     }
 
     /**
@@ -196,7 +274,7 @@ public record HotTopic(
             String description,
             ExpandedHotTopicDetail expandedDetail) {
         this(type, label, detail, date, priority, filterAction, regions, description,
-                expandedDetail, null, null, null, null, null, null, null, null, null, null, null, null);
+                expandedDetail, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -208,10 +286,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with the event fields populated
      */
     public HotTopic withEvent(String eventType, String eventTime) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().eventType(eventType).eventTime(eventTime).build();
     }
 
     /**
@@ -222,10 +297,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code locationNames} set
      */
     public HotTopic withLocations(List<String> locationNames) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().locationNames(locationNames).build();
     }
 
     /**
@@ -236,10 +308,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with the NLC windows set
      */
     public HotTopic withNlcWindows(NlcWindow eveningWindow, NlcWindow morningWindow) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().eveningWindow(eveningWindow).morningWindow(morningWindow).build();
     }
 
     /**
@@ -251,26 +320,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with the facts and note set
      */
     public HotTopic withScience(List<HotTopicFact> facts, String note) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
-    }
-
-    /**
-     * Returns a copy of this topic with the expandable detail replaced, preserving every other field
-     * (including the enriched facts and event lead). Use this instead of the back-compat constructor
-     * when re-building a topic to attach expanded detail, so the event, location and science fields
-     * are not silently dropped.
-     *
-     * @param expandedDetail the structured expandable data, or null
-     * @return a new {@link HotTopic} with {@code expandedDetail} set
-     */
-    public HotTopic withExpandedDetail(ExpandedHotTopicDetail expandedDetail) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().facts(facts).note(note).build();
     }
 
     /**
@@ -280,10 +330,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code tideRun} set
      */
     public HotTopic withTideRun(TideRunDay tideRun) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().tideRun(tideRun).build();
     }
 
     /**
@@ -296,10 +343,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code surgeRun} set
      */
     public HotTopic withSurgeRun(SurgeRunDay surgeRun) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().surgeRun(surgeRun).build();
     }
 
     /**
@@ -310,10 +354,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code rarityNote} set
      */
     public HotTopic withRarity(String rarityNote) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().rarityNote(rarityNote).build();
     }
 
     /**
@@ -327,10 +368,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code safetyNote} set
      */
     public HotTopic withSafety(String safetyNote) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().safetyNote(safetyNote).build();
     }
 
     /**
@@ -340,10 +378,17 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code glance} set
      */
     public HotTopic withGlance(GlanceLine glance) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().glance(glance).build();
+    }
+
+    /**
+     * Returns a copy of this topic carrying its meteor shower's name.
+     *
+     * @param showerName the name, or null
+     * @return a new {@link HotTopic} with {@code showerName} set
+     */
+    public HotTopic withShowerName(String showerName) {
+        return toBuilder().showerName(showerName).build();
     }
 
     /**
@@ -354,10 +399,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code liteDetail} set
      */
     public HotTopic withLiteDetail(String liteDetail) {
-        return new HotTopic(type, label, detail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().liteDetail(liteDetail).build();
     }
 
     /**
@@ -367,10 +409,7 @@ public record HotTopic(
      * @return a new {@link HotTopic} with {@code detail} replaced
      */
     public HotTopic withDetail(String newDetail) {
-        return new HotTopic(type, label, newDetail, date, priority, filterAction, regions,
-                description, expandedDetail, eventType, eventTime, locationNames,
-                eveningWindow, morningWindow, facts, note, tideRun, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+        return toBuilder().detail(newDetail).build();
     }
 
     /**
@@ -393,14 +432,14 @@ public record HotTopic(
      * @return the shaped copy, or this for a non-tide topic
      */
     public HotTopic forLite() {
-        if (!"SPRING_TIDE".equals(type) && !"KING_TIDE".equals(type)) {
+        if (!TopicType.isTide(type)) {
             return this;
         }
         ExpandedHotTopicDetail liteExpanded = expandedDetail == null ? null : expandedDetail.forLite();
         return new HotTopic(type, label, liteDetail, date, priority, filterAction, regions,
                 description, liteExpanded, null, null, locationNames,
                 eveningWindow, morningWindow, facts, note, null, surgeRun, rarityNote, safetyNote,
-                glance, liteDetail);
+                glance, showerName, liteDetail);
     }
 
     /**

@@ -271,17 +271,19 @@ function pickClauses(card, askRank, bestWeek) {
 }
 
 /**
- * The card's class list: the base class, the best-window ring, the solo marker and the pick kind.
+ * The card's class list: the base class, the week's-best ring (amber or grey), the solo marker and the pick kind.
  *
  * @param {object} card the thumbnail descriptor
  * @param {boolean} solo whether this card's day holds only one window
- * @param {boolean} bestWeek whether this is the week's best window (the ring and its line)
+ * @param {boolean} bestWeek whether this is the week's best window
+ * @param {boolean} ringed whether it is also Worth it, so the ring is amber rather than grey
  * @returns {string} the space-separated classes
  */
-function cardClassName(card, solo, bestWeek) {
+function cardClassName(card, solo, bestWeek, ringed) {
   return [
     'wf-hc',
-    bestWeek ? 'wf-hc-bestweek' : null,
+    ringed ? 'wf-hc-bestweek' : null,
+    bestWeek && !ringed ? 'wf-hc-bestquiet' : null,
     solo ? 'solo' : null,
     card.pickKind === 'best' ? 'best' : null,
     card.pickKind === 'also' ? 'also' : null,
@@ -322,12 +324,15 @@ export function heatCardView(card, ctx, solo) {
   // Whether ratings stand behind the verdict word: no mean behind a word is itself the disclosure that none do,
   // so neither the face nor the sentence says how strong it is.
   const rated = !card.away && card.verdictMean != null;
-  // The week's best window, as This week's bar names it (`weekBestOf`, served): the one card that wears the ring.
+  // The week's best window, as This week's bar names it (`weekBestOf`, served). A Worth it one wears the amber ring,
+  // any other a grey one: a week's best Maybe is still a Maybe, and amber means worth going.
   const bestWeek = !card.away && ctx.bestWindow != null
     && ctx.bestWindow.date === card.date && ctx.bestWindow.eventType === card.targetType;
+  const ringed = bestWeek && card.verdict === 'WORTH_IT';
   const warningsHere = card.away ? [] : (ctx.cardWarnings.get(card.key) ?? []);
   const part = {
     bestWeek,
+    ringed,
     notScored,
     askRank,
     facts: ctx.derived.get(card.key),
@@ -351,6 +356,6 @@ export function heatCardView(card, ctx, solo) {
       ...pickClauses(card, askRank, bestWeek),
     ].join(', '),
     nameId: `wf-heat-name-${card.key.replace(/:/g, '-')}`,
-    className: cardClassName(card, solo, bestWeek),
+    className: cardClassName(card, solo, bestWeek, ringed),
   };
 }

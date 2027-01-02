@@ -91,7 +91,7 @@ describe('the sentence', () => {
 
   it('one forecast has nothing to compare, and gives its time', () => {
     expect(sentence(history([rated('2026-06-14T20:10:00Z', 3)])))
-      .toBe('First forecast for this sunrise, made at 21:10. Nothing to compare yet.');
+      .toBe('First forecast for this sunrise, made at 21:10 yesterday. Nothing to compare yet.');
   });
 
   it('a time a day or more old carries its day, so it is not read as tonight\'s', () => {
@@ -102,24 +102,24 @@ describe('the sentence', () => {
   it('a last point not rated gives the reason only when the weather was too changeable', () => {
     const earlier = rated('2026-06-12T12:00:00Z', 4);
     expect(sentence(history([earlier, notRated('2026-06-15T01:00:00Z')])))
-      .toBe('Not rated at 02:00: the weather was too changeable. Worth it before that.');
+      .toBe('Not rated at 02:00 today: the weather was too changeable. Worth it before that.');
     expect(sentence(history([earlier, notRated('2026-06-15T01:00:00Z', false)])))
-      .toBe('Not rated at 02:00. Worth it before that.');
+      .toBe('Not rated at 02:00 today. Worth it before that.');
   });
 
   it('a last point ruled out reads Poor since then, with the word before only where there was one', () => {
     expect(sentence(history([rated('2026-06-12T12:00:00Z', 4), stood('2026-06-15T01:00:00Z')])))
-      .toBe('Poor since 02:00: ruled out by the weather. Previously Worth it.');
+      .toBe('Poor since 02:00 today: ruled out by the weather. Previously Worth it.');
     expect(sentence(history([stood('2026-06-15T01:00:00Z')])))
-      .toBe('Poor since 02:00: ruled out by the weather.');
+      .toBe('Poor since 02:00 today: ruled out by the weather.');
   });
 
   it('dates "Poor since" from the start of the unbroken run of Poor, rated or ruled out', () => {
     const run = [rated('2026-06-12T12:00:00Z', 4), rated('2026-06-14T17:00:00Z', 2), stood('2026-06-15T01:00:00Z')];
     expect(sentence(history(run)))
-      .toBe('Poor since 18:00: ruled out by the weather. Previously Worth it.');
+      .toBe('Poor since 18:00 yesterday: ruled out by the weather. Previously Worth it.');
     expect(sentence(history([rated('2026-06-14T17:00:00Z', 1), stood('2026-06-15T01:00:00Z')])))
-      .toBe('Poor since 18:00: ruled out by the weather.');
+      .toBe('Poor since 18:00 yesterday: ruled out by the weather.');
   });
 
   it('a first star after a gap names the gap, and a ruled-out forecast is not one', () => {
@@ -171,7 +171,7 @@ describe('the sentence', () => {
 
   it('a past window that was too changeable says so', () => {
     expect(sentence(history([rated(fri, 4), notRated(night)]), { past: true }))
-      .toBe('Not rated at 02:00: the weather was too changeable. 4★ before that.');
+      .toBe('Not rated at 02:00 today: the weather was too changeable. 4★ before that.');
   });
 
   it('a past window says how it ended, with the reader\'s own rating', () => {
@@ -187,9 +187,9 @@ describe('the sentence', () => {
 
   it('a past window that ended ruled out says so, with the stars before it and the reader\'s rating', () => {
     expect(sentence(history([stood('2026-06-15T01:00:00Z')]), { past: true, mine: 2 }))
-      .toBe('Ruled out by the weather at 02:00. You gave it 2★.');
+      .toBe('Ruled out by the weather at 02:00 today. You gave it 2★.');
     expect(sentence(history([rated('2026-06-12T12:00:00Z', 4), stood('2026-06-15T01:00:00Z')]), { past: true }))
-      .toBe('Ruled out by the weather at 02:00. 4★ before that.');
+      .toBe('Ruled out by the weather at 02:00 today. 4★ before that.');
   });
 
   it('a live window never says what the reader gave', () => {

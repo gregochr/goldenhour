@@ -53,9 +53,8 @@ const PEEK_PILL_CLEARANCE = 64;
  *
  * <h2>Obstacles are read from the live chrome DOM, not threaded as props</h2>
  *
- * <p>{@code obstacleSelector()} (`utils/mapLabelPlacement.js`) matches the testids the P7 chrome already carries
- * ({@code wf-map-chrome-tl}/{@code -tr}, the counts footer, and the two menus that can be open at
- * once) — queried from {@code map.getContainer().parentElement}, the SAME wrapper `MapView`
+ * <p>{@code obstacleSelector()} (`utils/mapLabelPlacement.js`) matches the {@code data-map-obstacle} attribute each
+ * piece of chrome puts on its own element — queried from {@code map.getContainer().parentElement}, the SAME wrapper `MapView`
  * already renders both the Leaflet container and the chrome siblings into, so no extra ref needs
  * threading down from `MapView` for this to work.
  *

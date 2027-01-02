@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -38,9 +39,6 @@ public class StormSurgeHotTopicStrategy implements HotTopicStrategy {
             "Low pressure and onshore winds push water levels above predicted heights."
                     + " Combined with high tide, this creates crashing waves and"
                     + " dramatic coastal conditions — even midday.";
-
-    /** The {@link HotTopic#type()} this strategy emits. */
-    public static final String TYPE = "STORM_SURGE";
 
     /** Topic priority — most act-on-it, sorts at the top alongside aurora and king tide. */
     private static final int PRIORITY = 1;
@@ -98,7 +96,7 @@ public class StormSurgeHotTopicStrategy implements HotTopicStrategy {
             if (!rows.isEmpty()) {
                 topics.addAll(PerDateHotTopicBuilder.perDate(
                         rows,
-                        TYPE,
+                        TopicType.STORM_SURGE.name(),
                         "Storm surge",
                         "High surge risk — dramatic coastal conditions",
                         PRIORITY,

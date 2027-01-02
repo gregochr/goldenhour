@@ -4,6 +4,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.gregochr.goldenhour.service.aurora.TriagePeriod;
+import com.gregochr.goldenhour.service.aurora.AuroraNightWindows;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -14,6 +16,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.LowCloudBlendRecord;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CandidateDisposition;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -41,6 +44,7 @@ import org.mockito.stubbing.OngoingStubbing;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
+import java.time.Instant;
 import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -131,6 +135,12 @@ class ScheduledBatchEvaluationServiceTest {
     private BatchCachePrimer batchCachePrimer;
     @Mock
     private PipelineRunRepository pipelineRunRepository;
+    @Mock
+    private AuroraNightWindows nightWindows;
+
+    /** The hours the night windows answer for the fixed clock. */
+    private static final TriagePeriod DARK_HOURS = TriagePeriod.fromDusk(
+            Instant.parse("2026-04-14T20:40:00Z"), Instant.parse("2026-04-15T03:30:00Z"));
 
     /** Fixed so the batch-breakdown log line never depends on wall-clock time. */
     private static final Clock CLOCK = Clock.fixed(
@@ -150,7 +160,8 @@ class ScheduledBatchEvaluationServiceTest {
                 weatherTriageService, auroraOrchestrator,
                 locationRepository, auroraProperties, dynamicSchedulerService,
                 evaluationService, forecastTaskCollector, dispositionService,
-                jobRunService, CLOCK, batchCachePrimer, pipelineRunRepository);
+                jobRunService, CLOCK, batchCachePrimer, pipelineRunRepository,
+                nightWindows);
 
         serviceLogger = (Logger) LoggerFactory.getLogger(ScheduledBatchEvaluationService.class);
         logAppender = new ListAppender<>();
@@ -211,7 +222,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(nearCoastalTask),
-                        List.of(), List.of(), List.of(), List.of(), List.of()));
+                        List.of(), List.of(), List.of(), List.of()));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
                 .thenReturn(new EvaluationHandle(null, "msgbatch_x", 1));
@@ -225,22 +236,21 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: the primer is handed the four SKY buckets, never woodland or "
-            + "bluebell, and runs before the first bucket is submitted")
+    @DisplayName("submitForecastBatch: the primer is handed the four SKY buckets, never the woodland "
+            + "one, and runs before the first bucket is submitted")
     void submitForecastBatch_primerSeesOnlySkyBucketsBeforeSubmission() {
         LocationEntity location = buildLocation("Durham UK");
         EvaluationTask.Forecast nearInlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         when(forecastTaskCollector.collectScheduledBatches(
                 NightlyCandidateCollectionStrategy.INSTANCE, NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(), List.of(), List.of(),
-                        List.of(bluebellTask), List.of(), List.of()));
+                        List.of(nearInlandTask), List.of(), List.of(), List.of(), List.of(woodlandTask), List.of()));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
                 .thenReturn(new EvaluationHandle(null, "msgbatch_x", 1));
@@ -252,7 +262,7 @@ class ScheduledBatchEvaluationServiceTest {
                 List.of(List.of(nearInlandTask), List.of(), List.of(), List.of()));
         order.verify(evaluationService).submit(List.of(nearInlandTask),
                 BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID);
-        order.verify(evaluationService).submit(List.of(bluebellTask),
+        order.verify(evaluationService).submit(List.of(woodlandTask),
                 BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID);
         order.verifyNoMoreInteractions();
     }
@@ -270,8 +280,7 @@ class ScheduledBatchEvaluationServiceTest {
         when(forecastTaskCollector.collectScheduledBatches(
                 NightlyCandidateCollectionStrategy.INSTANCE, NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(), List.of(farInlandTask), List.of(),
-                        List.of(), List.of(), List.of()));
+                        List.of(nearInlandTask), List.of(), List.of(farInlandTask), List.of(), List.of(), List.of()));
         org.mockito.Mockito.doThrow(new IllegalStateException("boom"))
                 .when(batchCachePrimer).prime(any());
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
@@ -291,28 +300,27 @@ class ScheduledBatchEvaluationServiceTest {
 
     @Test
     @DisplayName("submitForecastBatch: a primer-warmed prefix reaches the SKY buckets via submitWarmed, "
-            + "bluebell stays on the plain submit")
+            + "woodland stays on the plain submit")
     void submitForecastBatch_warmedPrefixes_reachOnlyTheSkyBuckets() {
         LocationEntity location = buildLocation("Durham UK");
         EvaluationTask.Forecast nearInlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         when(forecastTaskCollector.collectScheduledBatches(
                 NightlyCandidateCollectionStrategy.INSTANCE, NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(), List.of(), List.of(),
-                        List.of(bluebellTask), List.of(), List.of()));
+                        List.of(nearInlandTask), List.of(), List.of(), List.of(), List.of(woodlandTask), List.of()));
         when(batchCachePrimer.prime(List.of(List.of(nearInlandTask), List.of(), List.of(), List.of())))
                 .thenReturn(new BatchCachePrimer.PrimeResult(java.util.Set.of("haiku|inland"),
                         java.util.Map.of("haiku|inland", BatchCachePrimer.Outcome.ENDED), 0));
         when(evaluationService.submitWarmed(List.of(nearInlandTask), BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID,
                 java.util.Set.of("haiku|inland")))
                 .thenReturn(new EvaluationHandle(null, "msgbatch_x", 1));
-        when(evaluationService.submit(List.of(bluebellTask), BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID))
+        when(evaluationService.submit(List.of(woodlandTask), BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID))
                 .thenReturn(new EvaluationHandle(null, "msgbatch_y", 1));
 
         service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
@@ -320,7 +328,7 @@ class ScheduledBatchEvaluationServiceTest {
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(evaluationService);
         order.verify(evaluationService).submitWarmed(List.of(nearInlandTask),
                 BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID, java.util.Set.of("haiku|inland"));
-        order.verify(evaluationService).submit(List.of(bluebellTask), BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID);
+        order.verify(evaluationService).submit(List.of(woodlandTask), BatchTriggerSource.SCHEDULED, PIPELINE_RUN_ID);
         order.verifyNoMoreInteractions();
     }
 
@@ -335,8 +343,7 @@ class ScheduledBatchEvaluationServiceTest {
         when(forecastTaskCollector.collectScheduledBatches(
                 NightlyCandidateCollectionStrategy.INSTANCE, NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of()));
+                        List.of(nearInlandTask), List.of(), List.of(), List.of(), List.of(), List.of()));
         when(batchCachePrimer.prime(List.of(List.of(nearInlandTask), List.of(), List.of(), List.of())))
                 .thenReturn(new BatchCachePrimer.PrimeResult(java.util.Set.of(),
                         java.util.Map.of("haiku|inland", BatchCachePrimer.Outcome.TIMED_OUT), 0));
@@ -351,33 +358,33 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: non-empty bluebell bucket → submitted as its own batch")
-    void submitForecastBatch_bluebellBucket_submitted() {
-        LocationEntity location = buildLocation("Bluebell Wood");
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+    @DisplayName("submitForecastBatch: non-empty woodland bucket → submitted as its own batch")
+    void submitForecastBatch_woodlandBucket_submitted() {
+        LocationEntity location = buildLocation("Hamsterley Wood");
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         when(forecastTaskCollector.collectScheduledBatches(
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(), List.of(), List.of(),
-                        List.of(), List.of(),
-                        List.of(bluebellTask), List.of()));
+                        List.of(),
+                        List.of(woodlandTask), List.of()));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
-                .thenReturn(new EvaluationHandle(null, "msgbatch_bb", 1));
+                .thenReturn(new EvaluationHandle(null, "msgbatch_wd", 1));
 
         service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
 
-        // The bluebell bucket is the only non-empty bucket → exactly one submit, carrying it.
+        // The woodland bucket is the only non-empty bucket → exactly one submit, carrying it.
         ArgumentCaptor<List<EvaluationTask.Forecast>> captor =
                 ArgumentCaptor.forClass(List.class);
         verify(evaluationService).submit(captor.capture(), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID));
-        assertThat(captor.getValue()).containsExactly(bluebellTask);
+        assertThat(captor.getValue()).containsExactly(woodlandTask);
     }
 
     @Test
@@ -407,7 +414,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(nearCoastalTask),
-                        List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(),
                         List.of(evaluatedDispo, triagedDispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -458,7 +465,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         List.of(cached1, cached2)));
         when(jobRunService.startDispositionAnchorRun(2)).thenReturn(555L);
 
@@ -485,7 +492,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         List.of(triaged)));
         when(jobRunService.startDispositionAnchorRun(1)).thenReturn(555L);
 
@@ -510,7 +517,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         List.of(triaged)));
         when(jobRunService.startDispositionAnchorRun(1)).thenReturn(555L);
         org.mockito.Mockito.doThrow(new IllegalStateException("link write failed"))
@@ -560,8 +567,8 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(inlandTask), List.of(coastalTask), List.of(), List.of(),
-                        List.of(), List.of(), List.of(dispo), reportWithCalls()));
+                        List.of(inlandTask), List.of(coastalTask), List.of(), List.of(), List.of(), List.of(dispo),
+                                reportWithCalls()));
         when(evaluationService.submit(eq(List.of(inlandTask)), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID))).thenReturn(new EvaluationHandle(21L, "msgbatch_a", 1));
         when(evaluationService.submit(eq(List.of(coastalTask)), eq(BatchTriggerSource.SCHEDULED),
@@ -586,7 +593,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(cached), abortedReport()));
         when(jobRunService.startDispositionAnchorRun(1, ABORT_NOTE)).thenReturn(555L);
 
@@ -608,7 +615,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), abortedReport()));
         when(jobRunService.startDispositionAnchorRun(0, ABORT_NOTE)).thenReturn(556L);
 
@@ -626,7 +633,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), abortedReport()));
 
         ForecastBatchSubmissionOutcome outcome = service.submitForecastBatchForPipelineRun(
@@ -644,7 +651,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), reportWithCalls()));
 
         ForecastBatchSubmissionOutcome outcome = service.submitForecastBatchForPipelineRun(
@@ -691,7 +698,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(inlandTask), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(inlandTask), List.of(), List.of(), List.of(), List.of(),
                         List.of(dispo), reportWithCalls()));
         when(evaluationService.submit(eq(List.of(inlandTask)), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID))).thenReturn(new EvaluationHandle(21L, "msgbatch_a", 1));
@@ -722,7 +729,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(triaged), reportWithCalls()));
         when(jobRunService.startDispositionAnchorRun(1)).thenReturn(555L);
         org.mockito.Mockito.doThrow(new IllegalStateException("link write failed"))
@@ -752,8 +759,8 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(inlandTask), List.of(coastalTask), List.of(), List.of(),
-                        List.of(), List.of(), List.of(dispo), reportWithCalls()));
+                        List.of(inlandTask), List.of(coastalTask), List.of(), List.of(), List.of(), List.of(dispo),
+                                reportWithCalls()));
         when(evaluationService.submit(eq(List.of(inlandTask)), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID))).thenReturn(new EvaluationHandle(21L, "msgbatch_a", 1));
         OrphanedBatchException orphaned = new OrphanedBatchException(
@@ -780,7 +787,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(inlandTask), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(inlandTask), List.of(), List.of(), List.of(), List.of(),
                         List.of(dispo), reportWithCalls()));
         OrphanedBatchException orphaned = new OrphanedBatchException(
                 "msgbatch_a", new RuntimeException("row persist failed"));
@@ -880,7 +887,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(), List.of(),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         List.of(dispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -898,7 +905,39 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: an OPEN_FELL candidate whose sky AND bluebell buckets "
+    @DisplayName("submitForecastBatch: a rewritten disposition keeps what the low-cloud blend said")
+    void submitForecastBatch_rewrittenDisposition_keepsTheBlendRecord() {
+        LocationEntity location = buildLocation("Durham UK");
+        EvaluationTask.Forecast task = new EvaluationTask.Forecast(
+                location, TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        LowCloudBlendRecord blend = new LowCloudBlendRecord(85, 40, 30, true);
+        CandidateDisposition dispo = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.EVALUATED, null, 85, 20, 5, blend);
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE,
+                false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(task), List.of(), List.of(), List.of(), List.of(),
+                        List.of(dispo)));
+        when(evaluationService.submit(eq(List.of(task)), eq(BatchTriggerSource.SCHEDULED),
+                eq(PIPELINE_RUN_ID)))
+                .thenReturn(EvaluationHandle.empty());
+        when(jobRunService.startDispositionAnchorRun(1)).thenReturn(999L);
+
+        service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
+
+        CandidateDisposition expected = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.SUBMISSION_FAILED,
+                "near-term inland batch submission failed", 85, 20, 5, blend);
+        verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
+    }
+
+    @Test
+    @DisplayName("submitForecastBatch: a two-bucket candidate whose sky AND woodland buckets "
             + "BOTH fail is rewritten to SUBMISSION_FAILED naming both buckets — no request of "
             + "either kind reached Claude for it")
     void submitForecastBatch_pairedCandidateBothBucketsFail_rewritesSubmissionFailed() {
@@ -906,10 +945,10 @@ class ScheduledBatchEvaluationServiceTest {
         EvaluationTask.Forecast skyTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         CandidateDisposition dispo = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                 DispositionCategory.EVALUATED, null);
@@ -918,8 +957,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(skyTask), List.of(), List.of(), List.of(),
-                        List.of(bluebellTask), List.of(),
+                        List.of(skyTask), List.of(), List.of(), List.of(), List.of(woodlandTask),
                         List.of(dispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -932,23 +970,23 @@ class ScheduledBatchEvaluationServiceTest {
         CandidateDisposition expected = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                 DispositionCategory.SUBMISSION_FAILED,
-                "near-term inland+bluebell batch submission failed");
+                "near-term inland+woodland batch submission failed");
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
     }
 
     @Test
-    @DisplayName("submitForecastBatch: an OPEN_FELL candidate whose sky bucket succeeds but "
-            + "bluebell bucket fails stays EVALUATED (a real request DID reach Claude) with the "
+    @DisplayName("submitForecastBatch: a two-bucket candidate whose sky bucket succeeds but "
+            + "woodland bucket fails stays EVALUATED (a real request DID reach Claude) with the "
             + "partial loss annotated in detail")
     void submitForecastBatch_pairedCandidatePartialFailure_staysEvaluatedWithAnnotation() {
         LocationEntity location = buildLocation("Durham UK");
         EvaluationTask.Forecast skyTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         CandidateDisposition dispo = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                 DispositionCategory.EVALUATED, null);
@@ -957,8 +995,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(skyTask), List.of(), List.of(), List.of(),
-                        List.of(bluebellTask), List.of(),
+                        List.of(skyTask), List.of(), List.of(), List.of(), List.of(woodlandTask),
                         List.of(dispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -970,13 +1007,13 @@ class ScheduledBatchEvaluationServiceTest {
         CandidateDisposition expected = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                 DispositionCategory.EVALUATED,
-                "bluebell batch submission failed for part of this candidate's pairing — "
+                "woodland batch submission failed for part of this candidate's pairing — "
                         + "the rest was evaluated normally");
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(7L), eq(List.of(expected)));
     }
 
     @Test
-    @DisplayName("submitForecastBatch: a FORCE_EVALUATED OPEN_FELL candidate with a partial "
+    @DisplayName("submitForecastBatch: a FORCE_EVALUATED two-bucket candidate with a partial "
             + "pairing failure APPENDS the partial-loss note to the existing force-eval detail — "
             + "never replacing ForecastTaskCollector's own reason")
     void submitForecastBatch_forceEvaluatedPairedCandidatePartialFailure_appendsToExistingDetail() {
@@ -984,10 +1021,10 @@ class ScheduledBatchEvaluationServiceTest {
         EvaluationTask.Forecast skyTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         CandidateDisposition dispo = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
                 DispositionCategory.FORCE_EVALUATED, FORCE_EVAL_DETAIL, 41, 33, 9);
@@ -996,8 +1033,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(skyTask), List.of(), List.of(), List.of(),
-                        List.of(bluebellTask), List.of(),
+                        List.of(skyTask), List.of(), List.of(), List.of(), List.of(woodlandTask),
                         List.of(dispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -1009,7 +1045,7 @@ class ScheduledBatchEvaluationServiceTest {
         CandidateDisposition expected = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
                 DispositionCategory.FORCE_EVALUATED,
-                FORCE_EVAL_DETAIL + "; bluebell batch submission failed for part of this "
+                FORCE_EVAL_DETAIL + "; woodland batch submission failed for part of this "
                         + "candidate's pairing — the rest was evaluated normally", 41, 33, 9);
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(7L), eq(List.of(expected)));
     }
@@ -1030,8 +1066,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(), List.of(), List.of(farInlandTask), List.of(),
-                        List.of(), List.of(),
+                        List.of(), List.of(), List.of(farInlandTask), List.of(), List.of(),
                         List.of(dispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -1064,7 +1099,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(), List.of(),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         List.of(dispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -1099,8 +1134,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(), List.of(), List.of(),
-                        List.of(), List.of(),
+                        List.of(nearInlandTask), List.of(), List.of(), List.of(), List.of(),
                         List.of(evaluatedDispo, triagedDispo)));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
@@ -1142,8 +1176,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(nearCoastalTask), List.of(), List.of(),
-                        List.of(), List.of(),
+                        List.of(nearInlandTask), List.of(nearCoastalTask), List.of(), List.of(), List.of(),
                         List.of(inlandDispo, coastalDispo)));
         // near-term inland (first bucket attempted) throws building its request; near-term
         // coastal (second) succeeds normally.
@@ -1190,8 +1223,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(nearCoastalTask), List.of(), List.of(),
-                        List.of(), List.of(),
+                        List.of(nearInlandTask), List.of(nearCoastalTask), List.of(), List.of(), List.of(),
                         List.of(inlandDispo, coastalDispo)));
         // near-term inland (first bucket attempted) succeeds for real; near-term coastal
         // (second) is accepted by Anthropic but its tracking row fails to persist.
@@ -1255,7 +1287,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(nearCoastalTask), List.of(farInlandTask),
-                        List.of(), List.of(), List.of(),
+                        List.of(), List.of(),
                         List.of(inlandDispo, coastalDispo, farInlandDispo)));
         OrphanedBatchException orphaned = new OrphanedBatchException(
                 "msgbatch_inland_orphan", new RuntimeException("row persist failed"));
@@ -1291,9 +1323,9 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: an OrphanedBatchException on an OPEN_FELL candidate's sky "
+    @DisplayName("submitForecastBatch: an OrphanedBatchException on a two-bucket candidate's sky "
             + "bucket (the FIRST bucket) counts that bucket as a SUCCESS — a real request reached "
-            + "Claude for the sky rating — while the paired bluebell bucket, queued after it, is "
+            + "Claude for the sky rating — while the paired woodland bucket, queued after it, is "
             + "never attempted at all; the candidate's one disposition row stays EVALUATED with the "
             + "\"not submitted\" pairing note appended, never rewritten to SUBMISSION_FAILED")
     void submitForecastBatch_orphanOnPairedSkyBucket_staysEvaluatedWithNotSubmittedNote() {
@@ -1301,10 +1333,10 @@ class ScheduledBatchEvaluationServiceTest {
         EvaluationTask.Forecast skyTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         CandidateDisposition dispo = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                 DispositionCategory.EVALUATED, null);
@@ -1313,17 +1345,16 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(skyTask), List.of(), List.of(), List.of(),
-                        List.of(bluebellTask), List.of(),
+                        List.of(skyTask), List.of(), List.of(), List.of(), List.of(woodlandTask),
                         List.of(dispo)));
         OrphanedBatchException orphaned = new OrphanedBatchException(
                 "msgbatch_sky_orphan", new RuntimeException("row persist failed"));
         when(evaluationService.submit(eq(List.of(skyTask)),
                 eq(BatchTriggerSource.SCHEDULED), eq(PIPELINE_RUN_ID)))
                 .thenThrow(orphaned);
-        // No stub for the bluebell bucket at all — submitBuckets must never call
+        // No stub for the woodland bucket at all — submitBuckets must never call
         // evaluationService.submit for it, since the orphan on the first (and only preceding)
-        // bucket aborts the cycle before the bluebell bucket's turn. The orphan is on the FIRST
+        // bucket aborts the cycle before the woodland bucket's turn. The orphan is on the FIRST
         // bucket, so no earlier bucket set cycleJobRunId; the cycle falls back to a
         // disposition-only anchor run over the collector's one disposition row.
         when(jobRunService.startDispositionAnchorRun(1)).thenReturn(778L);
@@ -1334,22 +1365,22 @@ class ScheduledBatchEvaluationServiceTest {
         CandidateDisposition expected = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                 DispositionCategory.EVALUATED,
-                "bluebell batch not submitted for part of this candidate's pairing — an earlier "
+                "woodland batch not submitted for part of this candidate's pairing — an earlier "
                         + "bucket's batch was orphaned; the rest was evaluated normally");
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(778L), eq(List.of(expected)));
         verifyNoMoreInteractions(dispositionService);
 
         verify(jobRunService).startDispositionAnchorRun(1);
 
-        // Proves the bluebell bucket was never attempted at all — not attempted-and-failed.
+        // Proves the woodland bucket was never attempted at all — not attempted-and-failed.
         verify(evaluationService).submit(eq(List.of(skyTask)),
                 eq(BatchTriggerSource.SCHEDULED), eq(PIPELINE_RUN_ID));
         verifyNoMoreInteractions(evaluationService);
     }
 
     @Test
-    @DisplayName("submitForecastBatch: the same orphaned-sky-bucket/unattempted-bluebell-bucket "
-            + "pairing on a FORCE_EVALUATED OPEN_FELL candidate APPENDS the \"not submitted\" note "
+    @DisplayName("submitForecastBatch: the same orphaned-sky-bucket/unattempted-woodland-bucket "
+            + "pairing on a FORCE_EVALUATED two-bucket candidate APPENDS the \"not submitted\" note "
             + "to the existing force-eval detail — the row stays FORCE_EVALUATED, never "
             + "SUBMISSION_FAILED, and ForecastTaskCollector's own forced-reason text is preserved "
             + "rather than replaced")
@@ -1358,10 +1389,10 @@ class ScheduledBatchEvaluationServiceTest {
         EvaluationTask.Forecast skyTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE,
                 EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         CandidateDisposition dispo = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 1,
                 DispositionCategory.FORCE_EVALUATED, FORCE_EVAL_DETAIL);
@@ -1370,8 +1401,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(skyTask), List.of(), List.of(), List.of(),
-                        List.of(bluebellTask), List.of(),
+                        List.of(skyTask), List.of(), List.of(), List.of(), List.of(woodlandTask),
                         List.of(dispo)));
         OrphanedBatchException orphaned = new OrphanedBatchException(
                 "msgbatch_sky_orphan", new RuntimeException("row persist failed"));
@@ -1386,7 +1416,7 @@ class ScheduledBatchEvaluationServiceTest {
         CandidateDisposition expected = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 1,
                 DispositionCategory.FORCE_EVALUATED,
-                FORCE_EVAL_DETAIL + "; bluebell batch not submitted for part of this candidate's "
+                FORCE_EVAL_DETAIL + "; woodland batch not submitted for part of this candidate's "
                         + "pairing — an earlier bucket's batch was orphaned; the rest was "
                         + "evaluated normally");
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(778L), eq(List.of(expected)));
@@ -1413,7 +1443,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), List.of()));
+                        List.of(), List.of(), List.of()));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
                 .thenReturn(new EvaluationHandle(7L, "msgbatch_honest_ok", 1));
@@ -1452,7 +1482,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), List.of()));
+                        List.of(), List.of(), List.of()));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
                 .thenReturn(EvaluationHandle.empty());
@@ -1493,7 +1523,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         List.of(nearInlandTask), List.of(nearCoastalTask),
-                        List.of(), List.of(), List.of(), List.of(), List.of()));
+                        List.of(), List.of(), List.of(), List.of()));
         when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
                 eq(PIPELINE_RUN_ID)))
                 .thenReturn(new EvaluationHandle(7L, "msgbatch_partial_ok", 1))
@@ -1765,7 +1795,8 @@ class ScheduledBatchEvaluationServiceTest {
         WeatherTriageService.TriageResult triage =
                 new WeatherTriageService.TriageResult(
                         List.of(loc), List.of(), Map.of(loc, 30));
-        when(weatherTriageService.triage(any())).thenReturn(triage);
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(triage);
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
         // Aurora batch uses the cycle-unaware 2-arg overload (aurora is parallel
@@ -1808,7 +1839,8 @@ class ScheduledBatchEvaluationServiceTest {
         WeatherTriageService.TriageResult triage =
                 new WeatherTriageService.TriageResult(
                         List.of(), List.of(loc), Map.of(loc, 100));
-        when(weatherTriageService.triage(any())).thenReturn(triage);
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(triage);
 
         SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(service::submitAuroraBatch);
 
@@ -1952,7 +1984,7 @@ class ScheduledBatchEvaluationServiceTest {
                 false))
                 .thenReturn(new ScheduledBatchTasks(
                         nearInlandBucket, List.of(nearCoastalTask), List.of(farInlandTask),
-                        List.of(), List.of(), List.of(), List.of()));
+                        List.of(), List.of(), List.of()));
         when(evaluationService.submit(eq(nearInlandBucket), eq(BatchTriggerSource.SCHEDULED),
                 eq(99L)))
                 .thenReturn(new EvaluationHandle(11L, "msgbatch_near_inland_ok", 2));
@@ -1996,8 +2028,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of()));
+                        List.of(nearInlandTask), List.of(), List.of(), List.of(), List.of(), List.of()));
         when(evaluationService.submit(eq(List.of(nearInlandTask)),
                 eq(BatchTriggerSource.SCHEDULED), eq(100L)))
                 .thenReturn(new EvaluationHandle(12L, "msgbatch_clean_ok", 1));
@@ -2043,8 +2074,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyEligibilityPolicy.INSTANCE,
                 false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(nearInlandTask), List.of(), List.of(farInlandTask), List.of(),
-                        List.of(), List.of(),
+                        List.of(nearInlandTask), List.of(), List.of(farInlandTask), List.of(), List.of(),
                         List.of(okDispo, failDispo)));
         when(evaluationService.submit(eq(List.of(nearInlandTask)),
                 eq(BatchTriggerSource.SCHEDULED), eq(PIPELINE_RUN_ID)))
@@ -2064,13 +2094,13 @@ class ScheduledBatchEvaluationServiceTest {
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(15L), eq(List.of(okDispo, expectedFail)));
     }
 
-    // ── All six buckets: far-term coastal, bluebell and woodland, failures and orphans ────────
+    // ── All five buckets: far-term coastal and woodland, failures and orphans ────────
 
     private static final String[] BUCKET_LABELS = {"near-term inland", "near-term coastal",
-        "far-term inland", "far-term coastal", "bluebell", "woodland"};
+        "far-term inland", "far-term coastal", "woodland"};
 
     /** One task per bucket, each on its own date so a disposition maps to exactly one bucket. */
-    private List<EvaluationTask.Forecast> sixBucketTasks() {
+    private List<EvaluationTask.Forecast> fiveBucketTasks() {
         LocationEntity location = buildLocation("Durham UK");
         java.util.ArrayList<EvaluationTask.Forecast> tasks = new java.util.ArrayList<>();
         for (int i = 0; i < BUCKET_LABELS.length; i++) {
@@ -2085,11 +2115,11 @@ class ScheduledBatchEvaluationServiceTest {
                 TargetType.SUNRISE, bucket, DispositionCategory.EVALUATED, null);
     }
 
-    private ScheduledBatchTasks sixBucketCollection(List<EvaluationTask.Forecast> t) {
+    private ScheduledBatchTasks fiveBucketCollection(List<EvaluationTask.Forecast> t) {
         return new ScheduledBatchTasks(List.of(t.get(0)), List.of(t.get(1)), List.of(t.get(2)),
-                List.of(t.get(3)), List.of(t.get(4)), List.of(t.get(5)),
+                List.of(t.get(3)), List.of(t.get(4)),
                 List.of(evaluatedFor(0), evaluatedFor(1), evaluatedFor(2), evaluatedFor(3),
-                        evaluatedFor(4), evaluatedFor(5)));
+                        evaluatedFor(4)));
     }
 
     private void stubNightlyCollection(ScheduledBatchTasks collected) {
@@ -2105,26 +2135,25 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("submitForecastBatch: with all six buckets non-empty, a failed far-term coastal and "
+    @DisplayName("submitForecastBatch: with all five buckets non-empty, a failed far-term coastal and "
             + "a failed woodland bucket are each counted, named in the summary and rewritten to "
-            + "SUBMISSION_FAILED, while the four that reached Anthropic stay EVALUATED")
-    void submitForecastBatch_allSixBuckets_farCoastalAndWoodlandFail() {
-        List<EvaluationTask.Forecast> t = sixBucketTasks();
-        stubNightlyCollection(sixBucketCollection(t));
+            + "SUBMISSION_FAILED, while the three that reached Anthropic stay EVALUATED")
+    void submitForecastBatch_allFiveBuckets_farCoastalAndWoodlandFail() {
+        List<EvaluationTask.Forecast> t = fiveBucketTasks();
+        stubNightlyCollection(fiveBucketCollection(t));
         stubBucketSubmit(t.get(0), new EvaluationHandle(100L, "msgbatch_0", 1));
         stubBucketSubmit(t.get(1), new EvaluationHandle(101L, "msgbatch_1", 1));
         stubBucketSubmit(t.get(2), new EvaluationHandle(102L, "msgbatch_2", 1));
         stubBucketSubmit(t.get(3), EvaluationHandle.empty());
-        stubBucketSubmit(t.get(4), new EvaluationHandle(104L, "msgbatch_4", 1));
-        stubBucketSubmit(t.get(5), EvaluationHandle.empty());
+        stubBucketSubmit(t.get(4), EvaluationHandle.empty());
 
         ForecastBatchSubmissionOutcome outcome = service.submitForecastBatchForPipelineRun(
                 PIPELINE_RUN_ID, NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false, summary -> { });
 
         assertThat(outcome.submitted()).isTrue();
-        assertThat(outcome.summary().bucketsAttempted()).isEqualTo(6);
-        assertThat(outcome.summary().bucketsSubmitted()).isEqualTo(4);
+        assertThat(outcome.summary().bucketsAttempted()).isEqualTo(5);
+        assertThat(outcome.summary().bucketsSubmitted()).isEqualTo(3);
         assertThat(outcome.summary().failedBuckets()).containsExactly(
                 new BatchSubmissionSummary.FailedBucket("far-term coastal", 1),
                 new BatchSubmissionSummary.FailedBucket("woodland", 1));
@@ -2132,19 +2161,18 @@ class ScheduledBatchEvaluationServiceTest {
                 evaluatedFor(0), evaluatedFor(1), evaluatedFor(2),
                 new CandidateDisposition(42L, "Durham UK", TEST_DATE.plusDays(3), TargetType.SUNRISE, 3,
                         DispositionCategory.SUBMISSION_FAILED, "far-term coastal batch submission failed"),
-                evaluatedFor(4),
-                new CandidateDisposition(42L, "Durham UK", TEST_DATE.plusDays(5), TargetType.SUNRISE, 5,
+                new CandidateDisposition(42L, "Durham UK", TEST_DATE.plusDays(4), TargetType.SUNRISE, 4,
                         DispositionCategory.SUBMISSION_FAILED, "woodland batch submission failed"))));
     }
 
     @org.junit.jupiter.params.ParameterizedTest(name = "orphan at bucket index {0}")
-    @org.junit.jupiter.params.provider.ValueSource(ints = {2, 3, 4, 5})
+    @org.junit.jupiter.params.provider.ValueSource(ints = {2, 3, 4})
     @DisplayName("submitForecastBatch: an orphaned batch in any later bucket keeps that bucket and "
             + "every earlier one EVALUATED, marks every bucket queued after it as never submitted, "
             + "persists against the first bucket's job run and rethrows")
     void submitForecastBatch_orphanInLaterBucket_persistsThenRethrows(int orphanAt) {
-        List<EvaluationTask.Forecast> t = sixBucketTasks();
-        stubNightlyCollection(sixBucketCollection(t));
+        List<EvaluationTask.Forecast> t = fiveBucketTasks();
+        stubNightlyCollection(fiveBucketCollection(t));
         for (int i = 0; i < orphanAt; i++) {
             stubBucketSubmit(t.get(i), new EvaluationHandle(100L + i, "msgbatch_" + i, 1));
         }
@@ -2178,10 +2206,10 @@ class ScheduledBatchEvaluationServiceTest {
     @DisplayName("submitForecastBatch: when a bucket fails, an EVALUATED disposition whose slot is in "
             + "no bucket at all is left exactly as the collector wrote it")
     void submitForecastBatch_failedBucket_dispositionOutsideEveryBucketUntouched() {
-        List<EvaluationTask.Forecast> t = sixBucketTasks();
+        List<EvaluationTask.Forecast> t = fiveBucketTasks();
         CandidateDisposition stray = evaluatedFor(5);
         stubNightlyCollection(new ScheduledBatchTasks(List.of(t.get(0)), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(evaluatedFor(0), stray)));
+                List.of(), List.of(), List.of(evaluatedFor(0), stray)));
         stubBucketSubmit(t.get(0), EvaluationHandle.empty());
         when(jobRunService.startDispositionAnchorRun(2)).thenReturn(900L);
 
@@ -2200,22 +2228,22 @@ class ScheduledBatchEvaluationServiceTest {
         LocationEntity location = buildLocation("Durham UK");
         EvaluationTask.Forecast skyTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE, EvaluationModel.HAIKU, buildAtmospheric());
-        EvaluationTask.Forecast bluebellTask = new EvaluationTask.Forecast(
+        EvaluationTask.Forecast woodlandTask = new EvaluationTask.Forecast(
                 location, TEST_DATE, TargetType.SUNRISE, EvaluationModel.HAIKU, buildAtmospheric(),
-                EvaluationTask.Forecast.PromptKind.BLUEBELL);
+                EvaluationTask.Forecast.PromptKind.WOODLAND);
         CandidateDisposition blankDetail = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0, DispositionCategory.EVALUATED, "  ");
         stubNightlyCollection(new ScheduledBatchTasks(List.of(skyTask), List.of(), List.of(), List.of(),
-                List.of(bluebellTask), List.of(), List.of(blankDetail)));
+                List.of(woodlandTask), List.of(blankDetail)));
         stubBucketSubmit(skyTask, new EvaluationHandle(7L, "msgbatch_sky_ok", 1));
-        stubBucketSubmit(bluebellTask, EvaluationHandle.empty());
+        stubBucketSubmit(woodlandTask, EvaluationHandle.empty());
 
         service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
 
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(7L), eq(List.of(
                 new CandidateDisposition(42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
                         DispositionCategory.EVALUATED,
-                        "bluebell batch submission failed for part of this candidate's pairing — "
+                        "woodland batch submission failed for part of this candidate's pairing — "
                                 + "the rest was evaluated normally"))));
     }
 
@@ -2275,7 +2303,7 @@ class ScheduledBatchEvaluationServiceTest {
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE, false))
                 .thenReturn(new ScheduledBatchTasks(
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), reportWithCalls()));
         when(jobRunService.startDispositionAnchorRun(0)).thenReturn(557L);
 
@@ -2293,8 +2321,8 @@ class ScheduledBatchEvaluationServiceTest {
         regionless.setRegion(null);
         EvaluationTask.Forecast task = new EvaluationTask.Forecast(
                 regionless, TEST_DATE, TargetType.SUNRISE, EvaluationModel.HAIKU, buildAtmospheric());
-        stubNightlyCollection(new ScheduledBatchTasks(List.of(task), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of()));
+        stubNightlyCollection(new ScheduledBatchTasks(List.of(task), List.of(), List.of(), List.of(), List.of(),
+                List.of()));
         stubBucketSubmit(task, new EvaluationHandle(11L, "msgbatch_solo", 1));
 
         service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
@@ -2410,7 +2438,8 @@ class ScheduledBatchEvaluationServiceTest {
         when(auroraProperties.getBortleThreshold()).thenReturn(new AuroraProperties.BortleThreshold());
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(bortleThreshold))
                 .thenReturn(List.of(loc));
-        when(weatherTriageService.triage(List.of(loc))).thenReturn(
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 30)));
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION))
                 .thenReturn(EvaluationModel.HAIKU);
@@ -2501,7 +2530,8 @@ class ScheduledBatchEvaluationServiceTest {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(List.of(loc));
         WeatherTriageService.TriageResult triage =
                 new WeatherTriageService.TriageResult(List.of(loc), List.of(), Map.of(loc, 30));
-        when(weatherTriageService.triage(List.of(loc))).thenReturn(triage);
+        when(nightWindows.restOfNight(CLOCK.instant())).thenReturn(DARK_HOURS);
+        when(weatherTriageService.triage(List.of(loc), DARK_HOURS)).thenReturn(triage);
         when(modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION)).thenReturn(EvaluationModel.HAIKU);
         when(evaluationService.submit(argThat((List<? extends EvaluationTask> tasks) -> tasks.size() == 1
                 && tasks.get(0) instanceof EvaluationTask.Aurora aurora

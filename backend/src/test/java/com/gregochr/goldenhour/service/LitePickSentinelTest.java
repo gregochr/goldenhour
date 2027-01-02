@@ -9,11 +9,8 @@ import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.model.DisplayVerdict;
-import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
-import com.gregochr.goldenhour.model.GlanceLine;
 import com.gregochr.goldenhour.model.HotTopic;
-import com.gregochr.goldenhour.model.HotTopicFact;
+import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.SubRegionLocationRow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.config.SubRegionProperties;
@@ -38,10 +35,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The sentinel tests for {@link LitePickShaper}: a briefing whose every unpicked-location rating and prose field
- * carries a unique marker is projected exactly as it is served (through {@code PlanWindowProjector}, which copies
- * hot-topic text into window badges), shaped for a reader, serialised with the API's Jackson 3 mapper, and
- * searched for every marker. A field that is copied somewhere the shaper does not know about fails here, which a
- * per-field classification of the top-level components cannot see (the bluebell window badge was missed that way).
+ * carries a unique marker is projected exactly as it is served (through {@code PlanWindowProjector}), shaped for a
+ * reader, serialised with the API's Jackson 3 mapper, and searched for every marker. A field that is copied somewhere
+ * the shaper does not know about fails here, which a per-field classification of the top-level components cannot see.
  */
 class LitePickSentinelTest {
 
@@ -51,7 +47,7 @@ class LitePickSentinelTest {
     private static final long UNPICKED_ID = 8L;
 
     private static final List<String> UNPICKED_MARKERS = List.of("U_FLAG", "U_SUMMARY",
-            "U_HEADLINE", "U_BEST_SUMMARY", "U_FACT", "U_GLANCE", "U_LOC_SUMMARY", "U_QUALITY", "U_UNREG",
+            "U_HEADLINE", "U_UNREG",
             "3.14159", "0.27182");
 
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -69,20 +65,11 @@ class LitePickSentinelTest {
                 false, null, null);
     }
 
-    private static HotTopic bluebell() {
-        ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
-                new ExpandedHotTopicDetail.RegionGroup("North East", null, null, null, List.of(
-                        new ExpandedHotTopicDetail.LocationEntry("Bamburgh Castle", "Woodland", "Best",
-                                new ExpandedHotTopicDetail.BluebellLocationMetrics(5, "WOODLAND", "P_LOC_SUMMARY"),
-                                null),
-                        new ExpandedHotTopicDetail.LocationEntry("Craster", "Open fell", null,
-                                new ExpandedHotTopicDetail.BluebellLocationMetrics(4, "OPEN_FELL",
-                                        "U_LOC_SUMMARY"), null)))),
-                new ExpandedHotTopicDetail.BluebellMetrics(5, "U_QUALITY", 2), null);
-        return new HotTopic("BLUEBELL", "Bluebell conditions", "U_BEST_SUMMARY today", DAY, 1, "BLUEBELL",
-                List.of("North East"), "description", detail, "SUNRISE", "06:00", null, null, null,
-                List.of(HotTopicFact.metric("conditions", "U_FACT 5/5 · excellent")), "note", null, null, null,
-                null, new GlanceLine("U_GLANCE", null, false));
+    /** A free hot topic, to control the route by which topic text reaches a window badge. */
+    private static HotTopic inversion() {
+        return new HotTopic("INVERSION", "Cloud inversion", "T_TOPIC_TEXT", DAY, 1, "INVERSION",
+                List.of("North East"), "description", null, "SUNRISE", "06:00", null, null, null,
+                null, null, null, null, null, null, null);
     }
 
     private static DailyBriefingResponse briefing() {
@@ -94,7 +81,7 @@ class LitePickSentinelTest {
                 List.of(slot(UNPICKED_ID, "Unregioned spot", "U_UNREG")), EVENT, null);
         return new DailyBriefingResponse(LocalDateTime.of(2999, 3, 24, 9, 0), "headline",
                 List.of(new BriefingDay(DAY, List.of(sunrise))), null, null, false,
-                List.of(bluebell()), List.of());
+                List.of(inversion()));
     }
 
     /** The briefing as the controller builds it: projected (badges), then role-shaped, then pick-shaped. */
@@ -106,7 +93,7 @@ class LitePickSentinelTest {
     }
 
     @Test
-    @DisplayName("Control: before shaping, every marker is on the wire, including in the window badge")
+    @DisplayName("Control: before shaping, every marker is on the wire")
     void controlEveryMarkerIsPresentBeforeShaping() {
         String json = served(PickScope.unrestricted());
 
@@ -115,9 +102,20 @@ class LitePickSentinelTest {
                 assertThat(json).as("control: " + marker).contains(marker);
             }
         }
-        assertThat(json).as("the badge route exists").contains("\"badges\":[{\"type\":\"BLUEBELL\"");
-        assertThat(json.split("U_FACT", -1).length - 1).as("topic and badge both carry the chip")
-                .isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Control: a free topic's text reaches the topic and the window badge, shaped or not")
+    void freeTopicTextReachesTheTopicAndTheWindowBadge() {
+        for (PickScope scope : List.of(PickScope.unrestricted(), PickScope.nothing())) {
+            JsonNode body = mapper.readTree(served(scope));
+
+            assertThat(body.get("hotTopics").get(0).get("detail").asString()).isEqualTo("T_TOPIC_TEXT");
+            JsonNode badge = body.get("days").get(0).get("eventSummaries").get(0).get("window")
+                    .get("badges").get(0);
+            assertThat(badge.get("type").asString()).isEqualTo("INVERSION");
+            assertThat(badge.get("detail").asString()).isEqualTo("T_TOPIC_TEXT");
+        }
     }
 
     @Test
@@ -141,7 +139,7 @@ class LitePickSentinelTest {
         for (String marker : UNPICKED_MARKERS) {
             assertThat(json).as("leaked: " + marker).doesNotContain(marker);
         }
-        assertThat(json).contains("P_FLAG").contains("P_LOC_SUMMARY");
+        assertThat(json).contains("P_FLAG");
     }
 
     // ------------------------------------------------------------------ picksBestRating and shapedLeadRegion

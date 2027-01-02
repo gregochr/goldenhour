@@ -191,7 +191,7 @@ public class ForceSubmitBatchService {
      * The one place the entry point chooses its locations: enabled, inside the caller's scope,
      * and a sky subject by the same {@link LocationEntity#hasColourTypes()} predicate the
      * synchronous engine and the scheduled batch use. The route builds SKY-prompt tasks only, and
-     * has no woodland or bluebell lane, so a wildlife hide, a canopy wood or a bluebell wood
+     * has no woodland lane, so a wildlife hide or a canopy wood
      * has nothing here to be evaluated for. Filtering before any fetch also means such a place is
      * never sent to {@code fetchWeatherAndTriage}.
      *

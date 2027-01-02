@@ -1,5 +1,8 @@
 package com.gregochr.goldenhour.service;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import com.gregochr.goldenhour.entity.LowCloudBlendDetails;
 import com.gregochr.goldenhour.entity.BatchState;
 import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
@@ -404,5 +407,97 @@ class ForecastHistoryBuilderTest {
         assertThat(history.points()).hasSize(11);
         assertThat(history.points().getFirst().state()).isEqualTo(State.RATED);
         assertThat(history.points().getLast().at()).isEqualTo(rows.getLast().getScoredAt());
+    }
+
+    /** A row the blend rescued: today's figure was 85, the row holds the blend's {@code solarLow}. */
+    private static ForecastEvaluationEntity rescued(double hours, int stars, int solarLow) {
+        ForecastEvaluationEntity row = row(hours, stars, null, solarLow);
+        row.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(85).blendSolarLowCloud(solarLow)
+                .blendFarSolarLowCloud(20).rescue(true).build());
+        return row;
+    }
+
+    @Test
+    @DisplayName("a move between today's figure and a blended one has no cloud reason, either way round")
+    void noCloudReasonAcrossTheBlend() {
+        ForecastEvaluationEntity refused = row(30, 2, null, 85);
+        ForecastEvaluationEntity after = rescued(5, 4, 40);
+
+        ForecastHistory up = build(shows(after), refused, after);
+
+        assertThat(up.move()).isEqualTo(new Move(2, 4, hoursBefore(5), false));
+        assertThat(up.reason()).isNull();
+
+        ForecastEvaluationEntity before = rescued(30, 4, 40);
+        ForecastEvaluationEntity later = row(5, 2, null, 85);
+        assertThat(build(shows(later), before, later).reason()).isNull();
+    }
+
+    @Test
+    @DisplayName("a served state added at its own instant carries its row's blend with it")
+    void servedRowCarriesTheBlend() {
+        ForecastEvaluationEntity refused = row(30, 2, null, 85);
+
+        ForecastHistory history = build(shows(rescued(5, 4, 40)), refused);
+
+        assertThat(history.move()).isEqualTo(new Move(2, 4, hoursBefore(5), false));
+        assertThat(history.reason()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"30, 55", "55, 30"})
+    @DisplayName("two blended rows still give their cloud reason")
+    void cloudReasonBetweenTwoBlendedRows(int first, int second) {
+        int from = first < second ? 4 : 3;
+        int to = first < second ? 3 : 4;
+        ForecastEvaluationEntity before = rescued(30, from, first);
+        ForecastEvaluationEntity after = rescued(5, to, second);
+
+        assertThat(build(shows(after), before, after).reason()).isEqualTo(
+                first < second ? ForecastHistoryBuilder.MORE_LOW_CLOUD : ForecastHistoryBuilder.LESS_LOW_CLOUD);
+    }
+
+    /** A further-ahead row the blend replaced: no rescue flag, and the figure may equal today's. */
+    private static ForecastEvaluationEntity swapped(double hours, int stars, int solarLow, int met) {
+        ForecastEvaluationEntity row = row(hours, stars, null, solarLow);
+        row.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(met).blendSolarLowCloud(solarLow)
+                .used(true).build());
+        return row;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"40, 85", "40, 40"})
+    @DisplayName("further ahead, a used row and today's row give no cloud reason, even with an equal cone")
+    void noCloudReasonForASwappedRow(int solarLow, int met) {
+        ForecastEvaluationEntity refused = row(30, 2, null, 85);
+        ForecastEvaluationEntity after = swapped(5, 4, solarLow, met);
+        ForecastEvaluationEntity earlier = swapped(30, 4, solarLow, met);
+        ForecastEvaluationEntity later = row(5, 2, null, 85);
+
+        assertThat(build(shows(after), refused, after).reason()).isNull();
+        assertThat(build(shows(later), earlier, later).reason()).isNull();
+    }
+
+    @Test
+    @DisplayName("a further-ahead row the blend did not replace compares as today's")
+    void notUsedRowsCompareAsBefore() {
+        ForecastEvaluationEntity before = row(30, 2, null, 85);
+        ForecastEvaluationEntity after = row(5, 4, null, 40);
+        after.setLowCloudBlend(LowCloudBlendDetails.builder().metSolarLowCloud(40).blendSolarLowCloud(30)
+                .used(false).build());
+
+        assertThat(build(shows(after), before, after).reason())
+                .isEqualTo(ForecastHistoryBuilder.LESS_LOW_CLOUD);
+    }
+
+    @Test
+    @DisplayName("a row that only would have been rescued (record mode) compares as today's")
+    void recordModeRowsCompareAsBefore() {
+        ForecastEvaluationEntity before = row(30, 2, null, 85);
+        before.setLowCloudBlend(new LowCloudBlendDetails(85, 40, 20, true, null, null, null, null, null, null, null));
+        ForecastEvaluationEntity after = row(5, 4, null, 40);
+
+        assertThat(build(shows(after), before, after).reason())
+                .isEqualTo(ForecastHistoryBuilder.LESS_LOW_CLOUD);
     }
 }

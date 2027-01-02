@@ -206,10 +206,10 @@
 /* ⚠️ The GROUP is `pointer-events: none` and its CONTROLS opt back in (the `.wf-map-toolbar-row`
    precedent above, applied one level up). The group is a sibling of the Leaflet container, not a
    child, and it is as wide as its widest row: the control's 504px (the whole width of a phone) by
-   several rows tall (the toolbar, the sky-wide lines, the warning rows), and a hit-testable box that
+   several rows tall (the toolbar, the sky-wide lines, the warning chips), and a hit-testable box that
    size swallowed every drag begun in a gap or beside a short row. Setting `none` on a row alone could
    not help - the group itself was the thing being hit. Pressed controls: the window control (its
-   dropdown and steppers inherit it), the big-seas line and the warning rows; the topic chips (in the
+   dropdown and steppers inherit it), the big-seas line and the warning chips; the topic chips (in the
    toolbar row, or the phone's column, Fell F5j T3) opt back in themselves. Pinned by
    `mapTopicDimCascade.test.jsx`. */
 .wf-map-chrome-tl .wf-win-control { pointer-events: auto; }
@@ -798,6 +798,195 @@
   }
 }
 
+/* ── The Met Office warning chips (weather-warnings-plan.md section 18) ──
+   One opaque pill per warning, never a see-through ground: the words must stay readable over the heat. On a laptop or
+   tablet the group is `display: contents`, so the chips are the toolbar's own flex items; on a phone the group is a
+   wrapping row of its own. Wrappers pass presses through; chips and the popover take them. */
+.wf-warnchips {
+  display: contents;
+}
+.wf-map-chrome-tl > .wf-warnchips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  pointer-events: none;
+}
+.wf-warnchip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  pointer-events: none;
+}
+.wf-warnchip-btn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--h-chip);
+  padding: 2px 10px 2px 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-edge);
+  /* Not a pill: a chip that wraps to two lines would cut its level badge on the curve. */
+  border-radius: var(--r-ctl);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.wf-warnchip-btn[aria-expanded="true"] {
+  border-color: var(--color-ink);
+}
+.wf-warnchip-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.wf-warnchip-more {
+  padding-left: 10px;
+}
+/* The popover: absolutely placed under the toolbar (or the phone's chip row), so it never grows the top-left group. */
+.wf-warnpop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1500;
+  width: min(24rem, calc(var(--wf-room-w, 100vw) - 76px));
+  max-height: var(--wf-fit-room, 420px);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--color-shade) 60%, transparent);
+  pointer-events: auto;
+}
+/* The stale admission under the chips. */
+.wf-warnstale {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(24rem, 100%);
+  margin: 4px 0 6px;
+  padding: 3px 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-ctl);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  color: var(--color-ink-2);
+  pointer-events: auto;
+}
+.wf-warnstale--alone {
+  width: 24rem;
+  padding: 6px 8px;
+}
+
+/* An open popover lifts the top-left group to the menus' rung. */
+.wf-map-chrome-tl:has(.wf-warnpop) {
+  z-index: 1500;
+}
+/* The phone's peek sheet stands on the Met Office credit bar while a warning shows (`--wf-credit-h`). */
+.wf-map-tab[data-credit] .wf-map-peek {
+  bottom: var(--wf-credit-h, 0px);
+}
+.wf-map-tab[data-credit] .wf-map-peek,
+.wf-map-tab[data-credit] .wf-map-peek-open {
+  max-height: calc(100% - var(--wf-chrome-tl-h, 44px) - 20px - var(--wf-credit-h, 0px));
+}
+
+/* ── The Met Office credit in the credit bar (section 18.3): readable ink on an opaque ground, never clipped, and rules
+   stronger than the attribution's own `!important` ones (and the docked panel's one line). ── */
+.wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution {
+  background: var(--color-bg) !important;
+  color: var(--color-ink) !important;
+  font-size: 10px !important;
+  line-height: 14px;
+  max-width: min(440px, 100%);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: ellipsis;
+}
+.wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution a {
+  color: var(--color-ink) !important;
+}
+.wf-map-tab .wf-credit {
+  display: block;
+  white-space: normal;
+}
+.wf-map-tab .wf-credit a {
+  text-decoration: underline;
+}
+/* Leaflet's separator would start the tile credit's line. */
+.wf-map-tab .wf-credit + span[aria-hidden] {
+  display: none;
+}
+/* A short phone with the place sheet open keeps the Met Office line alone at its foot: the sheet covered the tile credit
+   there before the credit stood at the foot, and that one line is what the map above the sheet would lose. The query is
+   `COMPACT_QUERY` (utils/phoneLayout.js). */
+@media (max-width: 599px) and (max-height: 619px), (min-width: 600px) and (max-width: 639px) and (max-height: 619px) and (orientation: landscape) {
+  .wf-map-tab[data-credit]:has(.wf-psheet) .leaflet-container .leaflet-control-attribution {
+    font-size: 0 !important;
+    line-height: 0;
+  }
+  .wf-map-tab[data-credit]:has(.wf-psheet) .wf-credit {
+    font-size: 10px;
+    line-height: 14px;
+  }
+}
+/* Off the phone the legend and the toast rise above it (the phone's own rules are above). */
+@media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
+  .wf-map-tab[data-credit] .wf-map-chrome-bl {
+    bottom: calc(8px + var(--wf-credit-h, 0px));
+  }
+  .wf-map-tab[data-credit] .wf-map-scored-legend {
+    bottom: calc(8px + var(--wf-credit-h, 0px));
+  }
+}
+
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
+  /* ── While a Met Office warning shows (weather-warnings-plan.md section 18.7) ──
+     The credit is the foot of the map and everything stands on it: the corner drops its `--psh` padding, spans the frame
+     and rides above the peek bar and the place sheet (below the menus, 1500), and `--psh` already carries the credit's
+     height, so the tile credit's old 14px slot above the peek bar is given back. The tile credit stays one line,
+     tap to expand, under the Met Office line. */
+  .wf-map-tab[data-credit] .leaflet-bottom.leaflet-right,
+  .wf-map-tab[data-credit] .leaflet-bottom.leaflet-right.wf-attr-open {
+    left: 0;
+    padding-bottom: 0;
+    z-index: 1360;
+  }
+  .wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .wf-map-tab[data-credit] .leaflet-container .leaflet-control-attribution.wf-attr-full {
+    white-space: normal;
+  }
+  .wf-map-tab[data-credit] .wf-map-chrome-bl {
+    bottom: calc(var(--psh, 74px) + 8px);
+  }
+  .wf-map-tab[data-credit] .wf-map-scored-legend {
+    bottom: auto;
+  }
+
+  /* The warning chips' popover, under the phone's chip row and its width, clear of the sheet standing at the foot.
+     (`useFitToFrame` has already taken the credit from the room, and `--psh` carries it too.) */
+  .wf-map-tab .wf-warnpop {
+    width: 100%;
+    max-height: calc(var(--wf-fit-room, 420px) - var(--psh, 74px) + var(--wf-credit-h, 0px));
+  }
+  /* With the topic column showing, the popover takes back the 44px the chip row gave up to it. */
+  .wf-map-tab[data-topic-column='true'] .wf-warnpop {
+    width: calc(100% + 44px);
+  }
+  .wf-warnchip-btn {
+    min-height: 44px;
+  }
+}
+
 /* ── The Map tab's phone peek sheet (map-mobile-sheet-plan.md §3 M2) ──────────────────────────
    `components/map/MapPeekSheet.jsx` — replaces the phone's floating map controls (the window
    pill's dropdown, the tide strip, `.wf-map-chrome-tr`'s Regions/Filters bar) with one
@@ -938,15 +1127,6 @@
   white-space: nowrap;
   font-weight: 600;
 }
-.wf-map-peek-k:has(.wf-map-peek-k-night) {
-  max-width: 100%;
-}
-/* A night's name where "Other windows" sat: the kind leads, so the ellipsis takes the day. */
-.wf-map-peek-k-night {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .wf-map-peek-v {
   /* The 16px mark is taller than the line, which `overflow: hidden` would cut: 2px of room, taken back outside. */
   padding-block: 2px;
@@ -986,6 +1166,9 @@
   color: var(--color-ink-2);
 }
 .wf-map-peek-body {
+  /* A containing block for its rows' `sr-only` words (absolutely placed): without one they escape this scroller, stretch
+     the map view's `overflow: hidden` body, and anything that brings one into view scrolls the whole map up. */
+  position: relative;
   border-top: 1px solid var(--color-line);
   padding: 4px 14px 14px;
   overflow: auto;
@@ -1337,6 +1520,9 @@
      backstop for the case where the pill is narrower than this item's own content. */
   flex: 1 0 auto;
 }
+/* Sunrise or sunset, drawn against the time it belongs to (a negative margin closes half the pill's gap). */
+.wf-win-pill .wf-win-sun { width: 16px; height: 16px; margin-right: -3px; }
+.wf-win-kindline { display: none; }
 .wf-win-time {
   font-size: var(--fs-row);
   color: var(--color-ink-2);
@@ -1383,6 +1569,8 @@
      is the desktop treatment arriving on a phone that asked to be centred. */
   .wf-win-pill { min-height: 40px; flex: 1; justify-content: center; width: auto; }
   .wf-win-label { flex: 0 1 auto; }
+  /* The phone pill has no room for "sunrise" beside its time; the glyph says which (the name says it in words). */
+  .wf-win-kind { display: none; }
 }
 
 /* The dropdown. `max-height` is a flat px figure rather than the bundle's `calc(100% - 88px)`,
@@ -1901,8 +2089,8 @@
 }
 /* The Best bet reason on the Map (glance-to-map-plan.md G1): hung UNDER the top-left chrome group at the frame
    level, exactly where `.wf-win-panel` hangs, never inside the group (its height would re-place the map's labels and
-   break the 504px label-obstacle bound). Capped, and it scrolls. A warning no longer has a panel: it opens in place
-   under its row (map-warning-row-plan.md M2). */
+   break the 504px label-obstacle bound). Capped, and it scrolls. A warning's own popover hangs under its chip
+   (`.wf-warnpop`, weather-warnings-plan.md section 18). */
 .wf-bestbet-panel {
   position: absolute;
   top: calc(var(--wf-chrome-tl-h, 36px) + 14px);
@@ -2503,9 +2691,6 @@
   margin-top: 4px;
   margin-bottom: 0;
 }
-/* The Lite aurora door's footer wrappers (the window menu's and the phone sheet's). */
-.wf-win-aurora-door,
-.wf-map-peek-aurora-door { padding: 8px 10px 4px; }
 /* The window menu's guide door: a footer of its own, right-aligned under the last row. */
 .wf-win-guide { display: flex; justify-content: flex-end; padding: 10px; }
 /* The single grid item — see the markup's own note for why the glyph and the text cannot be
@@ -2817,7 +3002,7 @@
 }
 /* On the phone the lines join the bottom-left stack, which has no row below them to space them from. */
 .wf-map-chrome-bl .wf-topics-sky-stack { margin-bottom: 0; max-width: calc(100vw - 16px); }
-/* The phone's topic column is showing: the top-left chrome (its warning rows reach the right edge) gives up the column's width. */
+/* The phone's topic column is showing: the top-left chrome (its warning chips reach the right edge) gives up the column's width. */
 @media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
   .wf-map-tab[data-topic-column='true'] .wf-map-chrome-tl { right: 52px; }
 }
@@ -5582,6 +5767,26 @@
   justify-content: space-between;
   gap: 4px 8px;
 }
+/* Highlights (place-highlights-plan): the parking block's shape, an icon beside each season. */
+.wf-place-highlight {
+  display: flex;
+  gap: 8px;
+}
+.wf-season-ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.wf-place-highlight .wf-season-ic {
+  margin-top: 3px;
+}
+.wf-place-known {
+  margin: 0;
+  font-size: var(--fs-row);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
 /* Holds focus after a retry. */
 .wf-place-access-slot:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -5834,7 +6039,10 @@
   display: none;
 }
 .wf-map-scored-legend {
-  right: calc(54px + var(--wf-place-w, 0px));
+  /* The toast's resting offset from the map's right edge, clear of Leaflet's zoom/home column. The place panel's pan
+     reads it from here (`utils/placePanelObstacles.js`): it is not transitioned, so it is right mid-slide too. */
+  --wf-toast-rest-right: 54px;
+  right: calc(var(--wf-toast-rest-right) + var(--wf-place-w, 0px));
   transition: right 350ms ease;
 }
 .wf-map-tab[data-place-panel="open"] .wf-map-chrome-bl {
@@ -6163,3 +6371,184 @@
   transform: rotate(180deg);
 }
 
+
+/* The Night notes (night-nav-plan.md, slice B0: plain until B3). Inside the
+   top-left group, which lets presses through, so the controls opt back in. */
+.wf-night-chrome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+.wf-night-chrome > * {
+  pointer-events: auto;
+}
+/* A served sky line: it wraps rather than truncating, so a narrow screen keeps the whole sentence. */
+.wf-night-line,
+.wf-night-note {
+  margin: 0;
+  max-width: 320px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--fs-row);
+}
+/* The Lite door sits on the map as the lines do, so it takes their surface: bare, its words are lost on the dark base. */
+.wf-night-chrome .wf-pro-upsell-trigger { background: var(--color-surface); }
+.wf-night-line .wf-tch-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.wf-night-link {
+  text-decoration: underline;
+  font: inherit;
+  color: inherit;
+}
+
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
+  .wf-night-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .wf-night-chrome .wf-pro-upsell-trigger { min-height: 44px; }
+}
+/* A short landscape frame: the chips share the toolbar's row and the lines run wide, so the map keeps its height. */
+@media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
+  @media (orientation: landscape) and (max-height: 500px) {
+    .wf-map-tab .wf-map-toolbar { display: inline-flex; vertical-align: top; margin-right: 6px; }
+    .wf-night-chrome { display: contents; }
+    .wf-night-chrome .wf-seg { display: inline-flex; vertical-align: top; }
+    .wf-night-line,
+    .wf-night-note { width: fit-content; max-width: none; margin-bottom: 4px; }
+  }
+}
+
+/* The Day | Night switch inside the window control (night-nav-plan.md, B2): two equal segments, as wide as "Night"
+   needs, whatever the night's event, so the arrows stay put. */
+.wf-sun-night { display: grid; grid-template-columns: 1fr 1fr; flex: none; }
+.wf-sun-night > .wf-seg-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+}
+.wf-sun-night-ico { width: 14px; height: 14px; flex: none; }
+/* With the switch the control takes what its slot gives, up to 708px (504 and the switch). The slot keeps its
+   504px basis, so the header wraps where it did without the switch; the title block takes the free space of a
+   shared row, and a slot with a row to itself (or a screen with room to spare) grows to the full width. */
+.wf-win-control:has(.wf-sun-night) { width: 100%; max-width: 708px; }
+.wf-map-screen-window:has(.wf-sun-night) { flex-grow: 1; max-width: 708px; }
+.wf-map-screen-head:has(.wf-sun-night) .wf-map-screen-titleblock { flex-grow: 1000; }
+@media (min-width: 1600px) {
+  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 708px; }
+}
+/* The phone: the switch leads the picker row and the pill shrinks to the time. The rest of the pill's words
+   stay in the accessibility tree; the past tag stays on screen. */
+@media (max-width: 639px), (orientation: portrait) and (max-width: 759px) {
+  .wf-map-screen-window:has(.wf-sun-night) { flex-basis: 100%; max-width: none; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control:has(.wf-sun-night) { width: 100%; max-width: none; flex-wrap: wrap; }
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill { flex: 1 1 3.75em; min-width: 0; padding-inline: 5px; }
+  /* A timed pill holds only its glyph, time and chevron: where enlarged text cannot fit them, it takes its own line. */
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill[data-time] { flex-basis: min-content; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time] :is(.wf-win-label, .wf-win-pick, .wf-win-verdict) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* A timed sunrise or sunset: the word over the time, the glyph to their left. */
+  .wf-win-kindline {
+    display: block;
+    min-width: 3.6em;
+    font-size: var(--fs-row);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    grid-template-areas: 'sun word chev' 'sun time chev';
+    place-content: center;
+    place-items: center;
+    row-gap: 0;
+  }
+  /* A past window has its tag beside the time. */
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) {
+    grid-template-columns: repeat(4, auto);
+    grid-template-areas: 'sun word word chev' 'sun time past chev';
+  }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-kindline { grid-area: word; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-sun { grid-area: sun; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-time { grid-area: time; line-height: 1.2; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-past { grid-area: past; line-height: 1.2; padding-block: 0; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-chev { grid-area: chev; }
+}
+/* A past window carries its tag as well: under 440px the glyph makes way for it. */
+@media (max-width: 439px) {
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) {
+    grid-template-columns: repeat(3, auto);
+    grid-template-areas: 'word word chev' 'time past chev';
+  }
+  .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) .wf-win-sun { display: none; }
+}
+/* The narrowest phones have no room for the glyph beside the word, and the word is the one kept; a past window there
+   gives up its chevron too. */
+@media (max-width: 374px) {
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline) {
+    grid-template-columns: repeat(2, auto);
+    grid-template-areas: 'word chev' 'time chev';
+  }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) {
+    grid-template-columns: repeat(2, auto);
+    grid-template-areas: 'word word' 'time past';
+  }
+  .wf-win-pill[data-time]:has(.wf-win-kindline) .wf-win-sun { display: none; }
+  .wf-win-pill[data-time]:has(.wf-win-kindline):has(.wf-win-past) .wf-chev { display: none; }
+}
+/* A night row in the window menu and the phone's list says its words and nothing else. */
+.wf-win-row.wf-win-row-night { display: block; min-height: 34px; font-size: var(--fs-row); }
+.wf-map-peek-wr-night { min-width: 0; text-align: left; }
+/* A 504px control shares its width with the switch: the pill keeps the day, sunrise or sunset, the time and the
+   verdict word. The rest stays in the accessibility tree. Measured against the widest content ("Wednesday sunrise"):
+   the region, scope and count fit whole from a 560px slot, the pick medallion beside them from 640px. */
+/* Never on a phone: beside an open place on a short phone the slot is content-sized, and containment would
+   collapse it. */
+@media (min-width: 760px), (min-width: 640px) and (orientation: landscape) {
+  .wf-map-screen-window:has(.wf-sun-night) { container: wf-window-slot / inline-size; }
+}
+@container wf-window-slot (max-width: 639px) {
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill .wf-win-pick {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill { padding-inline: 5px; gap: 4px; }
+}
+@container wf-window-slot (max-width: 559px) {
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill :is(.wf-win-verdict-region, .wf-win-verdict-scope, .wf-win-verdict-scope-sep, .wf-win-verdict-count, .wf-win-verdict-count-sep) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* A 320px screen keeps the picker on one row. */
+@media (max-width: 359px) {
+  .wf-sun-night > .wf-seg-btn { padding: 0 2px; gap: 3px; }
+  .wf-sun-night-ico { width: 12px; height: 12px; }
+  .wf-win-control:has(.wf-sun-night) { gap: 2px; }
+  .wf-win-control:has(.wf-sun-night) .wf-win-pill { padding-inline: 4px; gap: 3px; }
+}

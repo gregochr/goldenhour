@@ -4,25 +4,17 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
-import com.gregochr.goldenhour.entity.ForecastScoreEntity;
-import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.MarineWaveEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
-import com.gregochr.goldenhour.repository.ForecastScoreRepository;
 import com.gregochr.goldenhour.repository.MarineWaveRepository;
-import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.service.LunarPhaseService;
 import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.service.SolarService.SolarWindow;
@@ -36,15 +28,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
  * The gates and fallbacks of {@link ForecastDtoMapper}: which slots may carry a coastal sea-state, how the bulk
- * pre-loads cope with undated rows and incomplete wave samples, what happens when the solar maths fails, and which
- * bluebell conditions suppress the bluebell fields.
+ * pre-loads cope with undated rows and incomplete wave samples, and what happens when the solar maths fails.
  */
 @ExtendWith(MockitoExtension.class)
 class ForecastDtoMapperBranchesTest {
@@ -54,19 +44,14 @@ class ForecastDtoMapperBranchesTest {
     @Mock
     private SolarService solarService;
     @Mock
-    private ForecastScoreRepository forecastScoreRepository;
-    @Mock
     private MarineWaveRepository marineWaveRepository;
-    @Mock
-    private EvaluationViewService evaluationViewService;
 
     private ForecastDtoMapper mapper;
 
     @BeforeEach
     void setUp() {
         mapper = new ForecastDtoMapper(new LunarPhaseService(new LunarCalculator()), solarService,
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"),
-                forecastScoreRepository, marineWaveRepository, evaluationViewService);
+                marineWaveRepository);
     }
 
     private static LocationEntity coastal(Long id) {
@@ -105,7 +90,6 @@ class ForecastDtoMapperBranchesTest {
                 entity(coastal(7L), DATE, null),
                 entity(coastal(7L), DATE, TargetType.HOURLY),
                 entity(noTideSet, DATE, TargetType.SUNSET));
-        when(evaluationViewService.loadStabilitySkips(DATE, DATE)).thenReturn(Map.of());
 
         for (ForecastEvaluationEntity slot : slots) {
             ForecastEvaluationDto dto = mapper.toDto(slot, false);
@@ -120,7 +104,6 @@ class ForecastDtoMapperBranchesTest {
     @DisplayName("a wave sample with no height resolves to no sea-state rather than a zero-height band")
     void toDto_waveSampleWithoutHeight_hasNoSeaState() {
         LocationEntity bamburgh = coastal(7L);
-        when(evaluationViewService.loadStabilitySkips(DATE, DATE)).thenReturn(Map.of());
         when(marineWaveRepository.findByLocation_IdAndEvaluationDateAndEventType(
                 eq(7L), eq(DATE), eq(TargetType.SUNSET))).thenReturn(Optional.of(wave(bamburgh, DATE, null)));
 
@@ -133,7 +116,7 @@ class ForecastDtoMapperBranchesTest {
     // ── bulk pre-loads ───────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("toDtoList() with only undated rows queries neither the wave table nor the stability skips")
+    @DisplayName("toDtoList() with only undated rows queries no wave table")
     void toDtoList_allUndated_skipsPreloads() {
         ForecastEvaluationEntity undated = entity(coastal(7L), null, TargetType.SUNSET);
 
@@ -142,11 +125,10 @@ class ForecastDtoMapperBranchesTest {
         assertThat(dtos).hasSize(1);
         assertThat(dtos.get(0).seaState()).isNull();
         verifyNoInteractions(marineWaveRepository);
-        verify(evaluationViewService, never()).loadStabilitySkips(eq(DATE), eq(DATE));
     }
 
     @Test
-    @DisplayName("toDtoList() loads one wave and skip window spanning the earliest to the latest dated row")
+    @DisplayName("toDtoList() loads one wave window spanning the earliest to the latest dated row")
     void toDtoList_mixedDates_loadsOneSpanningWindow() {
         LocalDate early = DATE.minusDays(2);
         LocalDate late = DATE.plusDays(3);
@@ -158,13 +140,11 @@ class ForecastDtoMapperBranchesTest {
                 entity(bamburgh, early, TargetType.SUNSET),
                 entity(bamburgh, DATE.plusDays(1), TargetType.SUNSET));
         when(marineWaveRepository.findByEvaluationDateBetween(early, late)).thenReturn(List.of());
-        when(evaluationViewService.loadStabilitySkips(early, late)).thenReturn(Map.of());
 
         List<ForecastEvaluationDto> dtos = mapper.toDtoList(rows, false);
 
         assertThat(dtos).hasSize(5);
         verify(marineWaveRepository).findByEvaluationDateBetween(early, late);
-        verify(evaluationViewService).loadStabilitySkips(early, late);
     }
 
     @Test
@@ -178,7 +158,6 @@ class ForecastDtoMapperBranchesTest {
         samples.add(wave(coastal(null), DATE, 3.0));
         samples.add(wave(craster, DATE, 1.1));
         when(marineWaveRepository.findByEvaluationDateBetween(DATE, DATE)).thenReturn(samples);
-        when(evaluationViewService.loadStabilitySkips(DATE, DATE)).thenReturn(Map.of());
 
         List<ForecastEvaluationDto> dtos = mapper.toDtoList(List.of(
                 entity(bamburgh, DATE, TargetType.SUNSET), entity(craster, DATE, TargetType.SUNSET)), false);
@@ -206,7 +185,6 @@ class ForecastDtoMapperBranchesTest {
         noLat.setLocationLon(BigDecimal.valueOf(-1.7));
         ForecastEvaluationEntity noLon = entity(coastal(7L), DATE, TargetType.SUNRISE);
         noLon.setLocationLat(BigDecimal.valueOf(55.6));
-        when(evaluationViewService.loadStabilitySkips(DATE, DATE)).thenReturn(Map.of());
         when(marineWaveRepository.findByLocation_IdAndEvaluationDateAndEventType(
                 eq(7L), eq(DATE), eq(TargetType.SUNRISE))).thenReturn(Optional.empty());
 
@@ -226,7 +204,6 @@ class ForecastDtoMapperBranchesTest {
                 .build(), DATE, TargetType.SUNRISE);
         slot.setLocationLat(BigDecimal.valueOf(78.0));
         slot.setLocationLon(BigDecimal.valueOf(15.0));
-        when(evaluationViewService.loadStabilitySkips(DATE, DATE)).thenReturn(Map.of());
         when(solarService.goldenBlueWindow(78.0, 15.0, DATE, true))
                 .thenThrow(new IllegalStateException("polar day"));
 
@@ -248,7 +225,6 @@ class ForecastDtoMapperBranchesTest {
         LocalDateTime goldenEnd = LocalDateTime.of(2026, 6, 17, 21, 30);
         LocalDateTime blueStart = LocalDateTime.of(2026, 6, 17, 21, 30);
         LocalDateTime blueEnd = LocalDateTime.of(2026, 6, 17, 22, 10);
-        when(evaluationViewService.loadStabilitySkips(DATE, DATE)).thenReturn(Map.of());
         when(marineWaveRepository.findByLocation_IdAndEvaluationDateAndEventType(
                 eq(7L), eq(DATE), eq(TargetType.SUNSET))).thenReturn(Optional.empty());
         when(solarService.goldenBlueWindow(55.6, -1.7, DATE, false))
@@ -328,100 +304,5 @@ class ForecastDtoMapperBranchesTest {
         assertThat(dto.solarEventTime()).isNull();
         assertThat(dto.azimuthDeg()).isNull();
         assertThat(dto.locationName()).isEqualTo("Bamburgh");
-    }
-
-    // ── bluebell gating ──────────────────────────────────────────────────────
-
-    private static LocationEntity bluebell(Long id, BluebellExposure exposure) {
-        return LocationEntity.builder().id(id).name("Bluebell Wood").lat(54.5).lon(-3.0)
-                .locationType(Set.of(LocationType.BLUEBELL)).bluebellExposure(exposure).build();
-    }
-
-    @Test
-    @DisplayName("no bluebell lookup happens for a missing location, a non-bluebell site, a missing date or an "
-            + "out-of-season date")
-    void toDto_bluebellGate_closedForEachDisqualifier() {
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        LocationEntity noTypes = LocationEntity.builder().id(9L).name("Plain").lat(54.5).lon(-3.0).build();
-        LocationEntity notBluebell = LocationEntity.builder().id(9L).name("Other").lat(54.5).lon(-3.0)
-                .locationType(Set.of(LocationType.LANDSCAPE)).build();
-        List<ForecastEvaluationEntity> rows = List.of(
-                entity(null, inSeason, TargetType.SUNRISE),
-                entity(noTypes, inSeason, TargetType.SUNRISE),
-                entity(notBluebell, inSeason, TargetType.SUNRISE),
-                entity(bluebell(9L, BluebellExposure.WOODLAND), null, TargetType.SUNRISE),
-                entity(bluebell(9L, BluebellExposure.WOODLAND), DATE, TargetType.SUNRISE));
-        when(evaluationViewService.loadStabilitySkips(inSeason, inSeason)).thenReturn(Map.of());
-        when(evaluationViewService.loadStabilitySkips(DATE, DATE)).thenReturn(Map.of());
-
-        for (ForecastEvaluationEntity row : rows) {
-            ForecastEvaluationDto dto = mapper.toDto(row, false);
-            assertThat(dto.bluebellScore()).isNull();
-            assertThat(dto.bluebellExposure()).isNull();
-        }
-
-        verifyNoInteractions(forecastScoreRepository);
-    }
-
-    @Test
-    @DisplayName("an in-season bluebell site with no id or no event type skips the score lookup but keeps its exposure")
-    void toDto_bluebellWithoutIdOrType_keepsExposureOnly() {
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        when(evaluationViewService.loadStabilitySkips(inSeason, inSeason)).thenReturn(Map.of());
-
-        ForecastEvaluationDto noId = mapper.toDto(
-                entity(bluebell(null, BluebellExposure.WOODLAND), inSeason, TargetType.SUNRISE), false);
-        ForecastEvaluationDto noType = mapper.toDto(
-                entity(bluebell(9L, BluebellExposure.WOODLAND), inSeason, null), false);
-
-        assertThat(noId.bluebellScore()).isNull();
-        assertThat(noId.bluebellExposure()).isEqualTo("WOODLAND");
-        assertThat(noType.bluebellScore()).isNull();
-        assertThat(noType.bluebellExposure()).isEqualTo("WOODLAND");
-        verifyNoInteractions(forecastScoreRepository);
-    }
-
-    @Test
-    @DisplayName("an in-season bluebell site without a recorded exposure still carries its score")
-    void toDto_bluebellWithoutExposure_keepsScore() {
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        LocationEntity wood = bluebell(9L, null);
-        ForecastScoreEntity row = new ForecastScoreEntity();
-        row.setForecastType(ForecastType.BLUEBELL);
-        row.setScore(4);
-        row.setSummary("Fresh bloom.");
-        row.setEvaluatedAt(Instant.parse("2026-04-30T18:00:00Z"));
-        when(evaluationViewService.loadStabilitySkips(inSeason, inSeason)).thenReturn(Map.of());
-        when(forecastScoreRepository.findComponent(
-                eq(ForecastType.BLUEBELL), eq(9L), eq(inSeason), eq(TargetType.SUNRISE)))
-                .thenReturn(Optional.of(row));
-
-        ForecastEvaluationDto dto = mapper.toDto(entity(wood, inSeason, TargetType.SUNRISE), false);
-
-        assertThat(dto.bluebellScore()).isEqualTo(4);
-        assertThat(dto.bluebellSummary()).isEqualTo("Fresh bloom.");
-        assertThat(dto.bluebellExposure()).isNull();
-    }
-
-    @Test
-    @DisplayName("a stability skip for a different slot does not retract this slot's bluebell score")
-    void toDto_stabilitySkipForOtherSlot_doesNotRetract() {
-        LocalDate inSeason = LocalDate.of(2026, 5, 1);
-        LocationEntity wood = bluebell(9L, BluebellExposure.WOODLAND);
-        ForecastScoreEntity row = new ForecastScoreEntity();
-        row.setForecastType(ForecastType.BLUEBELL);
-        row.setScore(3);
-        row.setSummary("Quiet.");
-        row.setEvaluatedAt(Instant.parse("2026-04-30T18:00:00Z"));
-        when(forecastScoreRepository.findComponent(
-                eq(ForecastType.BLUEBELL), eq(9L), eq(inSeason), eq(TargetType.SUNRISE)))
-                .thenReturn(Optional.of(row));
-        String otherSlot = EvaluationViewService.stabilitySkipKey("Elsewhere", inSeason, TargetType.SUNRISE);
-        when(evaluationViewService.loadStabilitySkips(inSeason, inSeason))
-                .thenReturn(Map.of(otherSlot, Instant.parse("2026-04-30T19:00:00Z")));
-
-        ForecastEvaluationDto dto = mapper.toDto(entity(wood, inSeason, TargetType.SUNRISE), false);
-
-        assertThat(dto.bluebellScore()).isEqualTo(3);
     }
 }

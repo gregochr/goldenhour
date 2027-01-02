@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { markPostcodePromptDismissed } from '../api/settingsApi.js';
+import { markInterestsDismissed, markPostcodePromptDismissed } from '../api/settingsApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
 import { persistSubRegions } from '../utils/subRegionSave.js';
 import { pickerApplies, SAVE_FAILED } from '../utils/subRegionCopy.js';
@@ -57,17 +57,13 @@ export default function useRegisterSubRegions({ setStep, suppressPostcodePrompt 
     setStep(STEPS.SUB_REGIONS);
   }
 
-  // "Skip for now" IS the reader's dismissal of the postcode prompt. Suppressed first, in memory, so
+  // "Skip for now" IS the reader's dismissal of both first-visit questions. Suppressed first, in memory, so
   // a PUT that fails cannot bring the prompt overlay back over the Welcome or the app this session
-  // (the server flag stays due and the next page load asks again — the safe direction); then the
-  // dismissal is recorded, a failure ignored, and the Welcome shows.
+  // (the server flag stays due and the next page load asks again — the safe direction); then each
+  // dismissal is recorded on its own, a failure ignored, and the Welcome shows.
   async function skipHome() {
     suppressPostcodePrompt();
-    try {
-      await markPostcodePromptDismissed();
-    } catch {
-      // The reader is signed in and skipping; nothing here is worth stopping them for.
-    }
+    await Promise.allSettled([markPostcodePromptDismissed(), markInterestsDismissed()]);
     await continueAfterHome();
   }
 

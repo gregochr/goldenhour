@@ -23,17 +23,17 @@ final class AskWarningFixtures {
     static AskSnapshot.Warning warning(String id, String level, List<String> types, Long... locationIds) {
         return new AskSnapshot.Warning(id, "2.0", level, types, FROM, TO, "Snow, heavy at times",
                 List.of("Snow showers will bring accumulations of 5 to 10 cm.", "Travel disruption is likely."),
-                false, Set.of(locationIds));
+                false, Set.of(locationIds), ATTRIBUTION);
     }
 
     /** The warnings in force: enabled and fresh. */
     static AskSnapshot.Warnings served(AskSnapshot.Warning... warnings) {
-        return new AskSnapshot.Warnings(true, false, List.of(warnings), URL, ATTRIBUTION);
+        return new AskSnapshot.Warnings(true, false, List.of(warnings), URL);
     }
 
     /** The warnings in force when the feed may be out of date. */
     static AskSnapshot.Warnings servedStale(AskSnapshot.Warning... warnings) {
-        return new AskSnapshot.Warnings(true, true, List.of(warnings), URL, ATTRIBUTION);
+        return new AskSnapshot.Warnings(true, true, List.of(warnings), URL);
     }
 
     /** Two regions: Coast (Whitby 1, Staithes 2) and Dales (Hawes 3), one sunset window today. */

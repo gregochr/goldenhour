@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
 import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import GuideLink from '../guide/GuideLink.jsx';
-import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import { WindowRow } from './WindowControlParts.jsx';
 import { topicSlotCount } from './windowControlModel.js';
 import { dayHeadingClass, dayHeadingName } from './windowControlModel.js';
@@ -9,7 +8,7 @@ import DayName from '../shared/DayName.jsx';
 import { dayName } from '../../utils/dayNames.js';
 import {
   EarlierHeadPropTypes, ScopeNotePropTypes, EarlierDaysPropTypes, LaterDaysPropTypes, MoreRowPropTypes,
-  AuroraDoorFooterPropTypes, WindowMenuPropTypes
+  WindowMenuPropTypes
 } from './windowControlPropTypes.js';
 
 /**
@@ -97,8 +96,6 @@ function EarlierDays({ earlierGroups, rowProps, ratedCounts }) {
           ratedCount={ratedCounts?.get(row.id) ?? null}
           shaped={rowProps.shaped}
           verdict={rowProps.verdicts?.get(row.id) ?? null}
-          auroraAlertNight={rowProps.auroraAlertNight}
-          auroraAlertLevel={rowProps.auroraAlertLevel}
         />
       ))}
     </div>
@@ -127,8 +124,8 @@ function LaterDays({ earlierGroups, laterGroups, rowProps }) {
           onSelect={() => rowProps.selectRow(row)}
           shaped={rowProps.shaped}
           verdict={rowProps.verdicts?.get(row.id) ?? null}
-          auroraAlertNight={rowProps.auroraAlertNight}
-          auroraAlertLevel={rowProps.auroraAlertLevel}
+          showerName={rowProps.showerNames?.get(row.date) ?? null}
+          todayStr={rowProps.todayStr}
         />
       ))}
     </div>
@@ -176,29 +173,6 @@ function MoreRow({ onOpenWindowPanel, setOpen, pillRef }) {
 
 MoreRow.propTypes = MoreRowPropTypes;
 
-/**
- * The Lite aurora door (docs/engineering/aurora-pro-door-plan.md §2.2): a footer AFTER the listbox and
- * the drilldown row, never inside the listbox (its children must be options), and not an
- * event: it is no row, so no stepper, count or selection ever reaches it.
- */
-function AuroraDoorFooter({ auroraDoor, pillRef }) {
-  return (
-    <div data-testid="wf-win-aurora-door" className="wf-win-aurora-door">
-      <ProUpsellDoor
-        label={auroraDoor.label}
-        heading={AURORA_UPSELL_HEADING}
-        body={AURORA_UPSELL_BODY}
-        testIdPrefix="wf-aurora-upsell"
-        className="wf-pro-upsell-door--inline"
-        unmountFocusRef={pillRef}
-        guide={{ section: 'auroraMap' }}
-      />
-    </div>
-  );
-}
-
-AuroraDoorFooter.propTypes = AuroraDoorFooterPropTypes;
-
 /** The scrolling body, or (on a phone, which keeps its one scroll box) no wrapper at all. */
 function Body({ split, children }) {
   return split ? <div data-testid="wf-win-menu-body" className="wf-win-menu-body">{children}</div> : children;
@@ -209,9 +183,9 @@ Body.propTypes = { split: PropTypes.bool.isRequired, children: PropTypes.node.is
 /**
  * The open dropdown, a head over a body. The HEAD is the pull-down block (the window's light and "Tide this window"):
  * it never scrolls, so it is in view whichever window is active. The BODY (`.wf-win-menu-body`, the one scroll box)
- * holds the EARLIER header and Load row, the scope note, the LISTBOX, the drilldown row, the Lite aurora door and the
+ * holds the EARLIER header and Load row, the scope note, the LISTBOX, the drilldown row and the
  * guide link; `useMenuScroll` scrolls it to the active row. The DOM order is the reading order: pull-down, earlier head,
- * scope note, listbox, drilldown row, door, guide.
+ * scope note, listbox, drilldown row, guide.
  *
  * <p>⚠️ **Where the frame leaves too little room for the head and about three rows** the outer box takes the scroll and
  * the body does not (`data-fit="short"`, `menuFitMode`), so the two never scroll at once. The outer box keeps the id,
@@ -219,7 +193,7 @@ Body.propTypes = { split: PropTypes.bool.isRequired, children: PropTypes.node.is
  * dropdown is the one scroll box it always was, with no head, body or fit.
  */
 export default function WindowMenu({
-  menuRef, split = true, pulldown = null, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
+  menuRef, split = true, pulldown = null, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, setOpen, pillRef,
 }) {
   const { earlierGroups, laterGroups, listScope, listScopeText } = list;
   return (
@@ -227,6 +201,7 @@ export default function WindowMenu({
       ref={menuRef}
       id="wf-win-menu"
       data-testid="wf-win-menu"
+      data-map-obstacle="box"
       className={split ? 'wf-win-menu wf-win-menu-split' : 'wf-win-menu'}
     >
       {/* The pull-down block (Fell F5e): the window's light and "Tide this window". Like the EARLIER head below it sits
@@ -267,7 +242,6 @@ export default function WindowMenu({
         {onOpenWindowPanel && (
           <MoreRow onOpenWindowPanel={onOpenWindowPanel} setOpen={setOpen} pillRef={pillRef} />
         )}
-        {auroraDoor && <AuroraDoorFooter auroraDoor={auroraDoor} pillRef={pillRef} />}
         <div data-testid="wf-win-guide" className="wf-win-guide">
           <GuideLink section="mapWindow" label="How the window control works" />
         </div>

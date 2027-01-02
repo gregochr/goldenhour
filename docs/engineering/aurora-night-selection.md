@@ -380,12 +380,10 @@ pin would silently change every other date test in the suite.
 Kp block without comparing it to now, so at 02:00 the modal can read "Kp 6 expected 00:00–03:00"
 when two of those hours have gone. Cosmetic, and newly reachable for the same reason.
 
-**Open, and pre-existing:** `WeatherTriageService` reads the next `TRIAGE_LOOKAHEAD_HOURS` (6) from
-now, so from mid-afternoon the current night is still hours beyond the lookahead and "real" triage
-measures cloud outside the window it judges. This fix makes the small-hours case correct — the
-lookahead now lands inside the running window — but not the daytime one. A triage-window question,
-not a night-selection one. Note it is arithmetic rather than a tested property: that class takes no
-`Clock` and is mocked in these tests.
+**Closed (2026-12-31, `aurora-dark-hours-cloud-plan.md` Phase 1).** `WeatherTriageService` used to read
+the next 6 hours from now, so from mid-afternoon "real" triage measured cloud outside the night it judged.
+It is now given the period to judge (`TriagePeriod`) and reads no clock: a manual run's current night is
+judged from the later of now and dusk to dawn. Later nights still take the assumed 50%.
 
 **Open, and pre-existing:** the two night rules agree on four independently declared constants —
 `DURHAM_LAT`, `DURHAM_LON`, `NAUTICAL_BUFFER_MINUTES` here and their twins in `AuroraPollingJob`
@@ -397,6 +395,10 @@ not a night-selection one. Note it is arithmetic rather than a tested property: 
 > the real solar-utils calculator: every 97 minutes of a year, and a second either side of every
 > nautical dawn and dusk. Change 35 to 30 in either class now and it goes red. The constants are
 > still declared twice, and the two further latitude copies are still outside any test.
+
+> **Closed (2026-12-31).** The rule is now declared once, in `AuroraNightWindows` (nautical dusk and dawn
+> from `SolarService`), and both classes read it. The two further latitude copies, in
+> `ClaudeAuroraInterpreter` and `BriefingAuroraSummaryBuilder`, remain.
 
 ## What was done in the preceding change, and why not this
 
@@ -424,3 +426,10 @@ Two adjacent things *were* changed on 2026-08-12, and neither touches this:
 - Do not derive a night from `EvaluationTask.Aurora.date()`. Use the `TonightWindow`.
 - Do not restore a flat `civilDusk`/`civilDawn` stub in the tests. Answering per date is what makes
   night selection observable; one fixed pair for every date is what hid this defect.
+
+## Astro nights scored ahead (2026-12-31, `night-nav-plan.md` A1)
+
+`AstroConditionsRefreshJob` scores four astro nights: `max(currentNightDate(), UK today)` and the three after.
+It takes its first night from the rule above and, before nautical dawn, skips the running one (the batch forecast
+starts at 00:00 UTC, so only its post-midnight hours would be there). Each morning the fourth night has no rows
+until that day's afternoon cycle.

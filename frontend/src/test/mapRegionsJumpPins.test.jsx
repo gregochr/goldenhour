@@ -259,7 +259,9 @@ describe('RegionsJump: the chip, Escape and focus', () => {
   it('draws the phone sheet with the menu inside, no popover attributes', () => {
     mockIsMobile = true;
     draw();
-    expect(attrsOf(menu())).toEqual({ id: 'wf-jump-menu', 'data-testid': 'wf-jump-menu', class: 'wf-jump-sheet' });
+    expect(attrsOf(menu())).toEqual({
+      id: 'wf-jump-menu', 'data-testid': 'wf-jump-menu', 'data-map-obstacle': 'box', class: 'wf-jump-sheet',
+    });
     expect(screen.getByRole('dialog', { name: 'Jump to a region' })).not.toHaveAttribute('aria-modal');
   });
 
@@ -319,5 +321,13 @@ describe('RegionsJump: what a late directory, a new order and a dialog over the 
     );
     fireEvent.keyDown(rows()[0], { key: 'Escape' });
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('RegionsJump as a map obstacle', () => {
+  it('declares the desktop dropdown', () => {
+    mockIsMobile = false;
+    draw({ initialOpen: true });
+    expect(menu()).toHaveAttribute('data-map-obstacle', 'box');
   });
 });

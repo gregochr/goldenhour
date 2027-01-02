@@ -32,6 +32,7 @@ vi.mock('../api/settingsApi.js', () => ({ getReach: reply('reach'), getReachVerd
 vi.mock('../api/regionApi.js', () => ({ fetchRegions: reply('regions'), fetchRegionDriveTimes: reply('matrix') }));
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: reply('light') }));
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: reply('subRegions') }));
+vi.mock('../api/nightsApi.js', () => ({ getNights: reply('nights') }));
 
 /** Days added to a "days from today" read: one clock read landing the other side of midnight from the other. */
 let mockDaySkew = 0;
@@ -102,6 +103,7 @@ beforeEach(() => {
     matrix: {},
     light: null,
     subRegions: null,
+    nights: { nights: [], currentNightEndsAt: null },
   });
 });
 
@@ -235,6 +237,7 @@ describe('when the published fields are rebuilt', () => {
   it('rebuilds only the cards and what folds them on a tier tap, and the fold carries the new cards', async () => {
     answers.briefing = twoPlaces();
     await mount();
+    await settle(() => last().reachLens.selectTier('45'));
     const before = last();
     expect(spotNames()).toEqual(['Bamburgh']);
     await settle(() => last().reachLens.selectTier('150'));

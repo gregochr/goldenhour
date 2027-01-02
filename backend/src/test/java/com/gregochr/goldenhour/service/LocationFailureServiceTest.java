@@ -406,12 +406,12 @@ class LocationFailureServiceTest {
     }
 
     @Test
-    @DisplayName("one lane's bucket expiring entirely (every bluebell result errored) counts "
+    @DisplayName("one lane's bucket expiring entirely (every woodland result errored) counts "
             + "nobody, whatever the sky lane did")
     void oneLaneExpiresEntirely_countsNobody() {
         Map<Long, CyclePlaceEvidence> evidence = cycle();
         put(evidence, 1, 100, CyclePlaceEvidenceFixtures.scoredIn(Lane.SKY));
-        put(evidence, 101, 108, CyclePlaceEvidenceFixtures.failedIn(Lane.BLUEBELL));
+        put(evidence, 101, 108, CyclePlaceEvidenceFixtures.failedIn(Lane.WOODLAND));
 
         settle(evidence);
 
@@ -526,7 +526,7 @@ class LocationFailureServiceTest {
     void failureInOneLaneSuccessInAnother_gotThrough() {
         Map<Long, CyclePlaceEvidence> evidence = cycle();
         evidence.put(7L, new CyclePlaceEvidence(false, false, java.util.Set.of(Lane.SKY),
-                java.util.Set.of(Lane.BLUEBELL)));
+                java.util.Set.of(Lane.WOODLAND)));
 
         settle(evidence);
 

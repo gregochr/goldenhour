@@ -33,7 +33,7 @@ public record AuroraForecastRunResponse(
      * @param locationsScored   number of locations scored by Claude
      * @param locationsTriaged  number of locations auto-assigned 1★ due to overcast conditions
      * @param maxForecastKp     highest Kp value in the dark window
-     * @param summary           one-line result summary (e.g. "Embleton Bay ★★★★★")
+     * @param summary           one-line result summary (e.g. "Embleton Bay, Worth it (Standout)")
      */
     public record NightResult(
             LocalDate date,

@@ -256,7 +256,7 @@ class NeighbourGuardCarriedForwardTest {
 
     private static DailyBriefingResponse snapshot(BriefingDay... days) {
         return new DailyBriefingResponse(BUILT, "headline", List.of(days), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     private static List<BriefingSlot> slotsOf(DailyBriefingResponse response) {
@@ -341,7 +341,7 @@ class NeighbourGuardCarriedForwardTest {
         DailyBriefingResponse response = new DailyBriefingResponse(now, "headline", List.of(day(date,
                 TargetType.SUNSET, region("Hadrian's Wall", housesteads,
                         unrated(12L, "Hotbank Crags"), unrated(13L, "Peel Crags"), unrated(14L, "Cawfields")))),
-                null, null, false, List.of(), List.of());
+                null, null, false, List.of());
 
         DailyBriefingResponse served = dec.assembleForPlan(response, 0.5);
 

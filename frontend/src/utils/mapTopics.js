@@ -97,6 +97,9 @@ function gapOf(offset) {
   return offset.replace(/ (before|after) (sunrise|sunset)$/, ' $1');
 }
 
+/** The night events the Night view states in its own lines, never as a map chip: NLC stays a day topic. */
+const NIGHT_VIEW_TYPES = new Set(['AURORA', 'METEOR']);
+
 /** Night row kinds: the astro and aurora rows ({@code EVENT_KIND.ASTRO}/{@code AURORA}). */
 const NIGHT_ROW_KINDS = new Set(['astro', 'aur']);
 
@@ -237,41 +240,118 @@ function bigSeasChip(bigSeasDay, locationsById, palette) {
   };
 }
 
-/** One hot-topic type's chip over its served topics. */
-function topicChip(type, topics, {
+/**
+ * The topics of a chip by member type, in served order, with each member's name, served short line and places. A
+ * topic with no served family is its own chip and has one member.
+ */
+function kindsOf(topics, { roster, scopeNames, palette }) {
+  const byType = new Map();
+  for (const topic of topics) {
+    const type = String(topic.type || '').toUpperCase();
+    const group = byType.get(type);
+    if (group) group.push(topic);
+    else byType.set(type, [topic]);
+  }
+  return [...byType].map(([type, own]) => ({
+    type,
+    style: topicStyle(type, own[0].label, palette),
+    topics: own,
+    detail: own.find((t) => t.glance?.value)?.glance.value ?? null,
+    // Asked of the MEMBER type, never the family key, which the fail-open rule would read as sky-wide.
+    places: placesFor(type, own, roster, scopeNames),
+  }));
+}
+
+/**
+ * The places a family chip marks: the union of its members' places, a shared place once. Null (sky-wide) only when
+ * every member is whole-sky.
+ */
+function unionPlaces(kinds) {
+  const placed = kinds.filter((kind) => kind.places !== null);
+  return placed.length === 0 ? null : [...new Set(placed.flatMap((kind) => kind.places))];
+}
+
+/**
+ * A chip's style, places and, for a family, its extra fields: its icon, the types a door may name, and the kinds that
+ * apply at each place.
+ */
+function shapeOf(kinds, family, topics) {
+  const first = kinds[0];
+  if (!family) return { style: first.style, places: first.places, extra: {} };
+  return {
+    style: { ...first.style, name: topics[0].familyLabel ?? first.style.name },
+    places: unionPlaces(kinds),
+    extra: {
+      icon: first.type,
+      members: kinds.map((kind) => kind.type),
+      kinds: kinds.map((kind) => ({
+        type: kind.type, name: kind.style.name, detail: kind.detail, places: kind.places,
+      })),
+    },
+  };
+}
+
+/**
+ * One chip over its served topics: a topic type, or a served family (snow, mist), which is keyed and named by the
+ * family even with one member on the window, so a pressed chip stays pressed when the window has another kind of it.
+ * A family chip takes its icon and colour from its first member, as This week's lane does, and carries
+ * {@code members} (what a door may name) and {@code kinds} (what applies at each place).
+ */
+function topicChip({ type, family, topics }, {
   row, roster, scopeNames, palette, tideLight,
 }) {
-  const style = topicStyle(type, topics[0].label, palette);
-  const places = placesFor(type, topics, roster, scopeNames);
+  const kinds = kindsOf(topics, { roster, scopeNames, palette });
+  const { style, places, extra } = shapeOf(kinds, family, topics);
   const wholeSky = places === null;
   const count = places?.length ?? 0;
   const where = wholeSky ? SKY_WIDE : whereText(count, style.placeNoun);
   const detail = wholeSky ? SKY_WIDE : whereLabel(count, style.placeNoun);
   const light = tideLight && row?.kind === 'solar' && TIDE_LIGHT_TYPES.has(type)
     ? chipLight(row.tide) : null;
-  const baseLabel = detail ? `${style.name}, ${detail}` : style.name;
-  const detailTail = detail ? `, ${detail}` : '';
+  const includes = kinds.length > 1 ? `, includes ${kinds.map((kind) => kind.style.name).join(', ')}` : '';
+  const detailTail = `${detail ? `, ${detail}` : ''}${includes}`;
   return {
     type,
     name: style.name,
     colour: style.colour,
     where,
     // The visible words lead the name (WCAG 2.5.3: the name contains the label).
-    label: light ? `${style.name}, ${light.text}${detailTail}` : baseLabel,
+    label: light ? `${style.name}, ${light.text}${detailTail}` : `${style.name}${detailTail}`,
     light,
     wholeSky,
     bigSeas: false,
     topics,
     places,
+    ...extra,
   };
+}
+
+/**
+ * The row's topics in scope, one group per served family or, with no family, per type, in the served order of each
+ * group's first topic.
+ */
+function groupsOf(topics, scopeNames) {
+  const groups = new Map();
+  for (const topic of topics) {
+    if (!topic || !topicInScope(topic, scopeNames)) continue;
+    const family = topic.family ? String(topic.family).toUpperCase() : null;
+    const type = family ?? String(topic.type || '').toUpperCase();
+    // Prefixed so a family never shares a group with a type of the same name (MIST is both).
+    const id = family ? `family:${type}` : type;
+    const group = groups.get(id);
+    if (group) group.topics.push(topic);
+    else groups.set(id, { type, family, topics: [topic] });
+  }
+  return [...groups.values()];
 }
 
 /**
  * The chips for the window on screen.
  *
  * <p>Solar rows (past and filler included) read the index by the row's window key; night rows read
- * that night's NIGHT topics; both go through {@link topicInScope}. Topics of one type are one chip,
- * in served order. Big seas is prepended on every solar AND night row of a date whose big-seas line
+ * that night's NIGHT topics; both go through {@link topicInScope}. Topics of one served {@code family} (or, with no
+ * family, of one type) are one chip, in the served order of its first topic (never a client table of which types
+ * belong together). Big seas is prepended on every solar AND night row of a date whose big-seas line
  * is in its full form, so the chips agree with the line, which shows on that date's night rows too.
  *
  * @param {object} args
@@ -296,16 +376,10 @@ export function topicsOnRow({
 }) {
   const chips = [];
   if (bigSeasDay && row) chips.push(bigSeasChip(bigSeasDay, locationsById, palette));
-  const byType = new Map();
-  for (const topic of rowTopics(row, topicIndex, hotTopics)) {
-    if (!topic || !topicInScope(topic, scopeNames)) continue;
-    const type = String(topic.type || '').toUpperCase();
-    const group = byType.get(type);
-    if (group) group.push(topic);
-    else byType.set(type, [topic]);
-  }
-  for (const [type, topics] of byType) {
-    chips.push(topicChip(type, topics, {
+  const topics = rowTopics(row, topicIndex, hotTopics)
+    .filter((t) => !NIGHT_VIEW_TYPES.has(String(t?.type || '').toUpperCase()));
+  for (const group of groupsOf(topics, scopeNames)) {
+    chips.push(topicChip(group, {
       row, roster, scopeNames, palette, tideLight,
     }));
   }
@@ -400,10 +474,9 @@ export function skyWideNotice(chip, { short = false } = {}) {
   if (!chip?.wholeSky) return null;
   const served = (chip.topics ?? []).find((t) => t?.glance?.value)?.glance.value;
   if (served) return `${chip.name} · ${served}`;
-  const subject = chip.type === 'AURORA' ? `${chip.name} possible` : chip.name;
   return short
-    ? `${subject} · ${SKY_WIDE}`
-    : `${subject} · ${SKY_WIDE} — every location in range sees it or none does`;
+    ? `${chip.name} · ${SKY_WIDE}`
+    : `${chip.name} · ${SKY_WIDE} — every location in range sees it or none does`;
 }
 
 // \u2500\u2500 The four-day strip (hot-topics-by-day-plan \u00A73 M2) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500

@@ -36,7 +36,7 @@ class WoodlandUserMessageGoldenTest {
                         snowDepth, null, null, null, preceding),
                 null,
                 new ComfortData(temperature, null, null),
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private String expected(String windLine, String temperatureLine, String precipLine,

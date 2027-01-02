@@ -29,9 +29,9 @@ class AskWarningRecordsTest {
         assertThat(snapshot.withWarnings(null).warnings()).isEqualTo(AskSnapshot.Warnings.NONE);
         assertThat(withOne.find("W1")).isPresent();
         assertThat(withOne.find("nope")).isEmpty();
-        assertThat(new AskSnapshot.Warnings(true, false, null, null, null).items()).isEmpty();
+        assertThat(new AskSnapshot.Warnings(true, false, null, null).items()).isEmpty();
         AskSnapshot.Warning bare = new AskSnapshot.Warning("W1", null, null, null, null, null, null, null, false,
-                null);
+                null, null);
         assertThat(bare.types()).isEmpty();
         assertThat(bare.whatToExpect()).isEmpty();
         assertThat(bare.locationIds()).isEmpty();

@@ -27,7 +27,7 @@ final class ReviewedTypes {
         entry("DailyBriefingResponse", Set.of(
                 "allowedLocationIds", "auroraTomorrow", "auroraTonight", "bigSeas", "days", "generatedAt",
                 "headline", "hotTopics", "previousGeneratedAt", "renderedEvents",
-                "seasonalFeatures", "stale", "briefingVersion")),
+                "stale", "briefingVersion")),
         entry("BriefingDay", Set.of(
                 "date", "eventSummaries", "peak")),
         entry("BriefingEventSummary", Set.of(
@@ -136,19 +136,15 @@ final class ReviewedTypes {
         entry("HotTopic", Set.of(
                 "date", "description", "detail", "eveningWindow", "eventTime", "eventType", "expandedDetail",
                 "facts", "filterAction", "glance", "label", "liteDetail", "locationNames", "morningWindow", "note",
-                "priority", "rarityNote", "regions", "safetyNote", "surgeRun", "tideRun", "type")),
+                "priority", "rarityNote", "regions", "safetyNote", "showerName", "surgeRun", "tideRun", "type")),
         entry("ExpandedHotTopicDetail", Set.of(
-                "bluebellMetrics", "regionGroups", "tideMetrics")),
+                "regionGroups", "tideMetrics")),
         entry("ExpandedHotTopicDetail$RegionGroup", Set.of(
-                "glossDetail", "glossHeadline", "locations", "regionName", "verdict")),
+                "locations", "regionName", "verdict")),
         entry("ExpandedHotTopicDetail$LocationEntry", Set.of(
-                "badge", "bluebellLocationMetrics", "locationName", "locationType", "tideLocationMetrics")),
-        entry("ExpandedHotTopicDetail$BluebellLocationMetrics", Set.of(
-                "exposure", "score", "summary")),
+                "locationName", "locationType", "tideLocationMetrics")),
         entry("ExpandedHotTopicDetail$TideLocationMetrics", Set.of(
                 "tidePreference")),
-        entry("ExpandedHotTopicDetail$BluebellMetrics", Set.of(
-                "bestScore", "qualityLabel", "scoringLocationCount")),
         entry("ExpandedHotTopicDetail$TideMetrics", Set.of(
                 "lunarPhase", "sunriseAlignedCount", "sunsetAlignedCount", "tidalClassification")),
         entry("NlcWindow", Set.of(
@@ -166,7 +162,7 @@ final class ReviewedTypes {
                 "aligned", "axisLabels", "datumNote", "highWaterTime", "locationName", "peak", "peakTime",
                 "phrase", "sunrise", "sunset", "surgeMetres", "verdict")),
         entry("GlanceLine", Set.of(
-                "badge", "value", "weather")),
+                "badge", "inFamily", "value", "weather")),
         entry("PlanRenderedEvent", Set.of(
                 "date", "targetType")),
         entry("BigSeasDay", Set.of(

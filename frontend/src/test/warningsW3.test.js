@@ -242,13 +242,13 @@ describe('text built from served values', () => {
   it('builds the card marker from the most severe warning, with a count and every name', () => {
     const marker = cardMarker([W('r', { level: 'RED', weatherTypes: ['RAIN'], updated: true }), W('y')]);
     expect(marker).toEqual({
-      text: 'Red rain',
+      text: 'Warning: rain',
       count: '+1',
       name: 'Red warning of rain, updated; Yellow warning of wind',
       level: 'RED',
     });
-    expect(cardMarker([W('y')])).toMatchObject({ text: 'Yellow wind', count: null });
-    expect(cardMarker([W('t', { weatherTypes: [] })]).text).toBe('Yellow warning');
+    expect(cardMarker([W('y')])).toMatchObject({ text: 'Warning: wind', count: null });
+    expect(cardMarker([W('t', { weatherTypes: [] })]).text).toBe('Warning');
     expect(cardMarker([])).toBeNull();
     expect(cardMarker(null)).toBeNull();
     expect(cardMarker([W('x', { level: '' })])).toBeNull();

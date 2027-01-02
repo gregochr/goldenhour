@@ -146,7 +146,8 @@ MapTidePanels.propTypes = {
 
 /**
  * MapView's desktop/tablet toolbar, top-left of the map (Fell F5f, design D7): Regions, List, Tide and Filters, in that
- * order, the first row of the top-left chrome group (the Best bet pill, warning chips and Find rows stack under it).
+ * order, then the Met Office warning chips and the hot-topic chips; the first row of the top-left chrome group (the Best
+ * bet pill and Find rows stack under it).
  * MapView keeps the `!isMobile` gate at the call site; the phone replaces this bar with the peek sheet's Layers section
  * and mounts the two hosts itself. Every popover here is a value of MapView's one `openMapMenu`.
  *
@@ -155,12 +156,13 @@ MapTidePanels.propTypes = {
  * @param {object} props.filtersPopoverProps the Filters control's props (its count is the badge)
  * @param {{offered: boolean, reason: ?string, onPress: function}} props.list the List button
  * @param {object} props.tide the Tide button and what opens from it
+ * @param {?React.ReactNode} [props.warnings] the warning chips ({@code MapWarningChips}), after Filters
  * @param {?object} [props.topics] the hot-topic chips' props ({@code MapTopicChips}); they are the toolbar's last flex
  *        item, behind a 1px divider that is the chips' own left border, so the divider never ends a line alone and
  *        there is none when the window has no topic (Fell F5j T3)
  */
 export default function MapToolbar({
-  regionsJumpProps, filtersPopoverProps, list, tide, topics = null,
+  regionsJumpProps, filtersPopoverProps, list, tide, warnings = null, topics = null,
 }) {
   const tideButtonRef = useRef(null);
   const rootRef = useRef(null);
@@ -200,6 +202,7 @@ export default function MapToolbar({
       {/* Straight after its button in DOM order, so Tab from the Tide button reaches the open strip next. */}
       <MapTidePanels tide={tide} onCloseStrip={closeStrip} />
       <FiltersPopover {...filtersPopoverProps} />
+      {warnings}
       {topics && <MapTopicChips {...topics} layout="row" />}
     </div>
   );
@@ -214,5 +217,6 @@ MapToolbar.propTypes = {
     onPress: PropTypes.func,
   }).isRequired,
   tide: TIDE_SHAPE.isRequired,
+  warnings: PropTypes.node,
   topics: PropTypes.shape({ chips: PropTypes.array }),
 };

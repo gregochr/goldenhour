@@ -32,7 +32,6 @@ public final class HotTopicInputs {
     private final Supplier<List<LocationEntity>> coastalSource;
     private final Supplier<List<LocationEntity>> enabledSource;
     private final Supplier<List<LocationEntity>> darkSkySource;
-    private final Supplier<List<LocationEntity>> bluebellSource;
     private final Predicate<LocalDate> travelDaySource;
     private final Supplier<List<SnowStateEntity>> snowSource;
 
@@ -40,7 +39,6 @@ public final class HotTopicInputs {
     private List<LocationEntity> coastal;
     private List<LocationEntity> enabled;
     private List<LocationEntity> darkSky;
-    private List<LocationEntity> bluebell;
     private List<SnowStateEntity> snowRows;
     private final Map<LocalDate, Boolean> travelDays = new HashMap<>();
 
@@ -52,17 +50,14 @@ public final class HotTopicInputs {
      * @param coastalSource    enabled coastal locations
      * @param enabledSource    enabled locations, ordered by name
      * @param darkSkySource    enabled locations with a Bortle class
-     * @param bluebellSource   enabled bluebell locations
      * @param travelDaySource  whether a date is a travel day
      */
     public HotTopicInputs(Supplier<List<SlotSignals>> slotSignalSource,
             Supplier<List<LocationEntity>> coastalSource,
             Supplier<List<LocationEntity>> enabledSource,
             Supplier<List<LocationEntity>> darkSkySource,
-            Supplier<List<LocationEntity>> bluebellSource,
             Predicate<LocalDate> travelDaySource) {
-        this(slotSignalSource, coastalSource, enabledSource, darkSkySource, bluebellSource, travelDaySource,
-                null);
+        this(slotSignalSource, coastalSource, enabledSource, darkSkySource, travelDaySource, null);
     }
 
     /**
@@ -73,7 +68,6 @@ public final class HotTopicInputs {
      * @param coastalSource    enabled coastal locations
      * @param enabledSource    enabled locations, ordered by name
      * @param darkSkySource    enabled locations with a Bortle class
-     * @param bluebellSource   enabled bluebell locations
      * @param travelDaySource  whether a date is a travel day
      * @param snowSource       the fresh {@code snow_state} rows for the pass's date range
      */
@@ -81,14 +75,12 @@ public final class HotTopicInputs {
             Supplier<List<LocationEntity>> coastalSource,
             Supplier<List<LocationEntity>> enabledSource,
             Supplier<List<LocationEntity>> darkSkySource,
-            Supplier<List<LocationEntity>> bluebellSource,
             Predicate<LocalDate> travelDaySource,
             Supplier<List<SnowStateEntity>> snowSource) {
         this.slotSignalSource = slotSignalSource;
         this.coastalSource = coastalSource;
         this.enabledSource = enabledSource;
         this.darkSkySource = darkSkySource;
-        this.bluebellSource = bluebellSource;
         this.travelDaySource = travelDaySource;
         this.snowSource = snowSource;
     }
@@ -100,7 +92,7 @@ public final class HotTopicInputs {
      * @return inputs whose other sources are absent
      */
     public static HotTopicInputs ofSlotSignals(Supplier<List<SlotSignals>> source) {
-        return new HotTopicInputs(source, null, null, null, null, null);
+        return new HotTopicInputs(source, null, null, null, null);
     }
 
     /**
@@ -110,7 +102,7 @@ public final class HotTopicInputs {
      * @return inputs whose other sources are absent
      */
     public static HotTopicInputs ofCoastal(Supplier<List<LocationEntity>> source) {
-        return new HotTopicInputs(null, source, null, null, null, null);
+        return new HotTopicInputs(null, source, null, null, null);
     }
 
     /**
@@ -120,7 +112,7 @@ public final class HotTopicInputs {
      * @return inputs whose other sources are absent
      */
     public static HotTopicInputs ofEnabled(Supplier<List<LocationEntity>> source) {
-        return new HotTopicInputs(null, null, source, null, null, null);
+        return new HotTopicInputs(null, null, source, null, null);
     }
 
     /**
@@ -130,7 +122,7 @@ public final class HotTopicInputs {
      * @return inputs whose other sources are absent
      */
     public static HotTopicInputs ofDarkSky(Supplier<List<LocationEntity>> source) {
-        return new HotTopicInputs(null, null, null, source, null, null);
+        return new HotTopicInputs(null, null, null, source, null);
     }
 
     /**
@@ -145,23 +137,21 @@ public final class HotTopicInputs {
     public static HotTopicInputs ofSnow(Supplier<List<SlotSignals>> slotSignalSource,
             Supplier<List<LocationEntity>> enabledSource,
             Supplier<List<SnowStateEntity>> snowSource) {
-        return new HotTopicInputs(slotSignalSource, null, enabledSource, null, null, null, snowSource);
+        return new HotTopicInputs(slotSignalSource, null, enabledSource, null, null, snowSource);
     }
 
     /**
-     * Inputs carrying the four rosters, for the enricher's own one-argument {@code enrich}.
+     * Inputs carrying the three rosters, for the enricher's own one-argument {@code enrich}.
      *
      * @param coastalSource  the coastal locations
      * @param enabledSource  the enabled locations
      * @param darkSkySource  the dark-sky locations
-     * @param bluebellSource the bluebell locations
      * @return inputs with no slot-signal or travel-day source
      */
     public static HotTopicInputs ofRosters(Supplier<List<LocationEntity>> coastalSource,
             Supplier<List<LocationEntity>> enabledSource,
-            Supplier<List<LocationEntity>> darkSkySource,
-            Supplier<List<LocationEntity>> bluebellSource) {
-        return new HotTopicInputs(null, coastalSource, enabledSource, darkSkySource, bluebellSource, null);
+            Supplier<List<LocationEntity>> darkSkySource) {
+        return new HotTopicInputs(null, coastalSource, enabledSource, darkSkySource, null);
     }
 
     /**
@@ -210,18 +200,6 @@ public final class HotTopicInputs {
             darkSky = List.copyOf(require(darkSkySource, "dark-sky locations").get());
         }
         return darkSky;
-    }
-
-    /**
-     * Enabled bluebell locations, read once.
-     *
-     * @return unmodifiable list
-     */
-    public List<LocationEntity> bluebellLocations() {
-        if (bluebell == null) {
-            bluebell = List.copyOf(require(bluebellSource, "bluebell locations").get());
-        }
-        return bluebell;
     }
 
     /**

@@ -21,7 +21,6 @@ export const quiet = kit.quiet;
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => kit.quiet.auroraStatus() }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => kit.quiet.auroraViewline() }));
 vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
   getAuroraLocations: vi.fn().mockResolvedValue([]),
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),

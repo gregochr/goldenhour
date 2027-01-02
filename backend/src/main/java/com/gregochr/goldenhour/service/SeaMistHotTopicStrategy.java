@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.GlanceLine;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SlotSignals;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.stereotype.Component;
 
@@ -49,9 +50,6 @@ import java.util.List;
  */
 @Component
 public class SeaMistHotTopicStrategy implements HotTopicStrategy {
-
-    /** The {@link HotTopic#type()} this strategy emits. */
-    public static final String TYPE = "SEA_MIST";
 
     /** Sites at or west of this longitude are off the North Sea coast (the Irish Sea is a different mechanism). */
     public static final double EAST_COAST_MIN_LONGITUDE = -2.5;
@@ -122,7 +120,8 @@ public class SeaMistHotTopicStrategy implements HotTopicStrategy {
         if (qualifying.isEmpty()) {
             return List.of();
         }
-        return PerDateHotTopicBuilder.perDate(qualifying, TYPE, LABEL, DETAIL, PRIORITY, DESCRIPTION,
+        return PerDateHotTopicBuilder.perDate(qualifying, TopicType.SEA_MIST.name(), LABEL, DETAIL,
+                PRIORITY, DESCRIPTION,
                 SeaMistHotTopicStrategy::enrich);
     }
 
@@ -167,7 +166,7 @@ public class SeaMistHotTopicStrategy implements HotTopicStrategy {
                 .count();
         String siteCount = sites + (sites == 1 ? " site" : " sites");
         GlanceLine glance = new GlanceLine("dawn · light mist, " + siteCount, null,
-                HotTopicGlanceDecorator.WEATHER_TYPES.contains(TYPE));
+                TopicType.SEA_MIST.isWeather(), "sea mist at dawn, " + siteCount);
         // The clock time is left to HotTopicEventEnricher, which completes a detector-stamped event.
         return topic.withEvent(TargetType.SUNRISE.name(), null)
                 .withScience(List.of(HotTopicFact.metric("sea mist", "likely at " + siteCount)), NOTE)

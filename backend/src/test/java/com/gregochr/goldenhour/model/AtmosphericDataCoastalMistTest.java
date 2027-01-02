@@ -26,7 +26,8 @@ class AtmosphericDataCoastalMistTest {
 
     private static AtmosphericData base() {
         return TestAtmosphericData.builder().inversionScore(7.0).mistScore(5.5)
-                .mistPotential(MistPotential.POSSIBLE).build().withCoastalMist(CARRIER);
+                .mistPotential(MistPotential.POSSIBLE).build().withCoastalMist(CARRIER)
+                .withLowCloudBlend(new LowCloudBlendRecord(85, 40, 30, true));
     }
 
     /** The names of the record components whose values differ between two instances. */
@@ -57,12 +58,13 @@ class AtmosphericDataCoastalMistTest {
     }
 
     @Test
-    @DisplayName("the carrier is the last record component, so every older positional constructor is untouched")
+    @DisplayName("later carriers are appended, so every older positional constructor is untouched")
     void carrierIsLast() {
         RecordComponent[] components = AtmosphericData.class.getRecordComponents();
 
-        assertThat(components[components.length - 1].getName()).isEqualTo("coastalMist");
-        assertThat(components[components.length - 2].getName()).isEqualTo("inversionV2");
+        assertThat(components[components.length - 1].getName()).isEqualTo("lowCloudBlend");
+        assertThat(components[components.length - 2].getName()).isEqualTo("coastalMist");
+        assertThat(components[components.length - 3].getName()).isEqualTo("inversionV2");
     }
 
     @Test
@@ -122,13 +124,6 @@ class AtmosphericDataCoastalMistTest {
     }
 
     @Test
-    @DisplayName("withBluebellConditionScore carries the coastal mist carrier and leaves every other field alone")
-    void withBluebellConditionScore() throws Exception {
-        assertChangesOnly(d -> d.withBluebellConditionScore(mock(BluebellConditionScore.class)),
-                "bluebellConditionScore");
-    }
-
-    @Test
     @DisplayName("withStability carries the coastal mist carrier and leaves every other field alone")
     void withStability() throws Exception {
         assertChangesOnly(d -> d.withStability(ForecastStability.SETTLED, "calm"), "stability", "stabilityReason");
@@ -162,15 +157,21 @@ class AtmosphericDataCoastalMistTest {
     }
 
     @Test
+    @DisplayName("withLowCloudBlend changes only the blend record")
+    void withLowCloudBlend() throws Exception {
+        assertChangesOnly(d -> d.withLowCloudBlend(null), "lowCloudBlend");
+    }
+
+    @Test
     @DisplayName("the constructors at today's arities (20, 22 and 23 arguments) read the carrier as absent")
     void olderConstructorsHaveNoCarrier() {
         AtmosphericData twentyThree = new AtmosphericData("x", null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE,
+                null, null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE,
                 InversionV2Result.ofProfile(null));
         AtmosphericData twentyTwo = new AtmosphericData("x", null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE);
+                null, null, null, null, null, null, null, null, null, 5.0, MistPotential.POSSIBLE);
         AtmosphericData twenty = new AtmosphericData("x", null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
 
         assertThat(twentyThree.coastalMist()).isNull();
         assertThat(twentyThree.inversionV2()).isNotNull();

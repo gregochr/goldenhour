@@ -12,6 +12,11 @@ vi.mock('../context/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
 }));
 
+vi.mock('../api/lowCloudBlendApi.js', () => ({
+  getLowCloudBlend: vi.fn(() => new Promise(() => {})),
+  setLowCloudBlend: vi.fn(),
+}));
+
 import { getAvailableModels, setActiveModel } from '../api/modelsApi';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -843,7 +848,7 @@ describe('ModelSelectionView', () => {
         "The intraday cycle covers today's sunset and tomorrow's sunrise and sunset; the evening cycle covers tomorrow's sunrise and sunset.",
       );
       expect(panel).toHaveTextContent(
-        'If every sky location is stood down by triage and no woodland or bluebell site is due, the batch has zero requests and is not submitted.',
+        'If every sky location is stood down by triage and no woodland site is due, the batch has zero requests and is not submitted.',
       );
     });
 

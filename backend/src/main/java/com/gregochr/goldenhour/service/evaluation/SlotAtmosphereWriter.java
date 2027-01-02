@@ -59,7 +59,7 @@ import java.time.LocalDate;
  * means every candidate slot whose weather the pipeline fetches through
  * {@code fetchWeatherAndTriage}, not every row in {@code locations}. A place outside the briefing
  * is never a candidate on the scheduled or region-filtered paths, so it is never recorded: a
- * WILDLIFE-only place, a BLUEBELL-only place out of season (both decided by
+ * WILDLIFE-only place (decided by
  * {@code BriefingService.isColourLocation}), an unregioned location, and a disabled one. This is deliberate, not a gap
  * to close — every topic reading these rows is shown per region, so a hide's reading would change
  * nothing a reader sees. The one wrinkle this had is closed (2026-10-02): the hand-started
@@ -67,7 +67,7 @@ import java.time.LocalDate;
  * location-type filter, so a place named there was recorded whatever its type. Both now keep only
  * sky subjects ({@code LocationEntity.hasColourTypes()}) before any fetch — the executor's
  * {@code resolveLocations} for the former, {@code ForceSubmitBatchService.enabledSkyLocations} for
- * the latter — so a hide, a wood or a bluebell wood named there never reaches
+ * the latter — so a hide or a wood named there never reaches
  * {@code fetchWeatherAndTriage} and is not recorded.
  *
  * <p><b>Why submission time, not result time.</b> The atmospheric readings (aerosol, surge,

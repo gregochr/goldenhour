@@ -638,6 +638,7 @@ describe('resolveRegionOrEventDoor', () => {
   });
 
   it('restricts the markers to one qualifying spot without fitting points', () => {
+    // A set of one is named: it is what the press asked for, unlike a bare sunrise or sunset.
     const door = resolveRegionOrEventDoor({ kind: 'event', locationNames: ['C'] }, roster, slotOf(), 'Sat');
     expect(door.focus).toStrictEqual({ names: ['C'] });
     expect(door.title).toBe('South');
@@ -651,7 +652,7 @@ describe('resolveRegionOrEventDoor', () => {
 
   it('falls back to unrated spots when nothing is rated, with no clock when the first has no time', () => {
     const bare = spot('Bare', 'North', null, { forecastsByDate: new Map() });
-    expect(resolveRegionOrEventDoor({ kind: 'event' }, [bare], slotOf(), 'Sat')).toStrictEqual({
+    expect(resolveRegionOrEventDoor({ kind: 'region', region: 'North' }, [bare], slotOf(), 'Sat')).toStrictEqual({
       title: 'North',
       subLine: 'Sat sunset',
       focus: null,
@@ -685,14 +686,12 @@ describe('normalizeHandoffObject', () => {
     })).toStrictEqual({ kind: 'further-ahead', filterAction: 'SEASCAPE', darkSky: true, label: 'Coastal', date: DATE });
   });
 
-  it('turns an event object into an event trigger with topicType and frame only when truthy', () => {
+  it('turns an event object into an event trigger with topicType only when truthy, and no frame', () => {
     expect(normalizeHandoffObject({ kind: 'event', date: DATE, eventType: 'SUNSET' }))
       .toStrictEqual({ kind: 'event', date: DATE, eventType: 'SUNSET' });
     expect(normalizeHandoffObject({
       kind: 'event', date: DATE, eventType: 'SUNSET', topicType: 'INVERSION', frame: 'home',
-    })).toStrictEqual({
-      kind: 'event', date: DATE, eventType: 'SUNSET', topicType: 'INVERSION', frame: 'home',
-    });
+    })).toStrictEqual({ kind: 'event', date: DATE, eventType: 'SUNSET', topicType: 'INVERSION' });
     expect(normalizeHandoffObject({ kind: 'event', date: DATE, eventType: 'SUNSET', topicType: '', frame: null }))
       .toStrictEqual({ kind: 'event', date: DATE, eventType: 'SUNSET' });
   });
@@ -756,8 +755,8 @@ describe('doorBase', () => {
 
 describe('doorKindFields', () => {
   it('gives aurora and astro triggers a night', () => {
-    expect(doorKindFields({ kind: 'aurora', date: DATE })).toStrictEqual({ night: { kind: 'aurora', date: DATE } });
-    expect(doorKindFields({ kind: 'astro', date: DATE })).toStrictEqual({ night: { kind: 'astro', date: DATE } });
+    expect(doorKindFields({ kind: 'aurora', date: DATE })).toStrictEqual({ night: { date: DATE, layer: 'AURORA' } });
+    expect(doorKindFields({ kind: 'astro', date: DATE })).toStrictEqual({ night: { date: DATE, layer: 'ASTRO' } });
   });
 
   it('gives a warning its filter, defaulting the region id to null', () => {

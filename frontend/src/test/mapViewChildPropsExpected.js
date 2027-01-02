@@ -1,8 +1,8 @@
 /**
  * The props `MapView` hands each child (not a test file): every path, and which paths are a new object or function on a
  * render in which nothing changed. Recorded from `MapView` before mapview-split-plan.md M24 moved the props into
- * builders. M25 moved eight of them out of the renewed lists: `briefingScores` and `seasonalFeatures` left out are now
- * one value each, so what is built from them (the rating accessor, the label spots, the hidden counts) is kept too.
+ * builders. M25 moved eight of them out of the renewed lists: `briefingScores` left out is now
+ * one value, so what is built from them (the rating accessor, the label spots, the hidden counts) is kept too.
  */
 const words = (text) => text.split(/\s+/).filter(Boolean);
 const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
@@ -13,7 +13,7 @@ const FILTERS_KEYS = words(`
   driveTimeFilter driveUnmeasured filteredCount hasHome hasUnrated heatArea isAstroMode
   isAuroraMode minStars onClearAll onOpenChange onSelectDriveTime onSelectMinStars onSelectScope
   onToggleDarkSky onToggleType onToggleUnrated open picksScope role scopeCount
-  seasonalFeatures showAdminRow showUnrated subjectChips
+  seasons showAdminRow showUnrated subjectChips
 `);
 const FILTERS_NEW = words(`
   onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType
@@ -42,9 +42,9 @@ const COUNTS = words(`
 export const ON_EVERY_WIDTH = {
   canvas: {
     names: words(`
-      askActive camera.askAnswerId camera.askInset camera.askPanelRoom camera.askPickSpots camera.askSelection
+      askActive camera.askAnswerId camera.askInset camera.askPickSpots camera.askSelection
       camera.chromeTlNonce camera.doorNonce camera.fitBoundsTarget camera.flyTarget camera.overtakenAnswerId camera.paneVisible
-      camera.panelWouldDock camera.placeCover camera.placeSelected camera.setFlyInFlight camera.stampAskMove
+      camera.placeCover camera.placeSelected camera.setFlyInFlight camera.stampAskMove
       camera.stampOwnCameraMove camera.stampViewTaken card.allowedIds card.astroConditionsByDate
       card.auroraAlertLevel card.auroraAlertNight card.auroraNightRows card.auroraScores card.backToAsk
       card.bestPick card.bigSeasSelection card.closeCallout card.date card.distanceMilesFor
@@ -56,7 +56,8 @@ export const ON_EVERY_WIDTH = {
       card.storedAuroraResults card.topicIndex card.topicMarks card.travelRanges card.viewTakenRef
       card.viewlineUpsell.mapPaneRef card.viewlineUpsell.onDismiss card.viewlineUpsell.show card.walkMinutesFor
       chrome.handleTideBounds chrome.homeCoords chrome.onOpenSettings chrome.origin chrome.resetToMyArea
-      chrome.setZoom dismiss.askMode dismiss.askMoveClockRef dismiss.askPhase dismiss.closeTideUpsell
+      chrome.setZoom dismiss.askMode dismiss.askMoveClockRef dismiss.askPhase dismiss.closeTideUpsell dismiss.closeWarning dismiss.warningShown
+      chrome.credit chrome.onCreditHeight labels.creditHeight labels.openWarningId
       dismiss.resizeNonce dismiss.setOpenMapMenu dismiss.setSelectedLocationName dismiss.sheetSection
       dismiss.tideUpsellMoveClocks dismiss.tideUpsellOpen heatBounds.bounds heatBounds.doorNonce
       heatBounds.fallbackBounds heatBounds.jumpStanding heatBounds.keepViewMark heatBounds.nonce
@@ -72,9 +73,9 @@ export const ON_EVERY_WIDTH = {
       viewline.eligible viewline.viewline zoom
     `),
     renewed: words(`
-      camera.askPanelRoom camera.askPickSpots camera.stampAskMove card.backToAsk card.closeCallout
+      camera.askPickSpots camera.stampAskMove card.backToAsk card.closeCallout
       card.pendingNightRowIds card.selectEvRow
-      card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell heatBounds.fallbackBounds
+      card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell dismiss.closeWarning heatBounds.fallbackBounds
       heatBounds.padding labels.onSelect
     `),
     unset: words(`
@@ -86,7 +87,7 @@ export const ON_EVERY_WIDTH = {
       card.slotIndex card.stackNode chrome.onOpenSettings chrome.origin dismiss.resizeNonce
       dismiss.sheetSection heatBounds.doorNonce heatLayer.astroConfidence heatLayer.auroraConfidence
       heatLayer.outsideGround labels.onSelectAskPick labels.openMapMenu labels.plannedNames labels.regionPicks labels.selectedName
-      labels.warnCovered selection.loc selection.sunriseAzimuth selection.sunsetAzimuth viewline.viewline
+      labels.warnCovered labels.openWarningId selection.loc selection.sunriseAzimuth selection.sunsetAzimuth viewline.viewline
     `),
   },
   status: {
@@ -133,7 +134,7 @@ export const ON_EVERY_WIDTH = {
       ...words(`
       chromeBlRef heatOffered isMobile legend.countsProps.activeMapEvent legend.countsProps.bigSeasCount
       legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.eventType legend.groundKey
-      legend.handoverFraction legend.hasHome legend.onOpenChange legend.onToggleRings legend.open legend.picks
+      legend.handoverFraction legend.hasHome legend.nightSurface legend.onOpenChange legend.onToggleRings legend.open legend.picks
       legend.reachMeasured legend.ringsEnabled legend.seasKey legend.ruledOutPainted legend.unscoredLineShown
       legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored legend.words mapPaneRef topicSky
       viewlineUpsell.onDismiss viewlineUpsell.show
@@ -186,24 +187,24 @@ export const ON_DESKTOP_ONLY = {
   topLeft: {
     names: words(`
       bestBet.onToggle bestBet.open bestBet.pick chromeTlRef find.area find.note find.onClearArea
-      find.onDismissNote lens olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      find.onDismissNote lens nightChrome olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
       pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
       pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
       pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
-      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onPickPlaces
+      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onClose warnings.onPickPlaces
       warnings.onToggle warnings.onToggleLens warnings.openId warnings.openPlaceId warnings.scoreIndex
-      warnings.slotIndex windowControl.activeIndex windowControl.auroraAlertLevel
-      windowControl.auroraAlertNight windowControl.auroraDoor windowControl.betterNext windowControl.events
+      warnings.slotIndex windowControl.activeIndex
+      windowControl.betterNext windowControl.events windowControl.nightNav.activeIndex windowControl.nightNav.activeRow windowControl.nightNav.allRows windowControl.nightNav.layer windowControl.nightNav.mode windowControl.nightNav.modeRows windowControl.nightNav.nightEmpty windowControl.nightNav.nightOffered windowControl.nightNav.nights windowControl.nightNav.retry windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky windowControl.nightNav.status
       windowControl.onLoadOlderDay windowControl.onOpenChange windowControl.onOpenWindowPanel
       windowControl.onSelect windowControl.open windowControl.pillOverride windowControl.pillRef
       windowControl.ratedCounts windowControl.registerStep windowControl.scopeIsArea windowControl.shaped
       windowControl.thinCounts windowControl.todayStr windowControl.verdicts windowSlot
     `),
     renewed: words(`
-      bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
-      pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.onPickPlaces
+      bestBet.onToggle find.onClearArea find.onDismissNote nightChrome pulldown.bigSeas.onSelectEv
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.onClose warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
-      windowControl.onOpenWindowPanel windowControl.onSelect windowControl.registerStep
+      windowControl.onOpenWindowPanel windowControl.onSelect windowControl.registerStep windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky
     `),
     unset: words(`
       warnings.openPlaceId windowSlot
@@ -211,8 +212,8 @@ export const ON_DESKTOP_ONLY = {
     nulls: words(`
       bestBet.pick find.area find.note lens olderDay.emptyLabel olderDay.label olderDay.loadingLabel
       pulldown.light pulldown.origin pulldown.tideDetail warnings.lensWarningId warnings.openId
-      warnings.scoreIndex warnings.slotIndex windowControl.auroraAlertLevel windowControl.auroraDoor
-      windowControl.betterNext windowControl.pillOverride windowControl.ratedCounts
+      warnings.scoreIndex warnings.slotIndex
+      windowControl.betterNext windowControl.nightNav.layer windowControl.pillOverride windowControl.ratedCounts
     `),
   },
   toolbar: {
@@ -223,7 +224,7 @@ export const ON_DESKTOP_ONLY = {
       tide.upsell.onFocusAway tide.upsell.onOpen tide.upsell.onTeaserGone tide.upsell.open
       tide.upsell.openerRef tide.upsell.rootRef topics.chips topics.doorDisabled topics.doorPopup
       topics.fallbackFocus topics.lockedTopicTypes topics.onToggle topics.selectedTypes topics.upsellId
-      topics.upsellOpen
+      topics.upsellOpen warnings
     `),
       ...under('filtersPopoverProps.', FILTERS_KEYS),
       ...under('regionsJumpProps.', REGIONS_KEYS),
@@ -232,7 +233,7 @@ export const ON_DESKTOP_ONLY = {
     renewed: [
       ...words(`
       list.onPress tide.onClose tide.onSelectEv tide.onToggle tide.upsell.onClose tide.upsell.onFocusAway
-      tide.upsell.onOpen tide.upsell.onTeaserGone topics.fallbackFocus topics.onToggle
+      tide.upsell.onOpen tide.upsell.onTeaserGone topics.fallbackFocus topics.onToggle warnings
     `),
       ...under('filtersPopoverProps.', FILTERS_NEW),
       ...under('regionsJumpProps.', REGIONS_NEW),
@@ -266,14 +267,14 @@ export const ON_A_PHONE_ONLY = {
   topLeft: {
     names: words(`
       bestBet.onToggle bestBet.open bestBet.pick chromeTlRef find.area find.note find.onClearArea
-      find.onDismissNote lens olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      find.onDismissNote lens nightChrome olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
       pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
       pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
       pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
-      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onPickPlaces
+      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onClose warnings.onPickPlaces
       warnings.onToggle warnings.onToggleLens warnings.openId warnings.openPlaceId warnings.scoreIndex
-      warnings.slotIndex windowControl.activeIndex windowControl.auroraAlertLevel
-      windowControl.auroraAlertNight windowControl.auroraDoor windowControl.betterNext windowControl.events
+      warnings.slotIndex windowControl.activeIndex
+      windowControl.betterNext windowControl.events windowControl.nightNav.activeIndex windowControl.nightNav.activeRow windowControl.nightNav.allRows windowControl.nightNav.layer windowControl.nightNav.mode windowControl.nightNav.modeRows windowControl.nightNav.nightEmpty windowControl.nightNav.nightOffered windowControl.nightNav.nights windowControl.nightNav.retry windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky windowControl.nightNav.status
       windowControl.onLoadOlderDay windowControl.onOpenChange windowControl.onOpenWindowPanel
       windowControl.onSelect windowControl.open windowControl.pillOverride.controlsId
       windowControl.pillOverride.expanded windowControl.pillOverride.onPress windowControl.pillRef
@@ -281,11 +282,11 @@ export const ON_A_PHONE_ONLY = {
       windowControl.thinCounts windowControl.todayStr windowControl.verdicts windowSlot
     `),
     renewed: words(`
-      bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
-      pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.onPickPlaces
+      bestBet.onToggle find.onClearArea find.onDismissNote nightChrome pulldown.bigSeas.onSelectEv
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.onClose warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.pillOverride.onPress
-      windowControl.registerStep
+      windowControl.registerStep windowControl.nightNav.setLayer windowControl.nightNav.setMode windowControl.nightNav.showDarkSky
     `),
     unset: words(`
       warnings.openPlaceId windowSlot
@@ -293,8 +294,8 @@ export const ON_A_PHONE_ONLY = {
     nulls: words(`
       bestBet.pick find.area find.note lens olderDay.emptyLabel olderDay.label olderDay.loadingLabel
       pulldown.light pulldown.origin pulldown.tideDetail toolbar warnings.lensWarningId warnings.openId
-      warnings.scoreIndex warnings.slotIndex windowControl.auroraAlertLevel windowControl.auroraDoor
-      windowControl.betterNext windowControl.ratedCounts
+      warnings.scoreIndex warnings.slotIndex
+      windowControl.betterNext windowControl.nightNav.layer windowControl.ratedCounts
     `),
   },
   phonePeek: {
@@ -306,12 +307,12 @@ export const ON_A_PHONE_ONLY = {
       layers.unscoredLineText layers.windowUnscored layers.words onPeekPress openMapMenu refs.askButtonRef refs.askDoorRef
       refs.layersPeekBtnRef refs.mapPaneRef refs.tidePeekBtnRef refs.windowsPeekBtnRef section setOpenMapMenu
       tide.locked tide.mode tide.onButtonBlur tide.onButtonFocus tide.onModePress tide.onPulseEnd
-      tide.onSelectEv tide.pulse tide.shown tide.sunriseTime tide.sunsetTime windows.auroraAlertLevel
-      windows.auroraAlertNight windows.auroraDoor windows.canLoadOlder windows.emptyOlderDayLabel
+      tide.onSelectEv tide.pulse tide.shown tide.sunriseTime tide.sunsetTime
+      windows.canLoadOlder windows.emptyOlderDayLabel windows.inNight
       windows.listSpotCount windows.nextTwo windows.noSolarEvent windows.olderDayLabel
       windows.olderDayLoadingLabel windows.onLoadOlder windows.onOpenDrilldown windows.onOpenList
       windows.onPressList windows.onSelect windows.otherRow windows.otherVerdict windows.ratedCounts
-      windows.rows windows.selectedCard windows.shaped windows.verdicts
+      windows.rows windows.selectedCard windows.verdicts
     `),
       ...under('hosts.filtersPopoverProps.', FILTERS_KEYS),
       ...under('hosts.regionsJumpProps.', REGIONS_KEYS),
@@ -334,7 +335,7 @@ export const ON_A_PHONE_ONLY = {
       ask.onOpenSettings ask.seenError hosts.filtersPopoverProps.doorLens hosts.filtersPopoverProps.picksScope
       hosts.regionsJumpProps.activeFavourite hosts.regionsJumpProps.activeRegion layers.legendPicks
       openMapMenu section tide.model.dominantWant tide.model.representative tide.sunriseTime tide.sunsetTime
-      windows.auroraAlertLevel windows.auroraDoor windows.emptyOlderDayLabel windows.olderDayLabel
+      windows.emptyOlderDayLabel windows.olderDayLabel
       windows.olderDayLoadingLabel windows.otherVerdict windows.ratedCounts
     `),
   },
@@ -361,15 +362,16 @@ export const SHARED_VALUES = [
   `bottomLeft:legend.countsProps.activeMapEvent.badges canvas:selection.activeMapEvent.badges
     drilldown:activeMapEvent.badges legendCounts:activeMapEvent.badges phonePeek:activeEvent.badges
     status:status.activeMapEvent.badges toolbar:tide.activeRow.badges topLeft:pulldown.bigSeas.evRow.badges
-    topLeft:warnings.event.badges`,
+    topLeft:warnings.event.badges topLeft:windowControl.nightNav.activeRow.badges`,
   'bottomLeft:mapPaneRef canvas:card.viewlineUpsell.mapPaneRef phonePeek:refs.mapPaneRef',
   'canvas:camera.stampOwnCameraMove canvas:card.stampOwnCameraMove',
   'canvas:card.backToAsk status:doors.onBack',
   'canvas:card.getRatingForLocation status:status.getRatingForLocation',
-  'canvas:card.mapEvents phonePeek:windows.rows topLeft:pulldown.bigSeas.events topLeft:windowControl.events',
+  'canvas:card.mapEvents topLeft:pulldown.bigSeas.events topLeft:windowControl.nightNav.allRows',
   `canvas:card.selectEvRow phonePeek:tide.onSelectEv phonePeek:windows.onSelect toolbar:tide.onSelectEv
     topLeft:windowControl.onSelect`,
   'canvas:dismiss.closeTideUpsell toolbar:tide.upsell.onClose',
+  'canvas:dismiss.closeWarning topLeft:warnings.onClose',
   'canvas:dismiss.setOpenMapMenu phonePeek:setOpenMapMenu',
   'canvas:dismiss.setSelectedLocationName phonePeek:ask.setSelectedLocationName',
   'canvas:dismiss.tideUpsellMoveClocks canvas:heatBounds.ownMoveUntil',
@@ -382,6 +384,8 @@ export const SHARED_VALUES = [
   'drilldown:region.winPillRef topLeft:windowControl.pillRef',
   'drilldown:window.verdicts phonePeek:windows.verdicts topLeft:windowControl.verdicts',
   'phonePeek:windows.onOpenDrilldown topLeft:windowControl.onOpenWindowPanel',
+  // The window control and the phone sheet move over the mode's own rows, not the all-rows list above.
+  'phonePeek:windows.rows topLeft:windowControl.events topLeft:windowControl.nightNav.modeRows',
   'toolbar:topics.chips topicRow:chips',
   'toolbar:topics.fallbackFocus topicRow:fallbackFocus',
   'toolbar:topics.lockedTopicTypes topicRow:lockedTopicTypes',

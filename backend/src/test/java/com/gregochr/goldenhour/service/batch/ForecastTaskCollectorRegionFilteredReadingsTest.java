@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.batch;
 
+import com.gregochr.goldenhour.service.LowCloudBlendStep;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
@@ -15,7 +16,6 @@ import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TriageResult;
 import com.gregochr.goldenhour.model.TriageRule;
 import com.gregochr.goldenhour.model.Verdict;
@@ -48,12 +48,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.off;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -109,9 +109,6 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
     @Mock private SlotAtmosphereWriter slotAtmosphereWriter;
     @Mock private TideExtremeSnapshot tideSnapshot;
 
-    private static final SeasonalWindow BLUEBELL_SEASON =
-            new SeasonalWindow(MonthDay.of(4, 10), MonthDay.of(5, 20), "BLUEBELL");
-
     private ForecastTaskCollector collector;
     private AtmosphericData sharedWeatherData;
 
@@ -154,7 +151,7 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
                 TargetType.SUNRISE, List.of(region), List.of());
         BriefingDay day = new BriefingDay(date, List.of(eventSummary));
         return new DailyBriefingResponse(null, null, List.of(day), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     @BeforeEach
@@ -162,14 +159,15 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
         ForecastService realForecastService = new ForecastService(
                 solarService, openMeteoService, augmentor, forecastEvaluationRepository,
                 eventPublisher, weatherTriageEvaluator, slotAtmosphereWriter, CLOCK,
-                new com.gregochr.goldenhour.config.AppBuild("v2.28.0"));
+                new com.gregochr.goldenhour.config.AppBuild("v2.28.0"),
+                new LowCloudBlendStep(off(), new WeatherTriageEvaluator()));
 
         collector = new ForecastTaskCollector(
                 locationService, briefingService, briefingEvaluationService,
                 org.mockito.Mockito.mock(com.gregochr.goldenhour.service.EvaluationViewService.class),
                 realForecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
-                travelDayService, 0.5, 0, CLOCK, BLUEBELL_SEASON,
+                travelDayService, 0.5, 0, CLOCK,
                 new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
@@ -200,8 +198,6 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
         lenient().when(augmentor.augmentWithStormSurge(any(), any(), any(), any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithInversionScore(any(), any(), anyBoolean()))
-                .thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(augmentor.augmentWithBluebellConditions(any(), any(), any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithValleyMist(any(), anyBoolean()))
                 .thenAnswer(inv -> inv.getArgument(0));

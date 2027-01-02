@@ -207,7 +207,8 @@ function topicWindow(type, cards, hotTopics, span) {
  * @param {object} entry the matched served entry
  * @param {{type: string}} watch the parsed stored watch (its type decides the rule, not the host entry's)
  * @returns {{state: 'window', card: object, tideOnLight: boolean}|{state: 'static'}|null} the window to open; a lane
- *          that opens nothing (a meteor peak has no window of its own); or null for no lane (stays a row in Further ahead): the entry is not in the forecast yet, or a served field the choice needs is missing
+ *          that opens nothing (a meteor peak has no window of its own); or null for no lane:
+ *          the entry is not in the forecast yet, or a served field the choice needs is missing
  */
 function planFor(entry, watch, windows, hotTopics) {
   const tide = TIDE_FAMILY.includes(watch.type);
@@ -225,8 +226,9 @@ function planFor(entry, watch, windows, hotTopics) {
 
 /**
  * The lanes for the reader's watched dates once their entries reach the forecast (screen-spec.md D2). A watch whose
- * entry is not in the served feed, whose dates have passed, or whose plan finds no window yields nothing (it stays a row in Further ahead
- * (marked), or is "no longer listed"). Earliest day first, one lane per entry.
+ * entry is not in the served feed, whose dates have passed, or whose plan finds no window yields nothing. Every served
+ * entry has its row in Further ahead (marked when watched) whether or not it gets a lane; a key that matches none is
+ * "no longer listed". Earliest day first, one lane per entry.
  *
  * <p>This is the licensed "watched lane's plan" derivation (architecture-decisions.md, "Backend-heavy"): a join over
  * served fields only. Every field read is served: the entry's {@code id}, {@code type}, {@code title},
@@ -245,7 +247,7 @@ function planFor(entry, watch, windows, hotTopics) {
  * @param {?Array<object>} args.hotTopics the served {@code briefing.hotTopics}
  * @param {string} args.todayStr the reader's UK today
  * @returns {Array<{key: string, entryId: string, date: string, kind: 'window'|'static', title: string,
- *   name: string, plan: ?{event: string, best: ?{id: number, name: string, rating: number}, tideOnLight: boolean},
+ *   name: string, plan: ?{event: string, best: ?{id: number, name: string}, tideOnLight: boolean},
  *   window: ?{date: string, eventType: string}, bestSpot: ?{id: number, name: string}}>}
  */
 export function buildWatchedLanes({ dates, entries, windows, hotTopics, todayStr }) {
@@ -273,7 +275,7 @@ export function buildWatchedLanes({ dates, entries, windows, hotTopics, todayStr
       plan: {
         dow: card.dow,
         event: card.time ? `${event} ${card.time}` : event,
-        best: best ? { id: best.locationId, name: best.locationName, rating: best.rating } : null,
+        best: best ? { id: best.locationId, name: best.locationName } : null,
         tideOnLight: plan.tideOnLight,
       },
       window: { date: card.date, eventType: card.targetType },
@@ -307,7 +309,7 @@ function resolveWatches({ dates, entries, windows, hotTopics, todayStr }) {
 /**
  * The watched entries inside their dates that have NO plan window (a tide with no window on the light, a topic the
  * served topics do not name). A topic lane that carries such an entry is decorated with the mark only, so the date still
- * shows; an entry no lane carries stays a marked row in Further ahead.
+ * shows.
  *
  * @param {object} args the same arguments as {@link buildWatchedLanes}
  * @returns {Array<{key: string, entryId: string}>}
@@ -318,7 +320,7 @@ export function watchedWithoutPlan(args) {
 
 /**
  * The watches the served feed no longer names (the key matches no entry in the SERVED {@code entries}, which is a
- * different set from the listed one: an entry This week draws as a lane is served and listed nowhere). They stay in
+ * different question from whether the entry has a lane in This week). They stay in
  * Further ahead as a muted row in their date's month so they can be taken away. A watch whose date has passed is not shown (the row is kept).
  *
  * @param {object} args
@@ -346,8 +348,9 @@ export function unlistedWatches({ dates, entries, todayStr }) {
 }
 
 /**
- * How many of the reader's watched dates are not yet past: the figure beside the "Further ahead" jump. An entry still
- * running counts; an unmatched watch counts by its own start date; two stored keys that are one entry (a tide drift)
+ * How many of the reader's watched dates are still to come: the figure beside the "Further ahead" jump. An entry the
+ * feed still serves counts whatever its date, as its row is marked (a meteor shower dated yesterday is listed until its
+ * best hours end); an unmatched watch counts by its own start date; two stored keys that are one entry (a tide drift)
  * count once.
  *
  * @param {object} args
@@ -362,9 +365,8 @@ export function watchedStillToCome({ dates, entries, todayStr }) {
     const watch = parseWatchKey(key);
     if (!watch) continue;
     const entry = matchWatchToEntry(key, entries);
-    // A matched entry whose span is unknown still counts: it is shown, so it is counted.
-    const last = entry ? spanOf(entry, TIDE_FAMILY.includes(watch.type))?.last : watch.date;
-    if (last == null || last >= todayStr) counted.add(entry ? entry.id : key);
+    if (entry) counted.add(entry.id);
+    else if (watch.date >= todayStr) counted.add(key);
   }
   return counted.size;
 }

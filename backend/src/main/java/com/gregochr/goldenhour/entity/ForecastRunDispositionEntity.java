@@ -92,7 +92,8 @@ public class ForecastRunDispositionEntity {
     private String detail;
 
     /**
-     * Low cloud (percent) at the solar-horizon point (113 km) that triage read for this candidate, or
+     * Low cloud (percent) at the solar-horizon point (113 km) that triage read for this candidate (the
+     * blend's for a rescued one), or
      * {@code null} when triage did not run, the place had no directional-cloud sample, or the row
      * predates V236. Insert-only, like every column here.
      */
@@ -112,6 +113,35 @@ public class ForecastRunDispositionEntity {
      */
     @Column(name = "low_cloud")
     private Integer lowCloud;
+
+    /**
+     * Today's solar-horizon low cloud (percent) (V259), or {@code null} when the blend was not
+     * recorded. For a rescued candidate {@code solarLowCloud} holds the blend, so this is where today's
+     * number survives. Never served.
+     */
+    @Column(name = "met_solar_low_cloud")
+    private Integer metSolarLowCloud;
+
+    /**
+     * The blended solar-cone low cloud (percent) for this candidate (V258), or {@code null} when the
+     * blend was not recorded. Never served.
+     */
+    @Column(name = "blend_solar_low_cloud")
+    private Integer blendSolarLowCloud;
+
+    /**
+     * Whether the blend would have rescued the candidate (V258), or {@code null} when there was no
+     * blend or the candidate was two or three days ahead. Never served.
+     */
+    @Column(name = "blend_rescue")
+    private Boolean blendRescue;
+
+    /**
+     * Whether the candidate's sun-side low cloud was the blend's (V261), or {@code null} when the blend
+     * was not recorded. Never served.
+     */
+    @Column(name = "blend_used")
+    private Boolean blendUsed;
 
     /** Set by the DB default at insert time. */
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)

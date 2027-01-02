@@ -105,8 +105,7 @@ class ForecastTaskCollectorForceEvalTest {
                 forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService, 0.5, cap,
-                CLOCK,
-                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache(),
+                CLOCK, new com.gregochr.goldenhour.service.RecentForecastCache(),
                 new com.gregochr.goldenhour.service.RecentCloudCache(),
                 new com.gregochr.goldenhour.service.RecentAirQualityCache(CLOCK,
                         org.mockito.Mockito.mock(com.gregochr.goldenhour.service.AirQualityModelRuns.class)));
@@ -258,7 +257,7 @@ class ForecastTaskCollectorForceEvalTest {
                                 region("Inland Region", goSlot(inland.getName(), false)),
                                 region("Coastal Region", goSlot(coastal.getName(), true))),
                         List.of())))), null, null, false,
-                List.of(), List.of());
+                List.of());
         stubBriefing(briefing);
         when(locationService.findAllEnabled()).thenReturn(List.of(inland, coastal));
         stubTriagePass(inland, TODAY.plusDays(3), 3, false);
@@ -355,7 +354,7 @@ class ForecastTaskCollectorForceEvalTest {
         BriefingDay day = new BriefingDay(date, List.of(
                 new BriefingEventSummary(targetType, List.of(regions), List.of())));
         return new DailyBriefingResponse(null, null, List.of(day), null, null,
-                false, List.of(), List.of());
+                false, List.of());
     }
 
     private BriefingRegion region(String name, BriefingSlot... slots) {

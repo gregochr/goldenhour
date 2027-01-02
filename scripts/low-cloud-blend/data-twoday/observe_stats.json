@@ -1,0 +1,15 @@
+{
+ "against_data_cone": {
+  "equal": 9130,
+  "rows_in_both": 9130
+ },
+ "days_with_a_usable_report": 81,
+ "first": "2026-10-06",
+ "last": "2026-12-28",
+ "rows": 9240,
+ "status": {
+  "no_report": 373,
+  "ok": 8708,
+  "unusable": 159
+ }
+}

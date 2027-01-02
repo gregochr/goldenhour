@@ -17,7 +17,6 @@ const EXPECTED = {
   SNOW_FRESH: { colour: '#e0f2fe', name: 'Snow lying' },
   SNOW_POSSIBLE: { colour: '#8890C0', name: 'Snow possible' },
   CLEARANCE: { colour: '#fb923c', name: 'Clearance' },
-  BLUEBELL: { colour: '#8b5cf6', name: 'Bluebells' },
   AURORA: { colour: VIOLET, name: 'Aurora' },
   NLC: { colour: VIOLET, name: 'NLC' },
   METEOR: { colour: VIOLET, name: 'Meteors' },
@@ -25,6 +24,7 @@ const EXPECTED = {
   EQUINOX: { colour: '#fcd34d', name: 'Equinox' },
   ECLIPSE: { colour: '#CC8088', name: 'Eclipse' },
   LUNAR_ECLIPSE: { colour: '#CC8088', name: 'Lunar eclipse' },
+  DARK_SKY: { colour: VIOLET, name: 'Dark sky' },
 };
 
 describe('topicPalette tables', () => {
@@ -35,7 +35,7 @@ describe('topicPalette tables', () => {
     expect(paletteFor('dark').topicSwatch).toEqual(Object.fromEntries(Object.entries(EXPECTED).map(([k, v]) => [k, v.colour])));
   });
 
-  it('styles each of the twenty-one types in full', async () => {
+  it('styles each of the types in full', async () => {
     vi.resetModules();
     const { topicStyle: styleOf } = await import('../utils/topicPalette.js');
     const { paletteFor } = await import('../utils/palette.js');

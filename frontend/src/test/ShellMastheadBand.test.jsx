@@ -19,7 +19,7 @@ const AWAY = { id: 3, name: 'The Lake District', baseName: 'Keswick' };
 const input = () => ({
   isMobile: true, findOffered: true, openFind: fn(), searchOpen: true, healthDot: <i />, healthPill: <b />,
   askRoom: <em />, light: { sunrise: '08:29' }, awayLight: { sunrise: '08:11' }, origin: AWAY, setOrigin: fn(),
-  homePlace: 'Newcastle', lightPopOpen: true, lightShown: true, setLightPopOpen: fn(), setLensPopover: fn(),
+  homePlace: 'Newcastle', lightPopOpen: true, lightShown: true, setLightPopOpen: fn(),
   closeShellLayers: fn(), onSetPostcode: fn(), onOpenSettings: fn(), onSignOut: fn(), menuBtnRef: { current: null },
   mastMenuOpen: true, setMastMenuOpen: fn(), healthStatusLine: <s />, guideScreenPage: 'plan', toggleGuide: fn(),
   guide: { guideModal: false }, guideDockShown: true, onOpenOperations: fn(), operationsPane: <u />,
@@ -45,7 +45,7 @@ describe('ShellMastheadBand', () => {
   it('gives today\'s light both lights, the away origin and its popover', () => {
     expect(seen.light).toStrictEqual({
       ...pick(props, [
-        'light', 'awayLight', 'origin', 'homePlace', 'isMobile', 'lightPopOpen', 'lightShown', 'setLensPopover',
+        'light', 'awayLight', 'origin', 'homePlace', 'isMobile', 'lightPopOpen', 'lightShown',
         'setLightPopOpen', 'findOffered', 'openFind', 'closeShellLayers', 'onSetPostcode', 'onOpenSettings',
         'searchOpen', 'menuBtnRef',
       ]),
@@ -55,7 +55,7 @@ describe('ShellMastheadBand', () => {
 
   it('gives the menu its rows\' state and doors', () => {
     expect(seen.menu).toStrictEqual(pick(props, [
-      'isMobile', 'mastMenuOpen', 'setMastMenuOpen', 'setLensPopover', 'menuBtnRef', 'healthStatusLine',
+      'isMobile', 'mastMenuOpen', 'setMastMenuOpen', 'menuBtnRef', 'healthStatusLine',
       'closeShellLayers', 'onOpenSettings', 'onSetPostcode', 'onSignOut', 'origin', 'setOrigin', 'guideScreenPage',
       'toggleGuide', 'guide', 'guideDockShown', 'onOpenOperations', 'operationsPane',
     ]));

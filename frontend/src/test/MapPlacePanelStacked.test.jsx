@@ -59,6 +59,7 @@ function panel(props = {}) {
         event={SUNSET_EVENT}
         rating={4}
         ratingKnown
+        walkMinutes={null}
         {...props}
       />
     </AskPlaceSlotContext.Provider>
@@ -436,7 +437,7 @@ describe('the pan\'s obstacles, read from the map\'s chrome', () => {
 
   it.each([
     ['a left control', { 'data-testid': 'wf-win-control' }],
-    ['a right control', { 'data-testid': 'photocast-scored-legend' }],
+    ['a right control', { 'data-map-obstacle': 'toast', style: '--wf-toast-rest-right: 54px' }],
   ])('ignores %s that takes no room', async (_name, attrs) => {
     currentMap.point = { x: 300, y: 300 };
     addControl(attrs, rectOf(300, 300, 0, 0));
@@ -448,7 +449,8 @@ describe('the pan\'s obstacles, read from the map\'s chrome', () => {
   });
 
   it.each([
-    ['the scored toast', { 'data-testid': 'photocast-scored-legend' }, 54],
+    ['the scored toast', { 'data-map-obstacle': 'toast', style: '--wf-toast-rest-right: 54px' }, 54],
+    ['the faded scored toast', { 'data-map-obstacle': 'toast-faded', style: '--wf-toast-rest-right: 54px' }, 54],
     ['Leaflet\'s corner', { class: 'leaflet-bottom leaflet-right' }, 0],
   ])('takes %s at its own resting offset and height', async (_name, attrs, base) => {
     shiftMap();

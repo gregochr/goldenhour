@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import AskCameraController from './AskCameraController.jsx';
 import AttributionToggle from './AttributionToggle.jsx';
+import MapCredit from './MapCredit.jsx';
 import ZoomTracker from './controllers/ZoomTracker.jsx';
 import ZoomControlPositioner from './controllers/ZoomControlPositioner.jsx';
 import BoundsTracker from './controllers/BoundsTracker.jsx';
@@ -31,6 +32,8 @@ export function ChromeControllers({ chrome, isMobile }) {
       />
       <ZoomControlPositioner position="bottomright" />
       <AttributionToggle enabled={isMobile} />
+      {/* The Met Office credit in that control, while any warning is on the map. */}
+      <MapCredit credit={chrome.credit} onHeight={chrome.onCreditHeight} />
       {/* The tab's own viewport, for the tide strip's in-view coastal count (tide-window-plan.md
           T6). */}
       <BoundsTracker onBounds={chrome.handleTideBounds} />
@@ -50,6 +53,8 @@ ChromeControllers.propTypes = {
     resetToMyArea: PropTypes.func,
     onOpenSettings: PropTypes.func,
     handleTideBounds: PropTypes.func,
+    credit: PropTypes.shape({ line: PropTypes.string, url: PropTypes.string }),
+    onCreditHeight: PropTypes.func,
   }).isRequired,
   isMobile: PropTypes.bool,
 };
@@ -92,7 +97,12 @@ export function DismissControllers({ dismiss, isMobile }) {
       )}
       <MapBackgroundClickController
         onBackgroundClick={() => {
-          // One layer per action, like Escape: with the tide upsell open the click closes ONLY it.
+          // One layer per action, like Escape: with a warning's popover open the click closes ONLY it, and with the tide
+          // upsell open, only that.
+          if (dismiss.warningShown) {
+            dismiss.closeWarning();
+            return;
+          }
           if (dismiss.tideUpsellOpen) {
             dismiss.closeTideUpsell();
             return;
@@ -118,6 +128,8 @@ DismissControllers.propTypes = {
     askPhase: PropTypes.string,
     setOpenMapMenu: PropTypes.func,
     askMoveClockRef: PropTypes.shape({ current: PropTypes.any }),
+    warningShown: PropTypes.bool,
+    closeWarning: PropTypes.func,
     tideUpsellOpen: PropTypes.bool,
     closeTideUpsell: PropTypes.func,
     setSelectedLocationName: PropTypes.func,
@@ -149,7 +161,6 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         onProgrammaticMove={camera.stampOwnCameraMove}
         placePanelOpen={placePanelOpen}
         onTakeView={camera.stampViewTaken}
-        panelWouldDock={camera.panelWouldDock}
         chromeNonce={camera.chromeTlNonce}
         placeSelected={camera.placeSelected}
       />
@@ -168,7 +179,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         onOwnMove={camera.stampAskMove}
         onTakeView={camera.stampViewTaken}
         doorNonce={camera.doorNonce}
-        panelRoom={camera.askPanelRoom}
+        placePanelOpen={placePanelOpen}
         overtakenAnswerId={camera.overtakenAnswerId}
       />
     </>
@@ -181,8 +192,6 @@ CameraControllers.propTypes = {
     stampOwnCameraMove: PropTypes.func,
     setFlyInFlight: PropTypes.func,
     stampViewTaken: PropTypes.func,
-    panelWouldDock: PropTypes.bool,
-    askPanelRoom: PropTypes.func,
     fitBoundsTarget: PropTypes.any,
     chromeTlNonce: PropTypes.any,
     placeSelected: PropTypes.bool,

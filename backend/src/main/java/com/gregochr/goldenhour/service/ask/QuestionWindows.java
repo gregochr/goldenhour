@@ -1,8 +1,13 @@
 package com.gregochr.goldenhour.service.ask;
 
+import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingWindow;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -11,14 +16,146 @@ import java.util.Set;
 /**
  * The facts about a question's own windows that {@link ClaudeAskEngine}'s system prompt states: the night
  * the Map is on, the windows a Ready question covers, its days with nothing worth going to, and whether
- * it is a stay-home or a sunrise-against-sunset one. Reads the snapshot only; holds no state.
+ * it is a stay-home or a sunrise-against-sunset one, and which way a question's "tonight" reads. Reads the
+ * snapshot (and, for "tonight", the clock) only; holds no state.
  */
 final class QuestionWindows {
 
     /** A window is a stay-home one when fewer than this percent of its rated places are game-on (B9). */
     static final int STAY_HOME_GAME_ON_PCT = 5;
 
+    /** Words and phrases that name the night sky, so a question holding one is left to the night tool. */
+    private static final String[] NIGHT_SUBJECTS = {"night sky", "night skies", "star", "stars", "stargazing",
+        "star gazing", "milky way", "dark sky", "dark skies", "clear sky", "clear skies", "bortle", "aurora",
+        "northern lights", "astro", "astrophotography"};
+
     private QuestionWindows() {
+    }
+
+    /** Which way a question's "tonight" reads. */
+    enum Tonight {
+        /** No reading: no line is added. */
+        NONE,
+        /** Tonight's sunset, which is still ahead. */
+        SUNSET,
+        /** Tonight's night sky. */
+        NIGHT_SKY
+    }
+
+    /**
+     * The reading of a question's "tonight" (sunset first: {@code docs/engineering/ask-tonight-plan.md}).
+     *
+     * @param kind            which way it reads
+     * @param windowId        the sunset's window id for {@link Tonight#SUNSET}, else null
+     * @param mentionNightSky whether a sunset answer may offer the night sky: tonight's astro night has a spot in
+     *                        scope
+     */
+    record TonightReading(Tonight kind, String windowId, boolean mentionNightSky) {
+
+        /** No reading. */
+        static final TonightReading NONE = new TonightReading(Tonight.NONE, null, false);
+
+        /** The night sky. */
+        static final TonightReading NIGHT_SKY = new TonightReading(Tonight.NIGHT_SKY, null, false);
+    }
+
+    /**
+     * The rows that put the night sky ahead of today's sunset: the Map is on tonight's night row, or, with an
+     * astro spot in scope, the latest earlier picks are at night or the night in progress began yesterday.
+     */
+    private static boolean nightComesFirst(LocalDate tonight, AskSnapshot.Night contextNight, boolean astroInScope,
+            AskThread thread, Clock clock) {
+        boolean mapOnTonight = contextNight != null && contextNight.date().equals(tonight);
+        return mapOnTonight || astroInScope
+                && (latestPicksAreAtNight(thread) || tonight.isBefore(ForecastHorizon.today(clock)));
+    }
+
+    /** Whether the latest exchange that has picks names an astro or aurora window among them. */
+    private static boolean latestPicksAreAtNight(AskThread thread) {
+        return thread.exchanges().reversed().stream()
+                .filter(exchange -> !exchange.picks().isEmpty())
+                .findFirst()
+                .map(exchange -> exchange.picks().stream()
+                        .anyMatch(pick -> AskWindowId.parse(pick.windowId())
+                                .map(parts -> parts.kind().isNight())
+                                .orElse(false)))
+                .orElse(false);
+    }
+
+    /**
+     * Whether the question holds the whole word "tonight", or "tonights", which is how normalising writes
+     * "tonight's".
+     */
+    static boolean saysTonight(AskQuestion question) {
+        return hasWord(question, "tonight", "tonights");
+    }
+
+    /** Whether the question itself names a sunrise or a sunset, which always wins over any reading. */
+    private static boolean namesSolarEvent(AskQuestion question) {
+        return hasWord(question, "sunset", "sunsets", "sunrise", "sunrises");
+    }
+
+    /** Whether the normalised question holds any of these as a whole word or phrase. */
+    static boolean hasWord(AskQuestion question, String... words) {
+        if (question.normalised() == null) {
+            return false;
+        }
+        String padded = " " + question.normalised() + " ";
+        return Arrays.stream(words).anyMatch(word -> padded.contains(" " + word + " "));
+    }
+
+    /**
+     * Today's sunset window when it is still ahead (now before its event time, never the afterglow grace) and has
+     * a region in scope. "Today" and "now" are the injected clock's, not the snapshot's. A window with no event
+     * time is not ahead.
+     *
+     * @param snapshot the snapshot the window is read from
+     * @param scope    the regions the question is about
+     * @param clock    the application clock
+     * @return the window, or empty
+     */
+    static Optional<AskSnapshot.Window> sunsetAhead(AskSnapshot snapshot, AskScope scope, Clock clock) {
+        LocalDate today = ForecastHorizon.today(clock);
+        return snapshot.windows().stream()
+                .filter(w -> w.targetType() == TargetType.SUNSET && today.equals(w.date()))
+                .filter(w -> w.eventTime() != null
+                        && clock.instant().isBefore(w.eventTime().toInstant(ZoneOffset.UTC)))
+                .filter(w -> w.regions().stream().anyMatch(r -> scope.contains(r.name())))
+                .findFirst();
+    }
+
+    /**
+     * Which way a question's "tonight" reads, in this order: the Map on tonight's night row is the night sky;
+     * an earlier answer about the night (the latest exchange with picks holds an astro or aurora window) is the
+     * night sky, with an astro spot in scope; before dawn (the night in progress began yesterday) with an astro
+     * spot in scope it is the night sky; today's sunset, ahead and in scope, is the sunset; else tonight's astro
+     * night, with a spot in scope, is the night sky; else nothing. A question without the word "tonight" (or
+     * "tonight's") has no reading, and nor has one that names a sunrise, a sunset or a night subject itself.
+     *
+     * @param question     the question
+     * @param snapshot     the snapshot read
+     * @param scope        the regions the question is about
+     * @param contextNight the night the Map is on, or null
+     * @param thread       the conversation's earlier exchanges; {@link AskThread#EMPTY} for a fresh question
+     * @param clock        the application clock
+     * @return the reading; never null
+     */
+    static TonightReading tonightReading(AskQuestion question, AskSnapshot snapshot, AskScope scope,
+            AskSnapshot.Night contextNight, AskThread thread, Clock clock) {
+        if (!saysTonight(question) || namesSolarEvent(question) || hasWord(question, NIGHT_SUBJECTS)) {
+            return TonightReading.NONE;
+        }
+        boolean astroInScope = snapshot.nights().tonightAstro()
+                .map(n -> n.spots().stream().anyMatch(spot -> scope.contains(spot.regionName())))
+                .orElse(false);
+        if (nightComesFirst(snapshot.nights().tonight(), contextNight, astroInScope, thread, clock)) {
+            return TonightReading.NIGHT_SKY;
+        }
+        Optional<AskSnapshot.Window> sunset = sunsetAhead(snapshot, scope, clock);
+        if (sunset.isPresent()) {
+            return new TonightReading(Tonight.SUNSET, sunset.get().id(), astroInScope);
+        }
+        return astroInScope ? TonightReading.NIGHT_SKY : TonightReading.NONE;
     }
 
     /** The windows a Ready conversation's question covers, which its prompt names; none for a typed one. */

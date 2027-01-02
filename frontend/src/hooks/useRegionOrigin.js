@@ -111,14 +111,7 @@ export default function useRegionOrigin(reachById, locations) {
   /**
    * Moves the origin.
    *
-   * <p><b>It touches the reach lens through nothing but the default it supplies</b> (see the
-   * {@code useReachLens} call in {@code WindowFirstBriefingProvider}). Two consequences, both deliberate: nothing is persisted, so a
-   * reload — which returns the origin home — returns the lens with it; and the far mark, the reset
-   * button and the readout all name one number, because the origin moved the default rather than
-   * reaching over to move the selection.
-   *
-   * <p>A LITE reader is pinned to "Any" and the default gates nothing for them either way, so the
-   * move changes their scope and nothing else — which is correct.
+   * <p>It does not touch the reach lens: the drive times move with the origin, the filter stays as it is.
    *
    * <p>Takes a region RECORD, not a descriptor, so the caller cannot construct an origin out of a
    * baseless region: {@code toOrigin} returns null for one and the call becomes a return home.

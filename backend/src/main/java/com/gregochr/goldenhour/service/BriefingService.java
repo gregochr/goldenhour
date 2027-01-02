@@ -14,10 +14,8 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingRefreshedEvent;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.HotTopic;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -60,13 +58,11 @@ public class BriefingService {
     private final ObjectMapper objectMapper;
     private final BriefingHeadlineGenerator headlineGenerator;
     private final BriefingGlossService glossService;
-    private final BluebellGlossService bluebellGlossService;
     private final BriefingAuroraSummaryBuilder auroraSummaryBuilder;
     private final BriefingHierarchyBuilder hierarchyBuilder;
     private final BriefingSlotBuilder slotBuilder;
     private final ApplicationEventPublisher eventPublisher;
     private final HotTopicAggregator hotTopicAggregator;
-    private final SeasonalWindow bluebellSeason;
     private final NlcClarityService nlcClarityService;
     private final MeteorClarityService meteorClarityService;
     private final SurgeCurveService surgeCurveService;
@@ -141,14 +137,12 @@ public class BriefingService {
      * @param objectMapper            Jackson mapper for JSON serialization
      * @param headlineGenerator       generator for the briefing headline
      * @param glossService            Claude gloss service for per-region commentary
-     * @param bluebellGlossService    Claude gloss service for bluebell region commentary
      * @param auroraSummaryBuilder    builder for aurora tonight/tomorrow summaries
      * @param hierarchyBuilder        builder for the day/event/region hierarchy
      * @param slotBuilder                builder for individual briefing slots
      * @param eventPublisher             Spring event publisher for cache invalidation
      * @param hotTopicAggregator         aggregator for seasonal and special-interest hot topics
      * @param evaluationViewService      merged evaluation view service (lazy to break cycle)
-     * @param bluebellSeason             the configured bluebell season window
      * @param nlcClarityService          caches which nights have a clear dark-sky NLC chance
      * @param meteorClarityService       caches overhead dark-sky clarity for shower-peak nights
      * @param surgeCurveService          caches the hourly storm-surge curve computed from the
@@ -176,14 +170,12 @@ public class BriefingService {
             ObjectMapper objectMapper,
             BriefingHeadlineGenerator headlineGenerator,
             BriefingGlossService glossService,
-            BluebellGlossService bluebellGlossService,
             BriefingAuroraSummaryBuilder auroraSummaryBuilder,
             BriefingHierarchyBuilder hierarchyBuilder,
             BriefingSlotBuilder slotBuilder,
             ApplicationEventPublisher eventPublisher,
             HotTopicAggregator hotTopicAggregator,
             @Lazy EvaluationViewService evaluationViewService,
-            SeasonalWindow bluebellSeason,
             NlcClarityService nlcClarityService,
             MeteorClarityService meteorClarityService,
             SurgeCurveService surgeCurveService,
@@ -201,13 +193,11 @@ public class BriefingService {
         this.objectMapper = objectMapper;
         this.headlineGenerator = headlineGenerator;
         this.glossService = glossService;
-        this.bluebellGlossService = bluebellGlossService;
         this.auroraSummaryBuilder = auroraSummaryBuilder;
         this.hierarchyBuilder = hierarchyBuilder;
         this.slotBuilder = slotBuilder;
         this.eventPublisher = eventPublisher;
         this.hotTopicAggregator = hotTopicAggregator;
-        this.bluebellSeason = bluebellSeason;
         this.nlcClarityService = nlcClarityService;
         this.meteorClarityService = meteorClarityService;
         this.surgeCurveService = surgeCurveService;
@@ -447,7 +437,7 @@ public class BriefingService {
 
         LocalDate today = PlanHorizon.today(clock);
         List<LocalDate> dates = briefingDates(today);
-        List<LocationEntity> colourLocations = colourCandidates(dates);
+        List<LocationEntity> colourLocations = colourCandidates();
 
         if (colourLocations.isEmpty()) {
             LOG.info("No enabled colour locations — skipping briefing");
@@ -484,11 +474,8 @@ public class BriefingService {
 
         List<HotTopic> hotTopics =
                 hotTopicAggregator.getHotTopics(today, PlanHorizon.lastPlanDate(today));
-        hotTopics = bluebellGlossService.enrichGlosses(hotTopics);
-        List<String> seasonalFeatures = seasonalFeatures(today);
-
         publishBuild(new BriefingBuild(jobRun, dates, days, headline, auroraTonight, auroraTomorrow,
-                hotTopics, seasonalFeatures, pass.succeeded(), pass.failed(), circuit, totalMs));
+                hotTopics, pass.succeeded(), pass.failed(), circuit, totalMs));
     }
 
     /** The briefed window: {@link #BRIEFING_WINDOW_DAYS} consecutive dates starting on {@code today}. */
@@ -498,14 +485,10 @@ public class BriefingService {
                 .toList();
     }
 
-    /**
-     * Candidacy is tested across the whole briefed window, not just today: a bluebell site
-     * whose bloom opens in two days belongs in a briefing that already covers that day, and
-     * one whose bloom ends tomorrow should stay until it does.
-     */
-    List<LocationEntity> colourCandidates(List<LocalDate> dates) {
+    /** The enabled locations the colour briefing covers. */
+    List<LocationEntity> colourCandidates() {
         return locationService.findAllEnabled().stream()
-                .filter(loc -> dates.stream().anyMatch(d -> isColourLocation(loc, d)))
+                .filter(this::isColourLocation)
                 .toList();
     }
 
@@ -652,11 +635,6 @@ public class BriefingService {
         }
     }
 
-    /** The seasonal feature flags active on {@code today}: BLUEBELL while its window is open, else none. */
-    List<String> seasonalFeatures(LocalDate today) {
-        return bluebellSeason.isActive(today) ? List.of("BLUEBELL") : List.of();
-    }
-
     /**
      * Everything a finished build carries into publication.
      *
@@ -666,8 +644,7 @@ public class BriefingService {
      * @param headline         the generated headline
      * @param auroraTonight    aurora tonight summary
      * @param auroraTomorrow   aurora tomorrow summary
-     * @param hotTopics        the hot topics, gloss-enriched
-     * @param seasonalFeatures the active seasonal flags
+     * @param hotTopics        the hot topics
      * @param succeeded        locations whose forecast was fetched
      * @param failed           locations with no forecast
      * @param circuit          the Open-Meteo circuit state at build time
@@ -675,7 +652,7 @@ public class BriefingService {
      */
     record BriefingBuild(JobRunEntity jobRun, List<LocalDate> dates, List<BriefingDay> days,
             String headline, AuroraTonightSummary auroraTonight, AuroraTomorrowSummary auroraTomorrow,
-            List<HotTopic> hotTopics, List<String> seasonalFeatures, int succeeded, int failed,
+            List<HotTopic> hotTopics, int succeeded, int failed,
             String circuit, long totalMs) {
 
         /** Locations attempted. */
@@ -708,8 +685,7 @@ public class BriefingService {
     private void publishHealthy(BriefingBuild build) {
         DailyBriefingResponse response = new DailyBriefingResponse(
                 LocalDateTime.now(clock), build.headline(), build.days(),
-                build.auroraTonight(), build.auroraTomorrow(), false, build.hotTopics(),
-                build.seasonalFeatures());
+                build.auroraTonight(), build.auroraTomorrow(), false, build.hotTopics());
         cache.set(response);
         lastKnownGood.set(response);
         persistBriefing(response);
@@ -723,8 +699,7 @@ public class BriefingService {
     private void publishStale(BriefingBuild build, DailyBriefingResponse lkg) {
         DailyBriefingResponse staleResponse = new DailyBriefingResponse(
                 lkg.generatedAt(), lkg.headline(), lkg.days(),
-                build.auroraTonight(), build.auroraTomorrow(), true, build.hotTopics(),
-                build.seasonalFeatures());
+                build.auroraTonight(), build.auroraTomorrow(), true, build.hotTopics());
         cache.set(staleResponse);
         LOG.warn("Briefing complete: {}/{} succeeded, {} failed — below 50% threshold, "
                 + "serving stale=true (LKG from {}), circuit={}, duration={}ms",
@@ -735,8 +710,7 @@ public class BriefingService {
     private void publishPartial(BriefingBuild build) {
         DailyBriefingResponse response = new DailyBriefingResponse(
                 LocalDateTime.now(clock), build.headline(), build.days(),
-                build.auroraTonight(), build.auroraTomorrow(), false, build.hotTopics(),
-                build.seasonalFeatures());
+                build.auroraTonight(), build.auroraTomorrow(), false, build.hotTopics());
         cache.set(response);
         // Snapshotted like the healthy branch, and deliberately: this partial response IS
         // what gets served, so it is what the next run's movement must be measured
@@ -804,47 +778,22 @@ public class BriefingService {
     }
 
     /**
-     * Determines whether a location is a candidate for the colour (sunrise/sunset) briefing on the
-     * given date.
+     * Determines whether a location is a candidate for the colour (sunrise/sunset) briefing.
      *
-     * <p>A location qualifies on either of two grounds:
-     * <ul>
-     *   <li>it carries a <b>year-round colour type</b> — LANDSCAPE, SEASCAPE or WATERFALL; or</li>
-     *   <li>it is a <b>BLUEBELL site and the bloom is on</b>, which is a seasonal candidacy that
-     *       expires with the window.</li>
-     * </ul>
-     *
-     * <p>The seasonal clause is the point. BLUEBELL is not a colour type in its own right: an
-     * enclosed wood has no horizon, so outside the bloom there is nothing for a sunrise forecast
-     * to be about. Before this, the check admitted anything that was not WILDLIFE, so every
-     * bluebell wood was a year-round candidate and sites like Houghall Woods were briefed in July.
-     * The former {@code bluebell_evaluate_year_round} flag existed to subtract exactly that
-     * over-inclusion; it is gone (V132), because "is this wood worth an out-of-season trip" is
-     * already answered by whether the site also carries LANDSCAPE.
-     *
-     * <p>A location with no types at all still qualifies — an untyped location is treated as a
-     * plain colour location rather than silently dropped from the briefing.
+     * <p>Any type but WILDLIFE qualifies, all year: WOODLAND counts too (V134), because a wood has a subject in
+     * October, it just is not the sky. A location with no types at all also qualifies — an untyped location is
+     * treated as a plain colour location rather than silently dropped from the briefing. What flowers at a place
+     * (a season) never enters into it.
      *
      * <p>Exclusion here also means no {@code slot_atmosphere} reading is recorded for the place,
      * because the scheduled collector is briefing-driven; that is deliberate (owner decision
      * 2026-10-02), not an omission.
      *
      * @param location the location to check
-     * @param date     the date being briefed, tested against the bluebell {@link SeasonalWindow}
-     * @return true if the location is a colour candidate on that date
+     * @return true if the location is a colour candidate
      */
-    boolean isColourLocation(LocationEntity location, LocalDate date) {
-        if (location.getLocationType().isEmpty()) {
-            return true;
-        }
-        // WOODLAND counts as year-round (V134): a wood has a subject in October, it just is not
-        // the sky. BLUEBELL alone does not — that is a seasonal display, not a place to stand.
-        boolean hasYearRoundColourType = location.getLocationType().stream()
-                .anyMatch(t -> t != LocationType.WILDLIFE && t != LocationType.BLUEBELL);
-        if (hasYearRoundColourType) {
-            return true;
-        }
-        return location.getLocationType().contains(LocationType.BLUEBELL)
-                && bluebellSeason.isActive(date);
+    boolean isColourLocation(LocationEntity location) {
+        return location.getLocationType().isEmpty()
+                || location.getLocationType().stream().anyMatch(t -> t != LocationType.WILDLIFE);
     }
 }

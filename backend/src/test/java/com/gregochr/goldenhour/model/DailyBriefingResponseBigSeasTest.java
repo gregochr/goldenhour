@@ -21,17 +21,17 @@ class DailyBriefingResponseBigSeasTest {
 
     private static DailyBriefingResponse withBigSeas() {
         return new DailyBriefingResponse(LocalDateTime.of(2026, 12, 10, 6, 0), "h", List.of(),
-                null, null, false, List.of(), List.of(), null, null, List.of(DAY), null, null);
+                null, null, false, List.of(), null, null, List.of(DAY), null, null);
     }
 
     @Test
     @DisplayName("every shorter constructor leaves bigSeas null")
     void constructorsDefaultToNull() {
         DailyBriefingResponse canonical = new DailyBriefingResponse(LocalDateTime.of(2026, 12, 10, 6, 0), "h",
-                List.of(), null, null, false, List.of(), List.of(), null,
+                List.of(), null, null, false, List.of(), null,
                 null, null, null, null);
         DailyBriefingResponse eightArg = new DailyBriefingResponse(LocalDateTime.of(2026, 12, 10, 6, 0), "h",
-                List.of(), null, null, false, List.of(), List.of());
+                List.of(), null, null, false, List.of());
 
         assertThat(canonical.bigSeas()).isNull();
         assertThat(eightArg.bigSeas()).isNull();
@@ -54,7 +54,7 @@ class DailyBriefingResponseBigSeasTest {
     @DisplayName("withBigSeas replaces only bigSeas and can clear it")
     void withBigSeasReplacesOnlyThatField() {
         DailyBriefingResponse base = new DailyBriefingResponse(LocalDateTime.of(2026, 12, 10, 6, 0), "headline",
-                List.of(), null, null, true, List.of(), List.of("X"),
+                List.of(), null, null, true, List.of(),
                 List.of(), LocalDateTime.of(2026, 12, 9, 6, 0), null, null, null);
 
         DailyBriefingResponse attached = base.withBigSeas(List.of(DAY));

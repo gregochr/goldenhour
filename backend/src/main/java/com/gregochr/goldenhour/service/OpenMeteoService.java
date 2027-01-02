@@ -12,11 +12,13 @@ import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.ForecastRequest;
 import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.InversionProfile;
+import com.gregochr.goldenhour.model.LowCloudBlendSettings;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.util.TimeSlotUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import org.slf4j.Logger;
@@ -29,6 +31,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Retrieves atmospheric forecast data from the Open-Meteo Forecast and Air Quality APIs.
@@ -49,16 +52,34 @@ public class OpenMeteoService {
     private final DirectionalCloudFetcher directionalCloudFetcher;
 
     /**
-     * Constructs an {@code OpenMeteoService}.
+     * Constructs an {@code OpenMeteoService} with the low-cloud blend off.
      *
      * @param openMeteoClient resilient client for Open-Meteo API calls
      * @param jobRunService   service for recording API call metrics
      */
     public OpenMeteoService(OpenMeteoClient openMeteoClient, JobRunService jobRunService) {
+        this(openMeteoClient, jobRunService, () -> LowCloudBlendSettings.ALL_OFF);
+    }
+
+    /**
+     * Constructs an {@code OpenMeteoService}.
+     *
+     * @param openMeteoClient resilient client for Open-Meteo API calls
+     * @param jobRunService   service for recording API call metrics
+     * @param blendSettings   the low-cloud blend settings, read by the batch cloud pre-fetch only
+     */
+    @Autowired
+    public OpenMeteoService(OpenMeteoClient openMeteoClient, JobRunService jobRunService,
+            LowCloudBlendSettingsService blendSettings) {
+        this(openMeteoClient, jobRunService, blendSettings::current);
+    }
+
+    private OpenMeteoService(OpenMeteoClient openMeteoClient, JobRunService jobRunService,
+            Supplier<LowCloudBlendSettings> blendSettings) {
         this.openMeteoClient = openMeteoClient;
         this.jobRunService = jobRunService;
         this.inversionProfileFetcher = new InversionProfileFetcher(openMeteoClient);
-        this.prefetcher = new OpenMeteoPrefetcher(openMeteoClient);
+        this.prefetcher = new OpenMeteoPrefetcher(openMeteoClient, blendSettings);
         this.directionalCloudFetcher = new DirectionalCloudFetcher(openMeteoClient, jobRunService);
     }
 

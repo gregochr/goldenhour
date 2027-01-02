@@ -653,7 +653,10 @@ public class CloudVerificationService {
             throw new IllegalArgumentException("to must not be before from");
         }
 
-        List<CloudVerificationPair> pairs = repository.findVerifiedPairs(from, to);
+        // A blended row's forecast figures are the blend's, so it is no evidence about today's forecast.
+        Map<Boolean, List<CloudVerificationPair>> byBlend = repository.findVerifiedPairs(from, to).stream()
+                .collect(Collectors.partitioningBy(CloudVerificationPair::usedBlend));
+        List<CloudVerificationPair> pairs = byBlend.get(false);
         List<CloudVerificationPair> fired = pairs.stream().filter(CloudVerificationPair::vetoFired)
                 .toList();
         List<CloudVerificationPair> notFired = pairs.stream()
@@ -676,7 +679,9 @@ public class CloudVerificationService {
                 triageCutBuckets(pairs),
                 promptableBuckets(pairs),
                 null,
-                null);
+                null,
+                CloudVerificationBucket.of("BLEND_USED", byBlend.get(true)),
+                CloudVerificationReport.BlendDay.split(byBlend.get(true)));
         report = new CloudVerificationReport(
                 report.from(), report.to(), report.verifiedCount(), report.overall(),
                 report.vetoFired(), report.vetoNotFired(), report.vetoUncapped(),
@@ -684,7 +689,9 @@ public class CloudVerificationService {
                 report.byConeStructure(), report.byCorridor(), report.byTriageCut(),
                 report.byPromptable(),
                 separation(report.vetoFired(), report.vetoNotFired()),
-                separation(report.vetoUncapped(), report.vetoCapped()));
+                separation(report.vetoUncapped(), report.vetoCapped()),
+                report.blendUsed(),
+                report.blendUsedByDaysAhead());
 
         LOG.info("[CLOUD VERIFY] window={}..{} verified={} vetoFired={} "
                 + "vetoSeparation={} capSeparation={}",

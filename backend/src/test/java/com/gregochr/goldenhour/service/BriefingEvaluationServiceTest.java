@@ -7,7 +7,6 @@ import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.CachedEvaluationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
@@ -91,7 +90,7 @@ class BriefingEvaluationServiceTest {
 
         /**
          * The defect this pins. The cache key is per REGION, but a region's slots routinely land in
-         * more than one batch — coastal and inland are split per-location, and bluebell is its own
+         * more than one batch — coastal and inland are split per-location, and woodland is its own
          * bucket. Three production regions mix coastal and inland enabled locations, so whichever
          * batch finished second was deleting the other half of the region on every cycle.
          */
@@ -438,290 +437,7 @@ class BriefingEvaluationServiceTest {
         }
     }
 
-    // ── mergeBluebellFromBatch — open-fell recombination (C3b) ─────────────────
-
-    @Nested
-    @DisplayName("mergeBluebellFromBatch (open-fell merge-join)")
-    class MergeBluebellFromBatch {
-
-        private final String cacheKey = REGION + "|" + DATE + "|SUNSET";
-
-        @Test
-        @DisplayName("OPEN_FELL: a prior sky entry exists → rating averages, sky narrative kept")
-        void openFell_averagesRatingKeepsSkyNarrative() {
-            // Sky batch wrote the open-fell location with a 3★ sky rating.
-            service.writeFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 3, 60, 55, "Broken cloud catches "
-                            + "the last light over the fell")));
-
-            // Bluebell mini-batch result for the same location: 5★ bluebell, no sky scores.
-            service.mergeBluebellFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 5, null, null,
-                            "Golden light rakes the slope if they are in flower", null, null,
-                            "Raking fell light")),
-                    Map.of("Rannerdale", BluebellExposure.OPEN_FELL));
-
-            Map<String, BriefingEvaluationResult> scores =
-                    service.getCachedScores(REGION, DATE, TargetType.SUNSET);
-            BriefingEvaluationResult merged = scores.get("Rannerdale");
-            // round(avg(3, 5)) = 4.
-            assertThat(merged.rating()).isEqualTo(4);
-            // The sky narrative is retained for the served card.
-            assertThat(merged.fierySkyPotential()).isEqualTo(60);
-            assertThat(merged.goldenHourPotential()).isEqualTo(55);
-            assertThat(merged.summary()).contains("Broken cloud");
-        }
-
-        @Test
-        @DisplayName("WOODLAND: no prior sky entry → the bluebell result stands alone")
-        void woodland_standsAlone() {
-            service.mergeBluebellFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Bluebell Wood", 4, null, null,
-                            "Bright still light if they are in flower", null, null,
-                            "Soft canopy light")),
-                    Map.of("Bluebell Wood", BluebellExposure.WOODLAND));
-
-            Map<String, BriefingEvaluationResult> scores =
-                    service.getCachedScores(REGION, DATE, TargetType.SUNSET);
-            BriefingEvaluationResult merged = scores.get("Bluebell Wood");
-            assertThat(merged.rating()).isEqualTo(4);
-            assertThat(merged.fierySkyPotential()).isNull();
-            assertThat(merged.summary()).contains("Bright still light");
-        }
-
-        @Test
-        @DisplayName("WOODLAND exposure with a stale prior sky entry does NOT recombine — the "
-                + "location's actual exposure decides, never the shape of the cache")
-        void woodlandExposure_withStalePriorSkyEntry_doesNotRecombine() {
-            // A bluebell location whose exposure is WOODLAND but which is NOT isWoodlandOnly() —
-            // it also carries a sky-eligible LocationType (e.g. LANDSCAPE), so it is still
-            // sky-scored off-season. A stale, months-old pre-season sky entry is still sitting in
-            // the cache when bluebell season starts and the first bluebell mini-batch lands.
-            service.writeFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Emsworthy Mire", 2, 30, 25,
-                            "Stale pre-season sky forecast")));
-
-            service.mergeBluebellFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Emsworthy Mire", 5, null, null,
-                            "Bright still light if they are in flower", null, null,
-                            "Soft canopy light")),
-                    Map.of("Emsworthy Mire", BluebellExposure.WOODLAND));
-
-            BriefingEvaluationResult merged = service.getCachedScores(
-                    REGION, DATE, TargetType.SUNSET).get("Emsworthy Mire");
-            // The bluebell rating stands alone: WOODLAND is never averaged with sky, regardless
-            // of what a prior cache entry happens to look like (regression guard — this used to
-            // be inferred from `existing.fierySkyPotential() != null` instead of the location's
-            // own exposure, and would have averaged here: round(avg(2, 5)) = 4, wrongly).
-            assertThat(merged.rating()).isEqualTo(5);
-            assertThat(merged.fierySkyPotential()).isNull();
-            assertThat(merged.summary()).contains("Bright still light");
-        }
-
-        @Test
-        @DisplayName("missing/null exposure defaults to not-WOODLAND (averages), matching "
-                + "RatingCombiner.selectRatingPeers's own default")
-        void missingExposure_defaultsToAveraging() {
-            service.writeFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 3, 60, 55, "sky")));
-
-            service.mergeBluebellFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 5, null, null, "bluebell",
-                            null, null, null)),
-                    Map.of());
-
-            // round(avg(3, 5)) = 4 — averaged, as OPEN_FELL would be.
-            assertThat(service.getCachedScores(REGION, DATE, TargetType.SUNSET)
-                    .get("Rannerdale").rating()).isEqualTo(4);
-        }
-
-        @Test
-        @DisplayName("OPEN_FELL merge preserves the region's other sky locations")
-        void openFell_preservesOtherSkyLocations() {
-            service.writeFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 2, 40, 35, "sky"),
-                    new BriefingEvaluationResult("Buttermere", 4, 75, 70, "great sky")));
-
-            service.mergeBluebellFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 4, null, null, "bluebell",
-                            null, null, null)),
-                    Map.of("Rannerdale", BluebellExposure.OPEN_FELL));
-
-            Map<String, BriefingEvaluationResult> scores =
-                    service.getCachedScores(REGION, DATE, TargetType.SUNSET);
-            assertThat(scores).hasSize(2);
-            assertThat(scores.get("Buttermere").rating()).isEqualTo(4);
-            // round(avg(2, 4)) = 3.
-            assertThat(scores.get("Rannerdale").rating()).isEqualTo(3);
-        }
-
-        @Test
-        @DisplayName("recombineBluebell rounds the averaged rating half-up")
-        void recombineBluebell_roundsHalfUp() {
-            BriefingEvaluationResult sky =
-                    new BriefingEvaluationResult("X", 4, 70, 65, "sky");
-            BriefingEvaluationResult bluebell =
-                    new BriefingEvaluationResult("X", 5, null, null, "bb", null, null, null);
-            // avg(4, 5) = 4.5 → 5.
-            assertThat(service.recombineBluebell(sky, bluebell, BluebellExposure.OPEN_FELL)
-                    .rating()).isEqualTo(5);
-            // A null prior (woodland) returns the bluebell unchanged.
-            assertThat(service.recombineBluebell(null, bluebell, BluebellExposure.OPEN_FELL))
-                    .isSameAs(bluebell);
-        }
-
-        @Test
-        @DisplayName("recombineBluebell never averages a WOODLAND exposure, even with a "
-                + "present prior sky entry")
-        void recombineBluebell_woodlandNeverAverages() {
-            BriefingEvaluationResult sky =
-                    new BriefingEvaluationResult("X", 4, 70, 65, "sky");
-            BriefingEvaluationResult bluebell =
-                    new BriefingEvaluationResult("X", 5, null, null, "bb", null, null, null);
-            assertThat(service.recombineBluebell(sky, bluebell, BluebellExposure.WOODLAND))
-                    .isSameAs(bluebell);
-        }
-
-        @Test
-        @DisplayName("recombineBluebell never forwards the prior sky entry's skyRating — the "
-                + "blend's own arithmetic can no longer be explained by it")
-        void recombineBluebell_neverForwardsSkyRating() {
-            // A coastal OPEN_FELL site: `existing` is itself avg(SKY, TIDE) from the sky+tide
-            // combine, and `buildBluebellResult`'s own combine also carries the tide context, so
-            // this blend's `averaged` is avg(avg(SKY,TIDE), avg(TIDE,BLUEBELL)) — TIDE enters
-            // twice. Forwarding `existing.skyRating()` (SKY alone) here would put a "sky N★" clause
-            // beside a star this figure no longer accounts for, so it must be null, not carried.
-            BriefingEvaluationResult skyWithSkyRating = new BriefingEvaluationResult(
-                    "X", 3, 70, 65, "sky", null, null, null, null, 4);
-            BriefingEvaluationResult bluebell =
-                    new BriefingEvaluationResult("X", 5, null, null, "bb", null, null, null);
-            assertThat(service.recombineBluebell(skyWithSkyRating, bluebell, BluebellExposure.OPEN_FELL)
-                    .skyRating()).isNull();
-        }
-
-        // ── forced provenance survives recombination (round 10, P1-A) ──
-
-        @Test
-        @DisplayName("forced sky + forced bluebell, same cycle → combined result is forced")
-        void recombineBluebell_forcedSkyAndForcedBluebell_combinedIsForced() {
-            // A same-cycle OPEN_FELL pair: both tasks share ForecastTaskCollector's one loop-local
-            // `forced` boolean, so both sides carry true here.
-            BriefingEvaluationResult forcedSky =
-                    new BriefingEvaluationResult("X", 4, 70, 65, "sky").withForced(true);
-            BriefingEvaluationResult forcedBluebell =
-                    new BriefingEvaluationResult("X", 5, null, null, "bb", null, null, null)
-                            .withForced(true);
-            assertThat(service.recombineBluebell(forcedSky, forcedBluebell, BluebellExposure.OPEN_FELL)
-                    .forced()).isTrue();
-        }
-
-        @Test
-        @DisplayName("forced bluebell + ordinary sky (bluebell-then-sky arrival order at the "
-                + "combiner) → combined result is forced")
-        void recombineBluebell_forcedBluebellOrdinarySky_combinedIsForced() {
-            BriefingEvaluationResult ordinarySky =
-                    new BriefingEvaluationResult("X", 3, 60, 55, "sky");
-            BriefingEvaluationResult forcedBluebell =
-                    new BriefingEvaluationResult("X", 5, null, null, "bb", null, null, null)
-                            .withForced(true);
-            assertThat(service.recombineBluebell(ordinarySky, forcedBluebell, BluebellExposure.OPEN_FELL)
-                    .forced()).isTrue();
-        }
-
-        @Test
-        @DisplayName("ordinary sky + ordinary bluebell → combined result is not forced")
-        void recombineBluebell_ordinaryBoth_combinedIsNotForced() {
-            BriefingEvaluationResult ordinarySky =
-                    new BriefingEvaluationResult("X", 3, 60, 55, "sky");
-            BriefingEvaluationResult ordinaryBluebell =
-                    new BriefingEvaluationResult("X", 4, null, null, "bb", null, null, null);
-            assertThat(service.recombineBluebell(ordinarySky, ordinaryBluebell, BluebellExposure.OPEN_FELL)
-                    .forced()).isFalse();
-        }
-
-        @Test
-        @DisplayName("forced sky from cycle N + ordinary bluebell arriving in cycle N+1 → NOT "
-                + "combined (a genuine cross-cycle mismatch) — the bluebell stands alone, unforced")
-        void recombineBluebell_forcedSkyCycleN_ordinaryBluebellCycleNPlus1_exemptionEnds() {
-            // Round 12: cross-cycle is now told apart by submittedAt, not by argument position —
-            // this test predates that mechanism and originally carried no timestamps at all (both
-            // null read as "same cycle, unknown" and combined via OR, which happened to still
-            // clear the exemption here only by coincidence — a sibling case broke exactly this
-            // way, see BriefingEvaluationResultTest). Real, differing instants now encode what the
-            // test's name always claimed: existing = the cache's prior sky entry, forced when it
-            // was written in an earlier cycle; bluebell = the just-arrived, ordinary result from a
-            // LATER, genuinely different cycle. A cross-cycle bluebell is not combined with the
-            // older sky entry at all (see recombineBluebell's own javadoc) — it stands alone,
-            // unforced, which is the same end result the exemption-ending story described, reached
-            // by the correct mechanism.
-            Instant cycleN = Instant.parse("2026-03-30T01:05:00Z");
-            Instant cycleNPlus1 = Instant.parse("2026-03-30T14:04:00Z");
-            BriefingEvaluationResult forcedSkyFromEarlierCycle =
-                    new BriefingEvaluationResult("X", 3, 60, 55, "sky").withForced(true)
-                            .withSubmittedAt(cycleN);
-            BriefingEvaluationResult ordinaryBluebellThisCycle =
-                    new BriefingEvaluationResult("X", 4, null, null, "bb", null, null, null)
-                            .withSubmittedAt(cycleNPlus1);
-            assertThat(service.recombineBluebell(
-                    forcedSkyFromEarlierCycle, ordinaryBluebellThisCycle, BluebellExposure.OPEN_FELL)
-                    .forced()).isFalse();
-        }
-
-        @Test
-        @DisplayName("ordinary sky from cycle N + forced bluebell arriving in cycle N+1 → NOT "
-                + "combined (a genuine cross-cycle mismatch) — the bluebell stands alone, forced")
-        void recombineBluebell_ordinarySkyCycleN_forcedBluebellCycleNPlus1_combinedIsForced() {
-            // Real, differing instants — see the sibling test's comment above for why.
-            Instant cycleN = Instant.parse("2026-03-30T01:05:00Z");
-            Instant cycleNPlus1 = Instant.parse("2026-03-30T14:04:00Z");
-            BriefingEvaluationResult ordinarySkyFromEarlierCycle =
-                    new BriefingEvaluationResult("X", 3, 60, 55, "sky").withSubmittedAt(cycleN);
-            BriefingEvaluationResult forcedBluebellThisCycle =
-                    new BriefingEvaluationResult("X", 4, null, null, "bb", null, null, null)
-                            .withForced(true).withSubmittedAt(cycleNPlus1);
-            assertThat(service.recombineBluebell(
-                    ordinarySkyFromEarlierCycle, forcedBluebellThisCycle, BluebellExposure.OPEN_FELL)
-                    .forced()).isTrue();
-        }
-
-        @Test
-        @DisplayName("OPEN_FELL keeps the SKY entry's write time — it is mostly the sky entry")
-        void openFell_keepsThePriorSkyWriteTime() {
-            // The composite returns the prior sky entry's prose, potentials and headline with only
-            // the rating blended, so stamping it with this merge's clock would let hours-old sky
-            // narrative outrank a stand-down written in between. `EvaluationViewService` gates on
-            // this field, so the lie would be load-bearing: the triage ratchet, entered through the
-            // bluebell door. WOODLAND is genuinely new content and is stamped now — the test below.
-            service.writeFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 3, 60, 55, "Overnight sky.")));
-            Instant skyWrite = service.getCachedScores(REGION, DATE, TargetType.SUNSET)
-                    .get("Rannerdale").evaluatedAt();
-
-            service.mergeBluebellFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Rannerdale", 5, null, null, "bluebell",
-                            null, null, null)),
-                    Map.of("Rannerdale", BluebellExposure.OPEN_FELL));
-
-            BriefingEvaluationResult merged = service.getCachedScores(
-                    REGION, DATE, TargetType.SUNSET).get("Rannerdale");
-            assertThat(merged.rating()).isEqualTo(4);
-            assertThat(merged.evaluatedAt()).isEqualTo(skyWrite);
-        }
-
-        @Test
-        @DisplayName("WOODLAND is new content, so it IS stamped with this write")
-        void woodland_isStampedWithThisWrite() {
-            service.mergeBluebellFromBatch(cacheKey, List.of(
-                    new BriefingEvaluationResult("Bluebell Wood", 4, null, null, "bluebell",
-                            null, null, null)),
-                    Map.of("Bluebell Wood", BluebellExposure.WOODLAND));
-
-            assertThat(service.getCachedScores(REGION, DATE, TargetType.SUNSET)
-                    .get("Bluebell Wood").evaluatedAt()).isNotNull();
-        }
-    }
-
-    // ── submission order decides writes and combination, never arrival order (round 12) ──
+    // ── submission-order staleness ─────────────────────────────────────────────
 
     @Nested
     @DisplayName("every cached_evaluation write compares SUBMISSION order, never ARRIVAL order")
@@ -738,88 +454,6 @@ class BriefingEvaluationServiceTest {
             BriefingEvaluationResult r = new BriefingEvaluationResult(
                     location, rating, 70, 65, "sky-" + rating).withSubmittedAt(submittedAt);
             return forced ? r.withForced(true) : r;
-        }
-
-        private static BriefingEvaluationResult bluebell(String location, int rating,
-                boolean forced, Instant submittedAt) {
-            BriefingEvaluationResult r = new BriefingEvaluationResult(
-                    location, rating, null, null, "bb-" + rating, null, null, null)
-                    .withSubmittedAt(submittedAt);
-            return forced ? r.withForced(true) : r;
-        }
-
-        @Test
-        @DisplayName("Codex's case: forced bluebell submitted at the nightly cycle, ordinary sky "
-                + "submitted at the later intraday cycle, sky arrives first, bluebell arrives "
-                + "second — the stored result is the sky result alone, NOT forced, and the region "
-                + "gets no exemption — must fail against 9761f365")
-        void forcedBluebellFromOlderCycle_rejectedAsStaleAfterNewerSkyArrives() {
-            service.mergeFromBatch(cacheKey, List.of(sky("X", 3, false, INTRADAY)));
-            service.mergeBluebellFromBatch(cacheKey,
-                    List.of(bluebell("X", 5, true, NIGHTLY)),
-                    Map.of("X", BluebellExposure.OPEN_FELL));
-
-            BriefingEvaluationResult stored =
-                    service.getCachedScores(REGION, DATE, TargetType.SUNSET).get("X");
-            assertThat(stored.rating()).isEqualTo(3);
-            assertThat(stored.forced()).isFalse();
-            assertThat(stored.summary()).isEqualTo("sky-3");
-        }
-
-        @Test
-        @DisplayName("the mirror: ordinary bluebell submitted at the nightly cycle, forced sky "
-                + "submitted at the intraday cycle, sky arrives first — the stored result is the "
-                + "forced sky result; the late bluebell is rejected as stale")
-        void ordinaryBluebellFromOlderCycle_rejectedAsStaleAfterForcedSkyArrives() {
-            service.mergeFromBatch(cacheKey, List.of(sky("X", 4, true, INTRADAY)));
-            service.mergeBluebellFromBatch(cacheKey,
-                    List.of(bluebell("X", 2, false, NIGHTLY)),
-                    Map.of("X", BluebellExposure.OPEN_FELL));
-
-            BriefingEvaluationResult stored =
-                    service.getCachedScores(REGION, DATE, TargetType.SUNSET).get("X");
-            assertThat(stored.rating()).isEqualTo(4);
-            assertThat(stored.forced()).isTrue();
-            assertThat(stored.summary()).isEqualTo("sky-4");
-        }
-
-        @Test
-        @DisplayName("same-cycle pair (equal submittedAt): combined, forced because the BLUEBELL "
-                + "half is, and the combined result carries the shared cycle's instant")
-        void sameCycle_forcedBluebell_combinedAndForced() {
-            BriefingEvaluationResult combined = service.recombineBluebell(
-                    sky("X", 3, false, NIGHTLY), bluebell("X", 5, true, NIGHTLY),
-                    BluebellExposure.OPEN_FELL);
-            assertThat(combined.rating()).isEqualTo(4); // avg(3, 5) = 4
-            assertThat(combined.forced()).isTrue();
-            assertThat(combined.submittedAt()).isEqualTo(NIGHTLY);
-        }
-
-        @Test
-        @DisplayName("same-cycle pair (equal submittedAt): combined, forced because the SKY half "
-                + "is — either half forces the combination, matching the mirror case above")
-        void sameCycle_forcedSky_combinedAndForced() {
-            BriefingEvaluationResult combined = service.recombineBluebell(
-                    sky("X", 3, true, NIGHTLY), bluebell("X", 5, false, NIGHTLY),
-                    BluebellExposure.OPEN_FELL);
-            assertThat(combined.rating()).isEqualTo(4);
-            assertThat(combined.forced()).isTrue();
-            assertThat(combined.submittedAt()).isEqualTo(NIGHTLY);
-        }
-
-        @Test
-        @DisplayName("newer-but-different-cycle bluebell does not combine with an older sky entry "
-                + "— it stands alone, exactly the pre-existing race, until its own cycle's sky "
-                + "arrives")
-        void differentCycle_newerBluebell_standsAloneNotCombined() {
-            BriefingEvaluationResult combined = service.recombineBluebell(
-                    sky("X", 3, true, NIGHTLY), bluebell("X", 5, false, INTRADAY),
-                    BluebellExposure.OPEN_FELL);
-            // Not stale (INTRADAY > NIGHTLY) so it IS written — but not combined: no averaging,
-            // no sky narrative, bluebell stands exactly as it arrived.
-            assertThat(combined.rating()).isEqualTo(5);
-            assertThat(combined.summary()).isEqualTo("bb-5");
-            assertThat(combined.forced()).isFalse();
         }
 
         @Test
@@ -855,23 +489,6 @@ class BriefingEvaluationServiceTest {
                     service.getCachedScores(REGION, DATE, TargetType.SUNSET).get("Bluebell Wood");
             assertThat(stored.rating()).isEqualTo(4);
             assertThat(stored.summary()).isEqualTo("newer");
-        }
-
-        @Test
-        @DisplayName("the same for a bluebell-only (WOODLAND-exposure) site: a late older-cycle "
-                + "bluebell result is rejected after a newer one has already landed")
-        void lateOlderBluebellOnlyResult_rejectedAfterNewerBluebellOnlyResult() {
-            service.mergeBluebellFromBatch(cacheKey,
-                    List.of(bluebell("Bluebell Wood", 4, false, INTRADAY)),
-                    Map.of("Bluebell Wood", BluebellExposure.WOODLAND));
-            service.mergeBluebellFromBatch(cacheKey,
-                    List.of(bluebell("Bluebell Wood", 1, false, NIGHTLY)),
-                    Map.of("Bluebell Wood", BluebellExposure.WOODLAND));
-
-            BriefingEvaluationResult stored =
-                    service.getCachedScores(REGION, DATE, TargetType.SUNSET).get("Bluebell Wood");
-            assertThat(stored.rating()).isEqualTo(4);
-            assertThat(stored.summary()).isEqualTo("bb-4");
         }
 
         @Test
@@ -935,7 +552,7 @@ class BriefingEvaluationServiceTest {
     // The supersession ALGORITHM (the discriminator, the disposition allow-list, the anchor-run
     // shape, query counts) is tested in full in SupersedingDispositionServiceTest — that class owns
     // the logic. These tests only prove BriefingEvaluationService consults it correctly: whatever
-    // supersededLocations() reports, mergeFromBatch/mergeWoodlandFromBatch/mergeBluebellFromBatch
+    // supersededLocations() reports, mergeFromBatch/mergeWoodlandFromBatch
     // must skip exactly those locations and write everything else normally.
 
     @Nested
@@ -1023,20 +640,6 @@ class BriefingEvaluationServiceTest {
                     .doesNotContainKey("Bluebell Wood");
         }
 
-        @Test
-        @DisplayName("a location reported superseded in a BLUEBELL merge call is not written, and "
-                + "recombineBluebell is never reached for it")
-        void bluebellMerge_reportedSuperseded_notWritten() {
-            when(supersedingDispositionService.supersededLocations(any(), eq(DATE), eq(TargetType.SUNSET)))
-                    .thenReturn(Set.of("X"));
-            BriefingEvaluationResult bluebell = new BriefingEvaluationResult(
-                    "X", 5, null, null, "bb-5", null, null, null).withSubmittedAt(SUBMITTED_AT);
-
-            service.mergeBluebellFromBatch(cacheKey, List.of(bluebell),
-                    Map.of("X", BluebellExposure.WOODLAND));
-
-            assertThat(service.getCachedScores(REGION, DATE, TargetType.SUNSET)).doesNotContainKey("X");
-        }
     }
 
     // ── writeFromBatch — DB persistence ────────────────────────────────────────

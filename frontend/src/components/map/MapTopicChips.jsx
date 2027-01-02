@@ -25,7 +25,8 @@ function chipName(chip, isLocked, doorDisabled) {
  * {@code title}. The group is {@code pointer-events: none} and the chips {@code auto} (the
  * {@code .wf-map-toolbar-row} precedent), so the gaps between chips never swallow a map drag.
  *
- * <p>Each chip is a toggle {@code <button aria-pressed>} keyed by topic type, and any number can be on at once. Its
+ * <p>Each chip is a toggle {@code <button aria-pressed>} keyed by topic type, or by served family (Snow, Mist: one
+ * chip for its kinds, drawn with its first member's icon), and any number can be on at once. Its
  * accessible name is state-independent ("Mist, 16 places"): {@code aria-pressed} carries the state, so the name never has
  * to change on a press. The icon is decorative. The toggle's outcome is announced by {@code MapView} through its
  * existing status region, not here: there is no live region in this component.
@@ -98,6 +99,7 @@ export default function MapTopicChips({
       className={`wf-topics wf-topics--${column ? 'column' : 'row'}`}
       data-layout={column ? 'column' : 'row'}
       data-testid={column ? 'wf-topics-column' : 'wf-topics'}
+      data-map-obstacle={column ? 'box' : undefined}
     >
       {chips.map((chip) => {
         const isLocked = lockedTopicTypes.includes(chip.type);
@@ -122,7 +124,7 @@ export default function MapTopicChips({
             data-selected={isSelected ? 'true' : undefined}
             onClick={(e) => (isLocked ? onToggle(chip.type, e.currentTarget) : onToggle(chip.type))}
           >
-            <TopicIcon type={chip.type} className="wf-tch-ico" />
+            <TopicIcon type={chip.icon ?? chip.type} className="wf-tch-ico" />
             {!column && <ChipWords chip={chip} locked={isLocked} />}
           </button>
         );
@@ -195,6 +197,8 @@ MapTopicChips.propTypes = {
     type: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
     label: PropTypes.string.isRequired,
+    /** A family chip's icon type (its first member's). */
+    icon: PropTypes.string,
     wholeSky: PropTypes.bool,
     bigSeas: PropTypes.bool,
     /** The tide-at-the-light clause (Pro and Admin): "HW on the light" / "LW on the light" / "mid tide". */

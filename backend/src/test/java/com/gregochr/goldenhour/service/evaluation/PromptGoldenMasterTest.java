@@ -4,14 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.gregochr.goldenhour.TestAtmosphericData;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideStatisticalSize;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.service.WoodlandVerdictEvaluator;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.CoastalMistBand;
 import com.gregochr.goldenhour.model.CoastalMistResult;
 import com.gregochr.goldenhour.model.StormSurgeBreakdown;
@@ -54,7 +52,7 @@ import org.junit.jupiter.api.Test;
  * prompt is fully deterministic.
  *
  * <p><b>What is pinned for determinism:</b> {@code solarEventTime}, all tide times, tide
- * heights, cloud/weather/aerosol values, surge values, and the bluebell-season date. No
+ * heights, cloud/weather/aerosol values, surge values, and the event dates. No
  * value in the assembly path reads the wall clock.
  *
  * <p><b>Regenerating fixtures.</b> When the prompt is <em>intentionally</em> changed
@@ -67,7 +65,7 @@ import org.junit.jupiter.api.Test;
  * <ul>
  *   <li>{@code inland-landscape} — base {@link PromptBuilder}, no location-fact blocks.</li>
  *   <li>{@code coastal-tidal} — {@link CoastalPromptBuilder}: coastal system suffix + tide block.</li>
- *   <li>{@code woodland-bluebell} — base builder + bluebell block (in-season date).</li>
+ *   <li>{@code woodland-bluebell} — base builder for a bluebell wood on an in-season date.</li>
  *   <li>{@code darksky-inversion} — base builder + orientation + cloud-inversion blocks
  *       (the content an elevated dark-sky/astro overlook actually carries; dark-sky type
  *       itself does not alter the colour prompt — see note below).</li>
@@ -92,7 +90,6 @@ class PromptGoldenMasterTest {
     /** Real assembly seam under test — real builders, no mocks. */
     private final BatchRequestFactory factory =
             new BatchRequestFactory(new PromptBuilder(), new CoastalPromptBuilder(),
-                    new BluebellPromptBuilder(),
                     new WoodlandPromptBuilder(new WoodlandVerdictEvaluator()));
 
     @Test
@@ -129,32 +126,22 @@ class PromptGoldenMasterTest {
     }
 
     @Test
-    @DisplayName("woodland in-season: standard prompt IGNORES bluebell data (extracted in Pass 3)")
+    @DisplayName("a bluebell wood in May gets the standard sky prompt, with no bluebell content")
     void woodlandBluebell() {
-        // Pass 3 extracted bluebell into its own prompt (BluebellPromptBuilder). This archetype
-        // proves the EXTRACTION: even with a bluebell condition score present and an in-season
-        // date, the STANDARD prompt now scores the sky alone — no BLUEBELL CONDITIONS block, no
-        // bluebell_score schema field, no bluebell rating-boost rule. The fixture diff (the
-        // bluebell lines removed) is the contract-change review artifact.
         AtmosphericData data = TestAtmosphericData.builder()
                 .locationName("Hardcastle Crags UK")
                 .solarEventTime(LocalDateTime.of(2026, 5, 5, 20, 30))
                 .targetType(TargetType.SUNSET)
-                .bluebellConditionScore(new BluebellConditionScore(
-                        8, true, true, true, false, true, false,
-                        BluebellExposure.WOODLAND,
-                        "Peak flowering, misty and still under the canopy"))
                 .build();
         String assembled = assemble(data);
-        // Bluebell content is gone from the standard prompt...
         assertThat(assembled)
-                .as("the standard prompt must not carry bluebell content after Pass 3 extraction")
+                .as("the standard prompt must not carry bluebell content")
                 .doesNotContain("BLUEBELL CONDITIONS")
                 .doesNotContain("bluebell_score")
                 .doesNotContain("known bluebell site");
-        // ...but the ADJACENT inversion boost rule (the easy over-deletion) must remain.
+        // The inversion boost rule must remain.
         assertThat(assembled)
-                .as("the inversion rule sits next to the removed bluebell block and must survive")
+                .as("the inversion rule must survive")
                 .contains("CLOUD INVERSION GUIDANCE")
                 .contains("STRONG (9-10)");
         assertGolden("woodland-bluebell", data);

@@ -8,7 +8,6 @@ const DETAIL = {
   aerosolOpticalDepth: 0.5,
   inversionPotential: 'MODERATE',
   mistPotential: 'FOGBOUND',
-  bluebellScore: 4,
   solarEventTime: '2026-08-14T19:41:00',
   nextHighTideTime: '2026-08-14T20:30:00',
   seaState: 'Slight',
@@ -23,7 +22,7 @@ const SURGE = { key: 'surge', tone: 'amber', icon: 'STORM_SURGE', text: 'Surge 0
 const keysOf = (badges) => badges.map((b) => Object.keys(b));
 
 describe('detailBadges — the whole list per tier', () => {
-  it('is the seven badges for a Pro reader', () => {
+  it('is the six badges for a Pro reader', () => {
     const badges = detailBadges(DETAIL, { eventType: 'SUNSET', isPro: true });
 
     expect(badges).toStrictEqual([
@@ -36,7 +35,6 @@ describe('detailBadges — the whole list per tier', () => {
         text: 'Moderate cloud inversion — cloud blanket below viewpoint possible',
       },
       { key: 'mist', tone: 'amber', icon: 'MIST', text: 'Fogbound' },
-      { key: 'bluebell', tone: 'indigo-strong', icon: 'BLUEBELL', text: 'Bluebell: 4/5' },
       {
         key: 'rising-tide', tone: 'amber', glyph: '⚠️',
         text: `Rising tide — high at ${formatEventTimeUk(DETAIL.nextHighTideTime)} (49 min after sunset)`,
@@ -46,23 +44,17 @@ describe('detailBadges — the whole list per tier', () => {
     ]);
     expect(keysOf(badges)).toEqual([
       ['key', 'tone', 'icon', 'text'], ['key', 'tone', 'icon', 'text'], ['key', 'tone', 'icon', 'text'],
-      ['key', 'tone', 'icon', 'text'], ['key', 'tone', 'glyph', 'text'], ['key', 'tone', 'icon', 'text'],
-      ['key', 'tone', 'icon', 'text'],
+      ['key', 'tone', 'glyph', 'text'], ['key', 'tone', 'icon', 'text'], ['key', 'tone', 'icon', 'text'],
     ]);
   });
 
-  it('is plain dust, the locked bluebell, the sea and the surge for a Lite reader', () => {
+  it('is plain dust, the sea and the surge for a Lite reader', () => {
     const badges = detailBadges(DETAIL, { eventType: 'SUNSET', isPro: false });
 
     expect(badges).toStrictEqual([
       { key: 'dust', tone: 'amber', icon: 'DUST', text: 'High aerosols' },
-      {
-        key: 'bluebell', tone: 'indigo', icon: 'BLUEBELL', locked: true,
-        text: 'Bluebell conditions — Upgrade to Pro',
-      },
       SEA,
       SURGE,
     ]);
-    expect(keysOf(badges)[1]).toEqual(['key', 'tone', 'icon', 'locked', 'text']);
   });
 });

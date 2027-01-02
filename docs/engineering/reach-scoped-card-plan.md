@@ -334,6 +334,7 @@ Tests:
    The values already match (`FiltersPopover.jsx:388-392`, `reachLens.js:55`). The Map's "All" is Any.
    This is a visible change: the Map now opens on the same tier the Plan bar shows (a weekday default of
    45 min). The changelog says so.
+   *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 2. **Scope × tier.** The pill's verdict follows My area / Everywhere (`MapView.jsx:3637-3640`); under a
    tier, the regions in scope are pruned by reach, so the two intersect. The pill reads R2's per-window
    `regions[]` for the active tier, intersected with the Map's scope, through the existing `mapVerdict.js`
@@ -480,6 +481,7 @@ Tests:
   The pin filter is now `spotPassesReach` (`useMapReach.passesDrive`): it drops only over-limit places and, for a
   measured reader, UNROUTABLE ones; Find's relaxation clause reads the same answer, and the List leaves the drive
   gate to its sheet.
+  *Superseded 2026-12-30 (owner): the drive filter starts at Any every day, being away does not narrow it, and the far mark is fixed at 90 minutes from the active origin (`reference/architecture-decisions.md`).*
 - **Scope x tier.** `buildReachVerdictIndex` indexes the held tier's per-window `regions[]`; each record keeps its position
   in the server's best-first order (`reachRank`) because the entries carry no sample-gate flag, and `windowVerdict` selects the
   best-ranked in-scope record with a finite mean (so an `AWAITING` lead with no mean is skipped as the served ranking skips

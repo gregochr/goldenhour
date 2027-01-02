@@ -25,10 +25,17 @@ describe('HeatPickLegend', () => {
   it('reads "Best this week" on the week-best card, and marks it for the accent', () => {
     const { rerender } = render(<HeatPickLegend pickKind="best" />);
     expect(screen.getByTestId('wf-heat-legend')).not.toHaveAttribute('data-best-week');
-    rerender(<HeatPickLegend pickKind="best" bestWeek />);
+    rerender(<HeatPickLegend pickKind="best" bestWeek ringed />);
     const legend = screen.getByTestId('wf-heat-legend');
     expect(legend).toHaveTextContent('Best this week');
     expect(legend).not.toHaveTextContent('Best bet');
     expect(legend).toHaveAttribute('data-best-week', 'true');
+  });
+
+  it('keeps the words quiet on a week-best card with no ring', () => {
+    render(<HeatPickLegend pickKind="best" bestWeek />);
+    const legend = screen.getByTestId('wf-heat-legend');
+    expect(legend).toHaveTextContent('Best this week');
+    expect(legend).toHaveAttribute('data-best-week', 'quiet');
   });
 });

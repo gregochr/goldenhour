@@ -25,9 +25,6 @@ export const shellPropTypes = {
   onSignOut: PropTypes.func.isRequired,
   contentDisabled: PropTypes.bool,
   onEvaluationScoresChange: PropTypes.func,
-  /** Lifts `briefing.seasonalFeatures` to App. Optional-called, so
-      every existing test renders without it. */
-  onSeasonalFeaturesChange: PropTypes.func,
   locations: PropTypes.array,
   /** The Map pane. Absent means no map view and no door onto one. */
   mapPane: PropTypes.node,

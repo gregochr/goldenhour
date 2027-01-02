@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useForecasts } from '../hooks/useForecasts.js';
+import { buildHeatSpots } from '../utils/heatSpots.js';
 import { storageKey, writeSwrCache } from '../utils/swrCache.js';
 import { setRewind } from '../utils/rewind.js';
 
@@ -110,21 +111,6 @@ describe('useForecasts', () => {
     expect(wildlife.forecastsByDate.size).toBe(0);
   });
 
-  it('preserves locationType metadata from locations API', async () => {
-    fetchForecasts.mockResolvedValue([BAMBURGH_FORECAST]);
-    fetchLocations.mockResolvedValue([LANDSCAPE_LOCATION, WILDLIFE_LOCATION]);
-
-    const { result } = renderHook(() => useForecasts());
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    const wildlife = result.current.locations.find((l) => l.name === 'Low Barns');
-    expect(wildlife.locationType).toEqual(['WILDLIFE']);
-
-    const seascape = result.current.locations.find((l) => l.name === 'Bamburgh Castle');
-    expect(seascape.locationType).toEqual(['SEASCAPE']);
-  });
-
   it('excludes disabled locations', async () => {
     fetchForecasts.mockResolvedValue([BAMBURGH_FORECAST]);
     fetchLocations.mockResolvedValue([LANDSCAPE_LOCATION, WILDLIFE_LOCATION, DISABLED_LOCATION]);
@@ -161,18 +147,48 @@ describe('useForecasts', () => {
     expect(result.current.locations).toHaveLength(2);
   });
 
-  it('forwards id, bortleClass, and regionName from location metadata', async () => {
+  it('carries every served field, one the hook has never heard of included, beside the derived regionName', async () => {
+    const served = { ...AURORA_LOCATION, someFieldServedLater: { nested: [1] } };
     fetchForecasts.mockResolvedValue([]);
-    fetchLocations.mockResolvedValue([AURORA_LOCATION]);
+    fetchLocations.mockResolvedValue([served]);
 
     const { result } = renderHook(() => useForecasts());
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    const kielder = result.current.locations.find((l) => l.name === 'Kielder');
-    expect(kielder.id).toBe(7);
-    expect(kielder.bortleClass).toBe(3);
-    expect(kielder.regionName).toBe('Northumberland');
+    expect(result.current.locations[0]).toMatchObject({ ...served, regionName: 'Northumberland' });
+  });
+
+  it('hands a served /api/locations row on to the heat field, region name and sub-region included', async () => {
+    // A whole `LocationDto`, the fields no map reader asks for included.
+    const dto = {
+      ...AURORA_LOCATION,
+      region: { id: 3, name: 'Northumberland', enabled: true, createdAt: '2026-01-01T00:00:00' },
+      createdAt: '2026-01-01T00:00:00',
+      coastalTidal: false,
+      elevationMetres: 300,
+      subRegionId: 12,
+      subRegionName: 'Kielder Forest',
+      parkingSpots: [],
+    };
+    fetchForecasts.mockResolvedValue([]);
+    fetchLocations.mockResolvedValue([dto]);
+
+    const { result } = renderHook(() => useForecasts());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(buildHeatSpots(result.current.locations, [], [])).toEqual([expect.objectContaining({
+      id: 7,
+      name: 'Kielder',
+      lat: 55.2,
+      lng: -2.6,
+      regionName: 'Northumberland',
+      subRegionId: 12,
+      subRegionName: 'Kielder Forest',
+      bortleClass: 3,
+      solarEventType: ['SUNSET'],
+    })]);
   });
 
   it('makes two requests on load — forecasts and locations', async () => {
@@ -224,23 +240,6 @@ describe('useForecasts', () => {
     const bamburgh = result.current.locations.find((l) => l.name === 'Bamburgh Castle');
     expect(bamburgh.bortleClass).toBeNull();
     expect(bamburgh.regionName).toBeNull();
-  });
-
-  it('carries the walk and the other parking spots the edit form reads, empty when the API sends none', async () => {
-    const spot = { name: 'Example Bay', lat: 55.6, lon: -1.7, whenToUse: null, walkMinutes: 4 };
-    fetchForecasts.mockResolvedValue([]);
-    fetchLocations.mockResolvedValue([
-      { ...LANDSCAPE_LOCATION, drivePointWalkMinutes: 0, parkingSpots: [spot] },
-      AURORA_LOCATION,
-    ]);
-
-    const { result } = renderHook(() => useForecasts());
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    const byName = (name) => result.current.locations.find((l) => l.name === name);
-    expect(byName('Bamburgh Castle')).toMatchObject({ drivePointWalkMinutes: 0, parkingSpots: [spot] });
-    expect(byName('Kielder')).toMatchObject({ drivePointWalkMinutes: null, parkingSpots: [] });
   });
 
   it('writes the cache without an outcomes key', async () => {
@@ -746,5 +745,20 @@ describe('useForecasts — older days', () => {
     await act(async () => { releaseSlow([row('2026-03-03', 'SUNSET', { rating: 1 })]); });
 
     expect(bamburgh(result).forecastsByDate.get('2026-03-03').sunset.rating).toBe(5);
+  });
+});
+
+describe('useForecasts: seasons and Known for', () => {
+  it('reach a location as served, with the rest of its row', async () => {
+    fetchForecasts.mockResolvedValue([]);
+    fetchLocations.mockResolvedValue([
+      { ...LANDSCAPE_LOCATION, seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water' },
+    ]);
+    const { result } = renderHook(() => useForecasts());
+
+    // Waits on the fetched row itself: an earlier test's cached roster paints first.
+    await waitFor(() => expect(result.current.locations[0]).toMatchObject({
+      seasons: [{ code: 'MOSSFORTNIGHT', note: 'North gate' }], knownFor: 'Still water',
+    }));
   });
 });

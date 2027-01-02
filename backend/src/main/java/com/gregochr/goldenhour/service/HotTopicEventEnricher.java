@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.ExpandedHotTopicDetail;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.TideRunDay;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import org.springframework.stereotype.Service;
 
@@ -14,7 +15,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -22,9 +22,8 @@ import java.util.Set;
  * the frontend pill can lead with "day + event + time" ("Sat sunrise · 04:43 — …") instead of a
  * vague relative word buried in the prose.
  *
- * <p>The event a topic is about is a property of its type — a cloud inversion is a sunrise shoot,
- * an aurora is an after-dark shoot — so the mapping lives here rather than being threaded through
- * all thirteen detection strategies. Tide topics are resolved dynamically from the sunrise/sunset
+ * <p>The event a topic is about is a property of its type ({@link TopicType.Anchor}). Tide
+ * topics are resolved dynamically from the sunrise/sunset
  * alignment counts the strategy already computed. Topics with no clear solar anchor (storm surge,
  * clearances) are left without an event.
  *
@@ -41,42 +40,6 @@ public class HotTopicEventEnricher {
     private static final String SUNRISE = "SUNRISE";
     private static final String SUNSET = "SUNSET";
     private static final String NIGHT = "NIGHT";
-
-    /** Static event policy for topic types with a fixed solar anchor. Tides resolve dynamically. */
-    private static final Map<String, String> EVENT_BY_TYPE = Map.ofEntries(
-            Map.entry("INVERSION", SUNRISE),
-            // MIST names its own event per topic (sunrise AND sunset rows both count), so this
-            // entry is only the fallback for a topic that carries none: the admin simulation.
-            Map.entry("MIST", SUNRISE),
-            // SEA_MIST is sunrise-only and its detector stamps SUNRISE; the entry is the simulation fallback.
-            Map.entry("SEA_MIST", SUNRISE),
-            // FROST_MIST is sunrise-only and its detector stamps SUNRISE; the entry is the simulation fallback.
-            Map.entry("FROST_MIST", SUNRISE),
-            Map.entry("DUST", SUNSET),
-            // SNOW_FRESH names its own event per topic (sunrise AND sunset rows both count), so this
-            // entry is only the simulation fallback.
-            Map.entry("SNOW_FRESH", SUNRISE),
-            // SNOW_POSSIBLE names its own event as SNOW_FRESH does; this entry is the simulation fallback.
-            Map.entry("SNOW_POSSIBLE", SUNRISE),
-            Map.entry("SNOW_MIST", SUNRISE),
-            Map.entry("SNOW_TOPS", SUNRISE),
-            Map.entry("BLUEBELL", SUNRISE),
-            Map.entry("EQUINOX", SUNRISE),
-            Map.entry("AURORA", NIGHT),
-            Map.entry("NLC", NIGHT),
-            Map.entry("METEOR", NIGHT),
-            Map.entry("SUPERMOON", NIGHT));
-
-    /**
-     * Topic types whose detector stamps the event itself (it varies per topic, so no static policy
-     * can name it). MIST, SNOW_FRESH, SNOW_POSSIBLE and STORM_SURGE leave the clock time to this class; the two
-     * eclipses stamp the time as well, so for them the {@code timeOnly} branch never fires. ⚠️ A non-day-scoped
-     * type in neither this set nor {@link #EVENT_BY_TYPE} is dropped from every Plan card
-     * ({@code PlanWindowProjector.keysFor}); {@code HotTopicWindowAnchorRosterTest} enforces it.
-     */
-    private static final Set<String> EVENT_STAMPED_BY_DETECTOR =
-            Set.of("MIST", "SEA_MIST", "FROST_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "STORM_SURGE", "ECLIPSE",
-                    "LUNAR_ECLIPSE");
 
     private static final ZoneId LONDON = ZoneId.of("Europe/London");
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
@@ -117,12 +80,11 @@ public class HotTopicEventEnricher {
         return enrich(topics, HotTopicInputs.ofRosters(
                 locationRepository::findCoastalLocations,
                 locationRepository::findAllByEnabledTrueOrderByNameAsc,
-                locationRepository::findByBortleClassIsNotNullAndEnabledTrue,
-                locationRepository::findBluebellLocations));
+                locationRepository::findByBortleClassIsNotNullAndEnabledTrue));
     }
 
     /**
-     * As {@link #enrich(List)}, reading the four location rosters from the pass's shared inputs so
+     * As {@link #enrich(List)}, reading the three location rosters from the pass's shared inputs so
      * rosters a strategy already loaded are not loaded again.
      *
      * @param topics the aggregated hot topics
@@ -136,40 +98,19 @@ public class HotTopicEventEnricher {
         List<LocationEntity> enabled = inputs.enabledLocations();
         List<LocationEntity> coastal = inputs.coastalLocations();
         List<LocationEntity> darkSky = inputs.darkSkyLocations();
-        List<LocationEntity> bluebell = inputs.bluebellLocations();
         return topics.stream()
-                .map(topic -> enrichOne(topic, enabled, coastal, darkSky, bluebell))
+                .map(topic -> enrichOne(topic, enabled, coastal, darkSky))
                 .toList();
     }
 
-    /**
-     * The fixed solar event the static policy gives a topic type.
-     *
-     * @param type the topic type
-     * @return the event name, or null when the type has no fixed anchor
-     */
-    static String fixedEventFor(String type) {
-        return EVENT_BY_TYPE.get(type);
-    }
-
-    /**
-     * Whether a topic type's detector stamps its own event.
-     *
-     * @param type the topic type
-     * @return true when the detector names the event
-     */
-    static boolean isStampedByDetector(String type) {
-        return EVENT_STAMPED_BY_DETECTOR.contains(type);
-    }
-
     private HotTopic enrichOne(HotTopic topic, List<LocationEntity> enabled,
-            List<LocationEntity> coastal, List<LocationEntity> darkSky, List<LocationEntity> bluebell) {
+            List<LocationEntity> coastal, List<LocationEntity> darkSky) {
         HotTopic result = topic;
 
         // Photographic event type + time — skip when already set, or the topic has no date/anchor.
         // A detector-stamped event with no time yet (MIST, SNOW_FRESH, SNOW_POSSIBLE) keeps it and gains the time.
         boolean timeOnly = topic.eventType() != null && topic.eventTime() == null
-                && EVENT_STAMPED_BY_DETECTOR.contains(topic.type())
+                && TopicType.of(topic.type()).map(t -> t.anchor().isStampedByDetector()).orElse(false)
                 && (SUNRISE.equals(topic.eventType()) || SUNSET.equals(topic.eventType()));
         if ((topic.eventType() == null || timeOnly) && topic.date() != null) {
             double[] latLon = resolveLatLon(topic, enabled);
@@ -184,7 +125,7 @@ public class HotTopicEventEnricher {
         // Qualifying locations — the exact spots the map overlay opens to. Backfill only when the
         // detecting strategy didn't already provide them (slot-based topics carry precise sets).
         if (result.locationNames() == null) {
-            List<String> names = qualifyingLocations(result, enabled, coastal, darkSky, bluebell);
+            List<String> names = qualifyingLocations(result, enabled, coastal, darkSky);
             if (!names.isEmpty()) {
                 result = result.withLocations(names);
             }
@@ -194,27 +135,26 @@ public class HotTopicEventEnricher {
 
     /**
      * The specific spots to show for a topic on the map: locations of the right kind — coastal for
-     * tides/supermoon, dark-sky for aurora/NLC/meteor, bluebell woodland for bluebell, else any
+     * tides/supermoon, dark-sky for aurora/NLC/meteor, else any
      * enabled location — that sit in the topic's regions.
      *
      * @param topic    the topic to resolve locations for
      * @param enabled  all enabled locations
      * @param coastal  coastal locations
      * @param darkSky  dark-sky (Bortle-classified) locations
-     * @param bluebell bluebell-woodland locations
      * @return the qualifying location names in the topic's regions; empty when none/regionless
      */
     private List<String> qualifyingLocations(HotTopic topic, List<LocationEntity> enabled,
-            List<LocationEntity> coastal, List<LocationEntity> darkSky, List<LocationEntity> bluebell) {
+            List<LocationEntity> coastal, List<LocationEntity> darkSky) {
         if (topic.regions() == null || topic.regions().isEmpty()) {
             return List.of();
         }
         Set<String> regions = new LinkedHashSet<>(topic.regions());
-        List<LocationEntity> kind = switch (topic.type()) {
-            case "KING_TIDE", "SPRING_TIDE", "SUPERMOON" -> coastal;
-            case "AURORA", "NLC", "METEOR" -> darkSky;
-            case "BLUEBELL" -> bluebell;
-            default -> enabled;
+        TopicType.Roster roster = TopicType.of(topic.type()).map(TopicType::roster).orElse(TopicType.Roster.ANY);
+        List<LocationEntity> kind = switch (roster) {
+            case COASTAL -> coastal;
+            case DARK_SKY -> darkSky;
+            case ANY -> enabled;
         };
         return kind.stream()
                 .filter(l -> l.getRegion() != null && regions.contains(l.getRegion().getName()))
@@ -228,10 +168,10 @@ public class HotTopicEventEnricher {
      * their tide aligns with (sunrise preferred on a tie); everything else uses the static policy.
      */
     private String resolveEventType(HotTopic topic, double[] latLon, LocalDate date) {
-        if ("KING_TIDE".equals(topic.type()) || "SPRING_TIDE".equals(topic.type())) {
+        if (TopicType.isTide(topic.type())) {
             return resolveTideEvent(topic, latLon, date);
         }
-        return EVENT_BY_TYPE.get(topic.type());
+        return TopicType.of(topic.type()).map(t -> t.anchor().fixedEvent()).orElse(null);
     }
 
     /**

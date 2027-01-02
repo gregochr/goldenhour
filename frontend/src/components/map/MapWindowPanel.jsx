@@ -370,6 +370,7 @@ export default function MapWindowPanel({
     <div
       ref={rootRef}
       data-testid="wf-win-panel"
+      data-map-obstacle="box"
       className="wf-win-panel"
       role="dialog"
       // Focusable programmatically, never a tab stop — the fallback target when the row a reader

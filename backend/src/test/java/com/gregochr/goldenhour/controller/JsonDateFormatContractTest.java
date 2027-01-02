@@ -20,11 +20,15 @@ import com.gregochr.goldenhour.model.runs.RunListStatus;
 import com.gregochr.goldenhour.model.runs.RunListSummary;
 import com.gregochr.goldenhour.model.runs.RunRange;
 import com.gregochr.goldenhour.model.Verdict;
+import com.gregochr.goldenhour.model.WarningDto;
+import com.gregochr.goldenhour.model.WarningsResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,6 +36,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
@@ -73,6 +78,24 @@ class JsonDateFormatContractTest extends AbstractControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
+    @Test
+    @DisplayName("the mapper that serves GET /api/warnings writes an attribution line on each warning")
+    void warnings_carryAttributionPerWarning() {
+        WarningDto warning = new WarningDto("W1", "1.0", "AMBER", List.of("SNOW"), 3, 2, null, null,
+                Instant.parse("2027-01-01T00:00:00Z"), null, "H", List.of(), null, null, null, false, List.of(),
+                null, null, null, java.util.Set.of(7L), false, null, null,
+                "Met Office Weather Warnings © Crown Copyright 2027");
+
+        JsonNode served = jsonMapper.valueToTree(new WarningsResponse(true, null, false, List.of(warning),
+                "https://example.test/", "Met Office Weather Warnings © Crown Copyright 2027"));
+
+        assertThat(served.get("warnings").get(0).get("attribution").asString())
+                .isEqualTo("Met Office Weather Warnings © Crown Copyright 2027");
+    }
 
     @Test
     @WithMockUser
@@ -120,7 +143,7 @@ class JsonDateFormatContractTest extends AbstractControllerTest {
         when(settingsService.getSettings(any())).thenReturn(new UserSettingsResponse(
                 "testuser", "test@example.com", "PRO_USER",
                 "DH1 3LE", 54.7761, -1.5733, "Durham, County Durham",
-                null, Instant.parse("2026-04-16T10:15:30Z"), null, null, false, true, false));
+                null, Instant.parse("2026-04-16T10:15:30Z"), null, null, false, true, false, true, false, false));
 
         mockMvc.perform(get("/api/user/settings"))
                 .andExpect(status().isOk())
@@ -155,7 +178,7 @@ class JsonDateFormatContractTest extends AbstractControllerTest {
         BriefingDay day = new BriefingDay(LocalDate.of(2026, 8, 28), List.of(eventSummary));
         DailyBriefingResponse briefing = new DailyBriefingResponse(
                 LocalDateTime.of(2026, 8, 28, 0, 0), "Lunar eclipse before dawn",
-                List.of(day), null, null, false, List.of(), List.of());
+                List.of(day), null, null, false, List.of());
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
 
         String slotPath = "$.days[0].eventSummaries[0].regions[0].slots[0]";
@@ -186,7 +209,7 @@ class JsonDateFormatContractTest extends AbstractControllerTest {
                 LocalDateTime.of(2026, 12, 12, 8, 5), LocalDateTime.of(2026, 12, 12, 15, 40));
         DailyBriefingResponse briefing = new DailyBriefingResponse(
                 LocalDateTime.of(2026, 12, 10, 6, 0), "Big seas", List.of(), null, null, false,
-                List.of(), List.of()).withBigSeas(List.of(aligned, unaligned));
+                List.of()).withBigSeas(List.of(aligned, unaligned));
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
 
         mockMvc.perform(get("/api/briefing"))
@@ -220,7 +243,7 @@ class JsonDateFormatContractTest extends AbstractControllerTest {
     void getBriefing_omitsBigSeasWhenNull() throws Exception {
         DailyBriefingResponse briefing = new DailyBriefingResponse(
                 LocalDateTime.of(2026, 12, 10, 6, 0), "Calm", List.of(), null, null, false,
-                List.of(), List.of());
+                List.of());
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
 
         mockMvc.perform(get("/api/briefing"))

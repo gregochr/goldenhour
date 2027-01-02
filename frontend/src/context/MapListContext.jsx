@@ -13,8 +13,9 @@ import { createContext, useContext } from 'react';
  * onPick}}: the Map's selected window key, the set of {@code heatSpotKey}s the Map holds in scope (so the list's
  * counts match the Map's), the Map's own rating floor and drive tier ids, and the callback that selects a place on
  * the Map in place. It returns true when the list opened and false when the shell refused it (another layer stands).
+ * {@code refreshCard(card)} hands an open night list its card again when the served night changes.
  *
- * @type {import('react').Context<?{openList: function(object): boolean}>}
+ * @type {import('react').Context<?{openList: function(object): boolean, refreshCard: function(object): void}>}
  */
 export const MapListContext = createContext(null);
 

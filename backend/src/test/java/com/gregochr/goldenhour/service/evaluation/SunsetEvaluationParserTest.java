@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import tools.jackson.databind.ObjectMapper;
-import com.gregochr.goldenhour.model.BluebellEvaluation;
 import com.gregochr.goldenhour.model.WoodlandEvaluation;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
 import org.junit.jupiter.api.DisplayName;
@@ -57,19 +56,6 @@ class SunsetEvaluationParserTest {
     }
 
     @Test
-    @DisplayName("parseBluebellEvaluation() parses rating, summary and headline (strict JSON)")
-    void parseBluebellEvaluation_strictJson_parsesAllFields() {
-        BluebellEvaluation result = parser.parseBluebellEvaluation(
-                "{\"rating\": 4, \"summary\": \"Soft even light if they're in flower.\","
-                + " \"headline\": \"Bright overcast over the carpet\"}",
-                new ObjectMapper());
-
-        assertThat(result.rating()).isEqualTo(4);
-        assertThat(result.summary()).isEqualTo("Soft even light if they're in flower.");
-        assertThat(result.headline()).isEqualTo("Bright overcast over the carpet");
-    }
-
-    @Test
     @DisplayName("parseWoodlandEvaluation() parses rating, summary and headline (strict JSON)")
     void parseWoodlandEvaluation_strictJson_parsesAllFields() {
         WoodlandEvaluation result = parser.parseWoodlandEvaluation(
@@ -83,10 +69,9 @@ class SunsetEvaluationParserTest {
     }
 
     @Test
-    @DisplayName("parseWoodlandEvaluation() salvages an unescaped quote, as bluebell does")
+    @DisplayName("parseWoodlandEvaluation() salvages an unescaped quote")
     void parseWoodlandEvaluation_unescapedQuote_salvagesRatingAndSummary() {
-        // The two subject prompts share one strict-then-salvage implementation precisely so this
-        // path cannot drift between them; the shared method is what this asserts.
+        // The strict-then-salvage path: an unescaped quote must not lose the rating.
         WoodlandEvaluation result = parser.parseWoodlandEvaluation(
                 "{\"rating\": 3, \"summary\": \"Flat light, the \"green desert\" of midsummer.\"}",
                 new ObjectMapper());
@@ -96,7 +81,7 @@ class SunsetEvaluationParserTest {
     }
 
     @Test
-    @DisplayName("parseWoodlandEvaluation() names woodland, not bluebell, when it cannot recover")
+    @DisplayName("parseWoodlandEvaluation() names woodland when it cannot recover")
     void parseWoodlandEvaluation_unrecoverable_namesTheRightSubject() {
         assertThatThrownBy(() -> parser.parseWoodlandEvaluation("not json at all", new ObjectMapper()))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -104,35 +89,14 @@ class SunsetEvaluationParserTest {
     }
 
     @Test
-    @DisplayName("parseBluebellEvaluation() tolerates a missing headline (optional field)")
-    void parseBluebellEvaluation_noHeadline_returnsNullHeadline() {
-        BluebellEvaluation result = parser.parseBluebellEvaluation(
+    @DisplayName("parseWoodlandEvaluation() tolerates a missing headline (optional field)")
+    void parseWoodlandEvaluation_noHeadline_returnsNullHeadline() {
+        WoodlandEvaluation result = parser.parseWoodlandEvaluation(
                 "{\"rating\": 2, \"summary\": \"Too breezy under a part-leafed canopy.\"}",
                 new ObjectMapper());
 
         assertThat(result.rating()).isEqualTo(2);
         assertThat(result.headline()).isNull();
-    }
-
-    @Test
-    @DisplayName("parseBluebellEvaluation() falls back to regex when the summary has raw quotes")
-    void parseBluebellEvaluation_unescapedQuotes_recoversViaRegex() {
-        // An unescaped inner quote breaks strict JSON; the bounded/salvage regex still recovers
-        // the rating and summary rather than dropping the slot.
-        BluebellEvaluation result = parser.parseBluebellEvaluation(
-                "{\"rating\": 5, \"summary\": \"Mist and low sun \"crepuscular\" rays.\"}",
-                new ObjectMapper());
-
-        assertThat(result.rating()).isEqualTo(5);
-        assertThat(result.summary()).isNotBlank();
-    }
-
-    @Test
-    @DisplayName("parseBluebellEvaluation() throws when neither JSON nor regex recovers a summary")
-    void parseBluebellEvaluation_unparseable_throws() {
-        assertThatThrownBy(() -> parser.parseBluebellEvaluation(
-                "not json at all", new ObjectMapper()))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

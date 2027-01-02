@@ -10,11 +10,9 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.HotTopic;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
-import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -97,11 +95,11 @@ class BriefingServiceOverlayAndFlightTest {
                 mock(LocationService.class), mock(BriefingWeatherLoader.class),
                 mock(JobRunService.class), briefingCacheRepository, MAPPER,
                 mock(BriefingHeadlineGenerator.class),
-                mock(BriefingGlossService.class), mock(BluebellGlossService.class),
+                mock(BriefingGlossService.class),
                 auroraSummaryBuilder, mock(BriefingHierarchyBuilder.class),
                 mock(BriefingSlotBuilder.class), mock(ApplicationEventPublisher.class),
                 hotTopicAggregator, mock(EvaluationViewService.class),
-                mock(SeasonalWindow.class), mock(NlcClarityService.class),
+                mock(NlcClarityService.class),
                 mock(MeteorClarityService.class), mock(SurgeCurveService.class), clock,
                 mock(MarineWaveRefreshService.class), mock(BriefingRegionSnapshotService.class),
                 assembler, mock(BriefingRegionEvaluationRollup.class), eclipseSightAssembler,
@@ -124,7 +122,7 @@ class BriefingServiceOverlayAndFlightTest {
 
     private static DailyBriefingResponse briefing(String headline, List<HotTopic> topics, List<BriefingDay> days) {
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 28, 9, 0), headline, days, null, null, false,
-        topics, List.of());
+        topics);
     }
 
     private void persisted(DailyBriefingResponse response) throws Exception {

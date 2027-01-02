@@ -53,7 +53,7 @@ export default function ShellThisWeek({
   setWeekNode, isMobile, generatedAt, weekBest, openWeekBest, furtherAheadJumpLabel, openFurtherAhead, watchingCount,
   comingUpBadge, safety, heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets, picksFacts,
   heatSpots, reachById, effectiveReachById, hotTopics, comingUpEntries, comingUpEntryIds, planWindowKeys, showOnMap,
-  forecastDates, setGraduatedIds, openQuietDays, toggleQuietDay, openWindowOnMap, openYourPlace, askHighlight,
+  forecastDates, openQuietDays, toggleQuietDay, laneBlocks, openWindowOnMap, openYourPlace, askHighlight,
   todayStr, light, origin, homeCoords, picksLocked, searchHeld, setSearchSeed, loading, empty,
   holding = false, phase, onStripDrawn,
 }) {
@@ -114,9 +114,9 @@ export default function ShellThisWeek({
           renderedEntryIds={comingUpEntryIds}
           openableKeys={planWindowKeys}
           forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
-          onLaneEntryIds={setGraduatedIds}
           quietOpen={openQuietDays}
           onQuietToggle={toggleQuietDay}
+          lanesOpen={laneBlocks.open} onLanesToggle={laneBlocks.toggle}
           onShowOnMap={showOnMap ?? NO_MAP_DOOR}
           onOpenLaneOnMap={openWindowOnMap}
           onOpenWatched={openYourPlace}
@@ -154,6 +154,8 @@ ShellThisWeek.propTypes = {
     name: PropTypes.string,
     place: PropTypes.string,
     rating: PropTypes.number,
+    region: PropTypes.string,
+    word: PropTypes.string,
   }),
   openWeekBest: PropTypes.func.isRequired,
   furtherAheadJumpLabel: PropTypes.string,
@@ -176,9 +178,10 @@ ShellThisWeek.propTypes = {
   planWindowKeys: PropTypes.instanceOf(Set),
   showOnMap: PropTypes.func,
   forecastDates: PropTypes.arrayOf(PropTypes.string),
-  setGraduatedIds: PropTypes.func.isRequired,
   openQuietDays: PropTypes.instanceOf(Set),
   toggleQuietDay: PropTypes.func.isRequired,
+  /** The `date:block` lane blocks opened past their cap, and the toggle. */
+  laneBlocks: PropTypes.shape({ open: PropTypes.instanceOf(Set), toggle: PropTypes.func }).isRequired,
   openWindowOnMap: PropTypes.func.isRequired,
   openYourPlace: PropTypes.func.isRequired,
   askHighlight: PropTypes.instanceOf(Map),

@@ -40,12 +40,21 @@ import java.util.stream.Collectors;
  * </ol>
  *
  * <p>Base score is 3★. Each factor applies a modifier. Persistent fog
- * (&lt;1 km visibility for every night hour) hard-caps to 1★.
+ * (&lt;1 km visibility for every usable night hour) hard-caps to 1★.
+ *
+ * <p>A night hour is usable only if it has low, mid and high cloud and visibility. A missing value is
+ * neither clear nor fog: the hour is left out, and a night with too few usable hours is not scored.
  */
 @Service
 public class AstroConditionsService {
 
     private static final Logger LOG = LoggerFactory.getLogger(AstroConditionsService.class);
+
+    /**
+     * Tonight and tomorrow night: the first of the nights a run scores, which alone decide whether a held
+     * forecast can be reused.
+     */
+    static final int NEAR_NIGHTS = 2;
 
     private final OpenMeteoClient openMeteoClient;
     private final SolarService solarService;
@@ -97,6 +106,8 @@ public class AstroConditionsService {
 
     /**
      * Scores all dark-sky locations for the given dates from a fresh forecast fetch and persists results.
+     * A place with too few hours holding cloud and visibility for a night gets no row for it, so any earlier
+     * row stays.
      *
      * @param dates the nights to score
      * @return total number of location-dates scored
@@ -108,8 +119,10 @@ public class AstroConditionsService {
 
     /**
      * As {@link #evaluateAndPersist}, but reading the forecasts a cycle has just fetched: a grid cell that
-     * {@link RecentForecastCache} still holds, with every hour and variable these nights need, is not fetched
-     * again, and each other cell is fetched once and shared by all its places.
+     * {@link RecentForecastCache} still holds, with every hour and variable the first {@value #NEAR_NIGHTS}
+     * nights need, is not fetched again, and each other cell is fetched once and shared by all its places.
+     * Later nights are scored from whatever forecast that gives, under the same per-place rules, and never
+     * cause a fetch of their own.
      *
      * <p><b>Declared input change:</b> places in one grid cell share one forecast, as the cycle's ratings do.
      *
@@ -126,6 +139,7 @@ public class AstroConditionsService {
      * already scored, so it must not make them worse. A place is scored only from a forecast with every night
      * hour and value, and a night is written only when that rescores every place of its latest stored run.
      * Otherwise the night is left as it was: readers that take only the latest run would lose the places missed.
+     * A night with no stored row is written only when every enabled dark-sky place was scored.
      *
      * @param dates the nights to score
      * @return total number of location-dates scored
@@ -160,7 +174,7 @@ public class AstroConditionsService {
         for (LocalDate date : dates) {
             List<AstroConditionsEntity> night = scoreNight(date, locations, forecastCache, now, wholeNightsOnly);
             if (wholeNightsOnly && !rescoresStoredNight(date, stored, locations, night)) {
-                LOG.warn("Astro conditions: {} could only be partly rescored, so the night is left as it was",
+                LOG.warn("Astro conditions: {} could only be partly scored, so the night is left as it was",
                         date);
                 continue;
             }
@@ -205,13 +219,19 @@ public class AstroConditionsService {
         return forecast != null && coversNights(forecast, List.of(date));
     }
 
-    /** Whether the results include every place, still scored, of the date's latest stored run. */
+    /**
+     * Whether the results include every place, still scored, of the date's latest stored run; with no stored
+     * row for such a place, every place.
+     */
     private static boolean rescoresStoredNight(LocalDate date, List<AstroConditionsEntity> stored,
             List<LocationEntity> locations, List<AstroConditionsEntity> results) {
         Set<Long> scoredPlaces = locations.stream().map(LocationEntity::getId).collect(Collectors.toSet());
         List<AstroConditionsEntity> rows = stored.stream()
                 .filter(r -> date.equals(r.getForecastDate()) && scoredPlaces.contains(r.getLocation().getId()))
                 .toList();
+        if (rows.isEmpty()) {
+            return results.size() == locations.size();
+        }
         Instant latest = rows.stream().map(AstroConditionsEntity::getRunTimestamp)
                 .max(Comparator.naturalOrder()).orElse(null);
         Set<Long> rescored = results.stream().map(r -> r.getLocation().getId()).collect(Collectors.toSet());
@@ -268,6 +288,7 @@ public class AstroConditionsService {
      */
     private Map<String, OpenMeteoForecastResponse> heldOrFetched(List<LocationEntity> locations,
             List<LocalDate> dates) {
+        List<LocalDate> deciding = dates.subList(0, Math.min(NEAR_NIGHTS, dates.size()));
         Map<String, List<LocationEntity>> cells = new LinkedHashMap<>();
         for (LocationEntity loc : locations) {
             cells.computeIfAbsent(RecentForecastCache.cellKey(loc), k -> new ArrayList<>()).add(loc);
@@ -277,7 +298,7 @@ public class AstroConditionsService {
         List<double[]> coords = new ArrayList<>();
         for (Map.Entry<String, List<LocationEntity>> cell : cells.entrySet()) {
             OpenMeteoForecastResponse held = recentForecastCache.get(cell.getKey())
-                    .filter(forecast -> coversNights(forecast, dates))
+                    .filter(forecast -> coversNights(forecast, deciding))
                     .orElse(null);
             if (held != null) {
                 byCell.put(cell.getKey(), held);
@@ -339,18 +360,32 @@ public class AstroConditionsService {
         if (!coversWholeNight(forecast, dawn)) {
             return false;
         }
-        LocalDateTime hour = dusk.truncatedTo(ChronoUnit.HOURS);
-        if (hour.isBefore(dusk)) {
-            hour = hour.plusHours(1);
-        }
-        for (; hour.isBefore(dawn); hour = hour.plusHours(1)) {
+        for (LocalDateTime hour : wholeHours(dusk, dawn)) {
             Integer i = index.get(hour);
-            if (i == null || !hasValue(hourly.getCloudCoverLow(), i) || !hasValue(hourly.getCloudCoverMid(), i)
-                    || !hasValue(hourly.getCloudCoverHigh(), i) || !hasValue(hourly.getVisibility(), i)) {
+            if (i == null || !hasAllValues(hourly, i)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** The whole hours from dusk (inclusive) to dawn (exclusive). */
+    private static List<LocalDateTime> wholeHours(LocalDateTime dusk, LocalDateTime dawn) {
+        LocalDateTime hour = dusk.truncatedTo(ChronoUnit.HOURS);
+        if (hour.isBefore(dusk)) {
+            hour = hour.plusHours(1);
+        }
+        List<LocalDateTime> hours = new ArrayList<>();
+        for (; hour.isBefore(dawn); hour = hour.plusHours(1)) {
+            hours.add(hour);
+        }
+        return hours;
+    }
+
+    /** Whether the hour has every value the scoring reads. */
+    private static boolean hasAllValues(OpenMeteoForecastResponse.Hourly hourly, int index) {
+        return hasValue(hourly.getCloudCoverLow(), index) && hasValue(hourly.getCloudCoverMid(), index)
+                && hasValue(hourly.getCloudCoverHigh(), index) && hasValue(hourly.getVisibility(), index);
     }
 
     private static boolean hasValue(List<?> values, int index) {
@@ -379,8 +414,7 @@ public class AstroConditionsService {
             }
 
             List<NightHour> nightHours = extractNightHours(forecast, dusk, dawn);
-            if (nightHours.isEmpty()) {
-                LOG.warn("No night hours for {} on {}", location.getName(), date);
+            if (!canScore(nightHours, location, date, dusk, dawn)) {
                 return null;
             }
 
@@ -481,7 +515,8 @@ public class AstroConditionsService {
      * <p>Deliberately a <em>day</em> test rather than an instant one. The failure mode is a whole
      * missing day, and the post-midnight half of the night with it; an instant test would also
      * reject an array that simply stops an hour short of a dawn it otherwise covers, which is a
-     * different and much less consequential thing.
+     * different and much less consequential thing. How many of the night's hours the array must
+     * hold is judged separately, on the usable hours.
      *
      * <p>This has to exist separately from {@link #extractNightHours}, which filters over whatever
      * hours are present and so returns a <em>truncated</em> night rather than an empty one — the
@@ -503,8 +538,26 @@ public class AstroConditionsService {
         return !lastHour.toLocalDate().isBefore(dawn.toLocalDate());
     }
 
+    /** Whether there are any usable hours, and enough of the night's to score it; warns if not. */
+    private static boolean canScore(List<NightHour> usable, LocationEntity location, LocalDate date,
+            LocalDateTime dusk, LocalDateTime dawn) {
+        if (usable.isEmpty()) {
+            LOG.warn("No night hours for {} on {}", location.getName(), date);
+            return false;
+        }
+        int expected = wholeHours(dusk, dawn).size();
+        boolean enough = expected - usable.size() <= MAX_MISSING_HOURS
+                && usable.size() * USABLE_SHARE_DENOMINATOR >= expected * USABLE_SHARE_NUMERATOR;
+        if (!enough) {
+            LOG.warn("Too few hours with cloud and visibility for {} on {}: {} of {}, not scored",
+                    location.getName(), date, usable.size(), expected);
+        }
+        return enough;
+    }
+
     /**
-     * Extracts hourly weather data falling within the night window.
+     * Extracts hourly weather data falling within the night window. An hour lacking any of low, mid or high
+     * cloud or visibility is left out: a missing value is neither clear sky nor fog.
      */
     List<NightHour> extractNightHours(OpenMeteoForecastResponse forecast, LocalDateTime dusk,
                                       LocalDateTime dawn) {
@@ -514,15 +567,11 @@ public class AstroConditionsService {
 
         for (int i = 0; i < times.size(); i++) {
             LocalDateTime time = LocalDateTime.parse(times.get(i));
-            if (!time.isBefore(dusk) && time.isBefore(dawn)) {
-                int cloudLow = safeInt(hourly.getCloudCoverLow(), i);
-                int cloudMid = safeInt(hourly.getCloudCoverMid(), i);
-                int cloudHigh = safeInt(hourly.getCloudCoverHigh(), i);
-                int effectiveCloud = Math.max(cloudLow, Math.max(cloudMid, cloudHigh));
+            if (!time.isBefore(dusk) && time.isBefore(dawn) && hasAllValues(hourly, i)) {
+                int effectiveCloud = Math.max(hourly.getCloudCoverLow().get(i),
+                        Math.max(hourly.getCloudCoverMid().get(i), hourly.getCloudCoverHigh().get(i)));
 
-                double visM = safeDouble(hourly.getVisibility(), i);
-
-                result.add(new NightHour(effectiveCloud, visM));
+                result.add(new NightHour(effectiveCloud, hourly.getVisibility().get(i)));
             }
         }
         return result;
@@ -647,20 +696,6 @@ public class AstroConditionsService {
         return Math.max(min, Math.min(max, value));
     }
 
-    private static int safeInt(List<Integer> list, int idx) {
-        if (list == null || idx >= list.size() || list.get(idx) == null) {
-            return 0;
-        }
-        return list.get(idx);
-    }
-
-    private static double safeDouble(List<Double> list, int idx) {
-        if (list == null || idx >= list.size() || list.get(idx) == null) {
-            return 0.0;
-        }
-        return list.get(idx);
-    }
-
     // -------------------------------------------------------------------------
     // Constants
     // -------------------------------------------------------------------------
@@ -670,6 +705,14 @@ public class AstroConditionsService {
 
     /** Visibility below this value (in metres) is considered fog. */
     static final double FOG_THRESHOLD_M = 1000.0;
+
+    /** The most night hours that may lack a reading for the night still to be scored. */
+    private static final int MAX_MISSING_HOURS = 2;
+
+    /** At least this many in every {@link #USABLE_SHARE_DENOMINATOR} night hours must be usable. */
+    private static final int USABLE_SHARE_NUMERATOR = 3;
+
+    private static final int USABLE_SHARE_DENOMINATOR = 4;
 
     /** Reference latitude for twilight calculations (Durham, UK). */
     private static final double REFERENCE_LAT = 54.776;

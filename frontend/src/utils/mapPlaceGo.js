@@ -116,10 +116,10 @@ function arrivalWords(leave) {
  * @param {object} args.location the selected place
  * @param {?object} args.event the active EV row (a solar row gives the leave-by its event instant)
  * @param {?object} args.scoreIndex the score index the event instant is read from
- * @param {?number} args.driveMinutes the reader's measured drive (the active origin's), or null
+ * @param {{driveMinutes: ?number, walkMinutes: ?number}} args.journey the reader's measured drive (the active
+ *        origin's), or null, with the walk from the drive point it ends at ({@code leaveBy.js}); both are dropped
+ *        when the minutes do not fit the destination
  * @param {?string} args.driveTo the drive point's name when the minutes are measured to one
- * @param {?number} [args.walkMinutes] the walk from the drive point the minutes are to; dropped with them when they
- *        do not fit the destination
  * @param {?number} [args.distanceMiles] the served straight-line miles (home origin only); said in the accessible name
  *        unless the minutes are to a drive point
  * @returns {{label: string, sub: string, name: string, href: string, target: (string|undefined),
@@ -129,16 +129,16 @@ function arrivalWords(leave) {
  *          accessible name and its link ({@link directionsLink})
  */
 export function placeGo({
-  location, event, scoreIndex, driveMinutes, driveTo, walkMinutes, distanceMiles = null,
+  location, event, scoreIndex, journey, driveTo, distanceMiles = null,
 }) {
   const solar = event?.kind === 'solar';
   const score = solar
     ? lookupForWindow(scoreIndex, location.id, location.name, event.date, event.eventType)
     : null;
   // Minutes that were not measured to the destination are shown nowhere, and the walk goes with them.
-  const measured = driveFits(location, driveTo) ? { driveMinutes, walkMinutes } : {};
+  const measured = driveFits(location, driveTo) ? journey : null;
   const facts = calloutFacts({
-    ...measured,
+    journey: measured,
     distanceMiles,
     driveTo,
     eventTimeIso: eventInstantOf(score, event?.eventType),
@@ -148,7 +148,7 @@ export function placeGo({
   const leave = facts.find((fact) => fact.key === 'leave') ?? null;
   const driven = facts.some((fact) => fact.key === 'drive');
   const { lat, lon, name: destination } = goDestination(location);
-  const drive = driven ? `${formatDriveDuration(driveMinutes)} drive to ${destination}` : null;
+  const drive = driven ? `${formatDriveDuration(journey.driveMinutes)} drive to ${destination}` : null;
   const label = leave ? `Leave by ${leave.value}` : 'Directions';
   // The facts' own rule: minutes to a drive point print no miles (those are measured to the pin).
   const miles = driven && !driveTo && Number.isFinite(distanceMiles) ? `${distanceMiles} mi` : null;

@@ -160,7 +160,7 @@ class AskSnapshotBuilderGoldenTest {
 
     private static HotTopic topic(String type, LocalDate date, String safetyNote, String eventType) {
         return new HotTopic(type, type + " label", "detail", date, 1, null, List.of("Coast"), "description", null,
-                eventType, null, null, null, null, null, null, null, null, null, safetyNote, null, null);
+                eventType, null, null, null, null, null, null, null, null, null, safetyNote, null, null, null);
     }
 
     private static ComingUpEntry entry(String type, String title, LocalDate start, String detail) {
@@ -212,7 +212,7 @@ class AskSnapshotBuilderGoldenTest {
         DailyBriefingResponse briefing = new DailyBriefingResponse(AskFixtures.GENERATED_AT, "headline",
                 List.of(later, today, tomorrow), null, null, true,
                 List.of(topic("ECLIPSE", TODAY, "Use a filter", "SUNSET"), topic("AURORA", TOMORROW, null, "NIGHT")),
-                List.of(), List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET),
+                List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET),
                         new PlanRenderedEvent(TOMORROW, TargetType.SUNRISE),
                         new PlanRenderedEvent(TOMORROW, TargetType.SUNSET)));
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
@@ -230,9 +230,10 @@ class AskSnapshotBuilderGoldenTest {
         WarningDto live = new WarningDto("W1", "2.0", "AMBER", List.of("SNOW"), 3, 3,
                 Instant.parse("2026-10-05T06:00:00Z"), Instant.parse("2026-10-06T18:00:00Z"), null, null, "Snow",
                 List.of("Heavy snow."), null, null, null, true, List.of("NE"), null, null, null, Set.of(1L), false,
-                null, null);
+                null, null, "attribution");
         WarningDto simulated = new WarningDto("W2", "1.0", "RED", List.of(), null, null, null, null, null, null,
-                null, List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), true, null, null);
+                null, List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), true, null, null,
+                null);
         when(warningService.served()).thenReturn(new WarningsResponse(true, Instant.parse("2026-10-05T11:55:00Z"),
                 false, List.of(live, simulated), "https://example.test/warnings", "attribution"));
         nightRows(TODAY);
@@ -279,7 +280,7 @@ class AskSnapshotBuilderGoldenTest {
         days.add(AskFixtures.day(LATER, withFacts(TargetType.SUNSET, LATER.atTime(18, 0),
                 AskFixtures.fact(1L, "A", "HIGH", true, "x"))));
         DailyBriefingResponse briefing = new DailyBriefingResponse(null, "headline", days, null, null, false, null,
-                List.of(), List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET)));
+                List.of(new PlanRenderedEvent(TODAY, TargetType.SUNSET)));
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
         when(almanacService.getFeed(AlmanacService.DEFAULT_DAYS)).thenThrow(new IllegalStateException("almanac"));
         when(areas.load()).thenThrow(new IllegalStateException("areas"));

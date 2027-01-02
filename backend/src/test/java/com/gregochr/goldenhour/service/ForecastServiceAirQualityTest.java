@@ -22,6 +22,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.off;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -56,7 +57,8 @@ class ForecastServiceAirQualityTest {
                 new OpenMeteoService(client, mock(JobRunService.class)), augmentor, repository,
                 mock(ApplicationEventPublisher.class), new WeatherTriageEvaluator(),
                 mock(SlotAtmosphereWriter.class),
-                Clock.fixed(Instant.parse("2026-06-21T12:00:00Z"), ZoneOffset.UTC), new AppBuild("v1.0.0"));
+                Clock.fixed(Instant.parse("2026-06-21T12:00:00Z"), ZoneOffset.UTC), new AppBuild("v1.0.0"),
+                new LowCloudBlendStep(off(), new WeatherTriageEvaluator()));
 
         ForecastPreEvalResult result = service.fetchWeatherAndTriage(location, DATE, TargetType.SUNSET,
                 Set.of(), EvaluationModel.SONNET, null);

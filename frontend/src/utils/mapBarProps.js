@@ -33,7 +33,7 @@ export function buildRegionsJumpProps({
 
 /** The popover's reader filters: rating, subject, drive and dark sky. */
 function filterChoiceProps({
-  minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasonalFeatures, role, driveLocked,
+  minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasons, role, driveLocked,
   driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, ratingWords, eventType,
 }) {
   return {
@@ -44,7 +44,7 @@ function filterChoiceProps({
     activeTypeFilters,
     onToggleType: toggleTypeFilter,
     subjectChips: MAP_FILTER_CHIPS,
-    seasonalFeatures,
+    seasons,
     role,
     // The shared tier, shown as Any when it cannot act: for a locked reader, and for one whose drives are
     // unmeasured (see `driveTierMeasured`), no tier filters anything, so none is shown pressed.
@@ -134,14 +134,13 @@ export function buildFiltersPopoverProps(args) {
  * either closes the other, and with the map-background click controller inside `MapContainer`.
  */
 export function buildWindowControlProps({
-  shaped, auroraAlertNight, auroraAlertLevel, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
+  shaped, nightNav, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
   evVerdicts, heatArea, heat, activeMapEvent, openDrilldown, winPillRef, stepControlRef, startOlderLoad,
-  ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, auroraDoor, handlePeekPress, sheetSection,
+  ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, handlePeekPress, sheetSection,
 }) {
   return {
     shaped,
-    auroraAlertNight,
-    auroraAlertLevel,
+    nightNav,
     events: mapEvents,
     activeIndex: activeEvIndex,
     onSelect: selectEvRow,
@@ -189,8 +188,6 @@ export function buildWindowControlProps({
     todayStr: mapTodayStr,
     thinCounts,
     betterNext,
-    // Desktop only: the phone's menu never opens (`pillOverride`), its door is in the peek sheet.
-    auroraDoor: isMobile ? null : auroraDoor,
     // Phone only (map-mobile-sheet-plan.md §3 M2 task 4) — the pill body toggles the peek
     // sheet's Windows section instead of this control's own dropdown, which stays permanently
     // closed there (`open` is `openMapMenu === 'window'`, a value the phone never sets). See

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+/** A journey with no walk recorded unless one is named. */
+const trip = (driveMinutes, walkMinutes = null) => ({ driveMinutes, walkMinutes });
+
 // Loaded afresh in each test so the module-level dock-width and event-word tables are evaluated during a test.
 let ASK_DOCK_WIDTHS;
 let PLACE_PANEL_MAX_WIDTH;
@@ -73,7 +76,7 @@ describe('placePanelPan — a place under a control, inside the clear area', () 
 
 describe('calloutFacts — the event the leave-by fact names', () => {
   const leave = (eventType) => calloutFacts({
-    driveMinutes: 47, distanceMiles: 25, eventTimeIso: '2026-06-15T03:52:00Z', eventType,
+    journey: trip(47), distanceMiles: 25, eventTimeIso: '2026-06-15T03:52:00Z', eventType,
   }).find((fact) => fact.key === 'leave');
 
   it('names a sunrise and a sunset by their own word', () => {

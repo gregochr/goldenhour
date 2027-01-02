@@ -23,6 +23,7 @@ import com.gregochr.goldenhour.service.AstroConditionsService;
 import com.gregochr.goldenhour.service.BriefingService;
 import com.gregochr.goldenhour.service.EclipseAlmanacSource;
 import com.gregochr.goldenhour.service.EclipseHotTopicStrategy;
+import com.gregochr.goldenhour.service.SeasonAlmanacSource;
 import com.gregochr.goldenhour.service.PlanWindowProjector;
 import com.gregochr.goldenhour.service.SolarEventFreshness;
 import com.gregochr.goldenhour.service.TravelDayService;
@@ -330,15 +331,15 @@ public class AskSnapshotBuilder {
                     if (w != null && w.warningId() != null && !w.simulated()) {
                         items.add(new AskSnapshot.Warning(w.warningId(), w.warningVersion(), w.level(),
                                 w.weatherTypes(), w.validFrom(), w.validTo(), w.headline(), w.whatToExpect(),
-                                w.updated(), w.locationIds()));
+                                w.updated(), w.locationIds(), w.attribution()));
                     }
                 }
             }
             return new AskSnapshot.Warnings(true, served.stale(), items, served.metOfficeUrl(),
-                    served.attribution(), served.lastCheckedAt());
+                    served.lastCheckedAt());
         } catch (RuntimeException e) {
             LOG.warn("[ASK] Could not read the weather warnings for the snapshot: {}", e.toString());
-            return new AskSnapshot.Warnings(true, true, List.of(), null, null);
+            return new AskSnapshot.Warnings(true, true, List.of(), null);
         }
     }
 
@@ -521,6 +522,8 @@ public class AskSnapshotBuilder {
             List<ComingUpEntry> entries = almanacService.getFeed(AlmanacService.DEFAULT_DAYS)
                     .entries();
             return entries.stream()
+                    // Seasons are not offered to Ask (place-highlights-plan.md S4).
+                    .filter(e -> !SeasonAlmanacSource.TYPE.equals(e.type()))
                     .map(e -> new AskSnapshot.ComingUp(e.type(), e.title(), e.startDate(),
                             e.endDate(), e.detail(), safetyNoteFor(e.type()),
                             e.coincidence().stream().map(ComingUpCoincidenceLine::type)

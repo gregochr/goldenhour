@@ -5,7 +5,6 @@ import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CoastalParameters;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
-import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.StormSurgeBreakdown;
 import com.gregochr.goldenhour.model.TideRiskLevel;
 import com.gregochr.goldenhour.model.TideSnapshot;
@@ -20,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,7 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,9 +62,7 @@ class ForecastDataAugmentorSurgeTest {
         augmentor = new ForecastDataAugmentor(openMeteoService, solarService, tideService,
                 new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
                         mock(TideLevelIndex.class)),
-                weatherAugmentedTideService, surgeCalibrationLogger,
-                new BluebellConditionService(),
-                new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
+                weatherAugmentedTideService, surgeCalibrationLogger);
     }
 
     private AtmosphericData baseDataWithTide() {
@@ -106,7 +102,7 @@ class ForecastDataAugmentorSurgeTest {
 
         assertThat(result.surge()).isNull();
         verify(weatherAugmentedTideService, never()).augment(
-                anyDouble(), anyDouble(), anyDouble(), any(), anyString(), anyDouble(), anyDouble());
+                anyDouble(), anyDouble(), anyDouble(), any(), anyBoolean(), anyDouble(), anyDouble());
     }
 
     @Test
@@ -141,7 +137,7 @@ class ForecastDataAugmentorSurgeTest {
                 TideRiskLevel.MODERATE, "Test surge");
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
         when(weatherAugmentedTideService.augment(
-                anyDouble(), anyDouble(), anyDouble(), any(), anyString(), anyDouble(), anyDouble()))
+                anyDouble(), anyDouble(), anyDouble(), any(), anyBoolean(), anyDouble(), anyDouble()))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(
                         surge, 3.95, 5.15));
 
@@ -156,12 +152,12 @@ class ForecastDataAugmentorSurgeTest {
     }
 
     @Test
-    @DisplayName("King tide detected from tide stats")
+    @DisplayName("Big water above P95 reaches the surge service")
     void kingTideDetected() {
         AtmosphericData base = baseDataWithTide();
         OpenMeteoForecastResponse response = buildForecastResponse(990, 15, 60);
 
-        // p95HighMetres = 4.70 → tide height 4.80 exceeds it → KING_TIDE
+        // p95HighMetres = 4.70 → tide height 4.80 exceeds it → big water
         // springTideThreshold = 4.40 → tide height 4.80 exceeds it
         TideStats stats = new TideStats(
                 BigDecimal.valueOf(4.00), BigDecimal.valueOf(5.20),
@@ -178,7 +174,7 @@ class ForecastDataAugmentorSurgeTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
         when(weatherAugmentedTideService.augment(
                 anyDouble(), anyDouble(), anyDouble(), any(),
-                org.mockito.ArgumentMatchers.eq("KING_TIDE"),
+                org.mockito.ArgumentMatchers.eq(true),
                 anyDouble(), anyDouble()))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(
                         surge, 3.95, 5.15));
@@ -213,7 +209,7 @@ class ForecastDataAugmentorSurgeTest {
                 org.mockito.ArgumentMatchers.eq(985.0),
                 org.mockito.ArgumentMatchers.eq(18.0),
                 org.mockito.ArgumentMatchers.eq(60.0),
-                any(), anyString(), anyDouble(), anyDouble()))
+                any(), anyBoolean(), anyDouble(), anyDouble()))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(
                         surge, 4.03, 5.23));
 
@@ -234,7 +230,7 @@ class ForecastDataAugmentorSurgeTest {
 
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
         when(weatherAugmentedTideService.augment(
-                anyDouble(), anyDouble(), anyDouble(), any(), anyString(), anyDouble(), anyDouble()))
+                anyDouble(), anyDouble(), anyDouble(), any(), anyBoolean(), anyDouble(), anyDouble()))
                 .thenThrow(new RuntimeException("Calculation error"));
 
         AtmosphericData result = augmentor.augmentWithStormSurge(
@@ -263,13 +259,13 @@ class ForecastDataAugmentorSurgeTest {
     }
 
     @Test
-    @DisplayName("Spring tide detected when above threshold but below P95")
+    @DisplayName("Big water above the spring threshold but below P95")
     void springTideDetected() {
         AtmosphericData base = baseDataWithTide();
         OpenMeteoForecastResponse response = buildForecastResponse(990, 15, 60);
 
         // p95HighMetres = 5.00 → tide height 4.80 does NOT exceed it
-        // springTideThreshold = 4.60 → tide height 4.80 exceeds it → SPRING_TIDE
+        // springTideThreshold = 4.60 → tide height 4.80 exceeds it → big water
         TideStats stats = new TideStats(
                 BigDecimal.valueOf(4.00), BigDecimal.valueOf(5.20),
                 BigDecimal.valueOf(0.80), BigDecimal.valueOf(0.50),
@@ -285,7 +281,7 @@ class ForecastDataAugmentorSurgeTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
         when(weatherAugmentedTideService.augment(
                 anyDouble(), anyDouble(), anyDouble(), any(),
-                org.mockito.ArgumentMatchers.eq("SPRING_TIDE"),
+                org.mockito.ArgumentMatchers.eq(true),
                 anyDouble(), anyDouble()))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(
                         surge, 3.95, 5.15));
@@ -298,13 +294,13 @@ class ForecastDataAugmentorSurgeTest {
     }
 
     @Test
-    @DisplayName("Regular tide when height below both thresholds")
+    @DisplayName("Not big water when the height is below both thresholds")
     void regularTideWhenBelowThresholds() {
         AtmosphericData base = baseDataWithTide();
         OpenMeteoForecastResponse response = buildForecastResponse(990, 15, 60);
 
         // p95HighMetres = 5.50 → tide 4.80 below
-        // springTideThreshold = 5.00 → tide 4.80 below → REGULAR_TIDE
+        // springTideThreshold = 5.00 → tide 4.80 below → not big water
         TideStats stats = new TideStats(
                 BigDecimal.valueOf(4.00), BigDecimal.valueOf(5.50),
                 BigDecimal.valueOf(0.80), BigDecimal.valueOf(0.50),
@@ -320,7 +316,7 @@ class ForecastDataAugmentorSurgeTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
         when(weatherAugmentedTideService.augment(
                 anyDouble(), anyDouble(), anyDouble(), any(),
-                org.mockito.ArgumentMatchers.eq("REGULAR_TIDE"),
+                org.mockito.ArgumentMatchers.eq(false),
                 anyDouble(), anyDouble()))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(
                         surge, 3.75, 5.00));
@@ -333,12 +329,12 @@ class ForecastDataAugmentorSurgeTest {
     }
 
     @Test
-    @DisplayName("Null P95 threshold falls through to spring tide check")
+    @DisplayName("Null P95 threshold falls through to the spring threshold")
     void nullP95FallsThroughToSpringCheck() {
         AtmosphericData base = baseDataWithTide();
         OpenMeteoForecastResponse response = buildForecastResponse(990, 15, 60);
 
-        // p95HighMetres = null, springTideThreshold = 4.60 → SPRING_TIDE
+        // p95HighMetres = null, springTideThreshold = 4.60 → big water
         TideStats stats = new TideStats(
                 BigDecimal.valueOf(4.00), BigDecimal.valueOf(5.20),
                 BigDecimal.valueOf(0.80), BigDecimal.valueOf(0.50),
@@ -354,7 +350,7 @@ class ForecastDataAugmentorSurgeTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
         when(weatherAugmentedTideService.augment(
                 anyDouble(), anyDouble(), anyDouble(), any(),
-                org.mockito.ArgumentMatchers.eq("SPRING_TIDE"),
+                org.mockito.ArgumentMatchers.eq(true),
                 anyDouble(), anyDouble()))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(
                         surge, 3.95, 5.15));
@@ -404,7 +400,7 @@ class ForecastDataAugmentorSurgeTest {
                 TideRiskLevel.MODERATE, "Test surge");
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
         when(weatherAugmentedTideService.augment(
-                anyDouble(), anyDouble(), anyDouble(), any(), anyString(),
+                anyDouble(), anyDouble(), anyDouble(), any(), anyBoolean(),
                 // astronomicalRange should be 4.80 - 0.0 = 4.80
                 org.mockito.ArgumentMatchers.eq(4.80),
                 anyDouble()))
@@ -450,7 +446,7 @@ class ForecastDataAugmentorSurgeTest {
                 TideRiskLevel.MODERATE, "Test");
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
         when(weatherAugmentedTideService.augment(
-                anyDouble(), anyDouble(), anyDouble(), any(), anyString(), anyDouble(), anyDouble()))
+                anyDouble(), anyDouble(), anyDouble(), any(), anyBoolean(), anyDouble(), anyDouble()))
                 .thenReturn(new WeatherAugmentedTideService.AugmentedTideResult(
                         surge, 3.95, 5.15));
 

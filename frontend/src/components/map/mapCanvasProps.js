@@ -43,7 +43,7 @@ function heatLayerProps({ field, isAstroMode, activeWindowTier }) {
 function labelsProps({
   marks, ruledOutSpots, mapReachMeasured, selectedLocationName, selectionActions, onSelectAskPick,
   handleSelectAskPick, mapEventLabel, ratingWords, eventType, bigSeasChips, chromeTlNonce, chromeBlNonce, openMapMenu,
-  regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
+  regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames, openWarningId, creditHeight,
 }) {
   return {
     spots: marks.chipSpots,
@@ -61,6 +61,8 @@ function labelsProps({
     chromeBlNonce,
     topicChipsKey: marks.topicChipsKey,
     openMapMenu,
+    openWarningId,
+    creditHeight,
     regionPicks: regionPickCounts,
     warnCovered,
     plannedNames,
@@ -72,7 +74,7 @@ function labelsProps({
 /** The fly-to, fit and Ask camera inputs. */
 function cameraProps({
   camera, paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, planHandoff,
-  panelWouldDock, askPanelRoom, mapScreen, chromeTlNonce, selectedLocationName,
+  mapScreen, chromeTlNonce, selectedLocationName,
 }) {
   return {
     flyTarget: camera.flyTarget,
@@ -90,8 +92,6 @@ function cameraProps({
     stampAskMove,
     stampViewTaken: camera.stampViewTaken,
     doorNonce: planHandoff?.nonce ?? null,
-    panelWouldDock,
-    askPanelRoom,
     overtakenAnswerId: mapScreen?.askOvertakenAnswer,
   };
 }
@@ -99,9 +99,11 @@ function cameraProps({
 /** What closes on a map touch, a background click or a tide upsell dismissal. */
 function dismissProps({
   sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, tideUpsell, setSelectedLocationName,
-  tideUpsellMoveClocks, resizeNonce,
+  tideUpsellMoveClocks, resizeNonce, warningShown, closeWarning,
 }) {
   return {
+    warningShown,
+    closeWarning,
     sheetSection,
     askMode,
     askPhase,
@@ -148,6 +150,8 @@ export function buildMapCanvasProps(args) {
       resetToMyArea: args.resetToMyArea,
       onOpenSettings: args.onOpenSettings,
       handleTideBounds: args.handleTideBounds,
+      credit: args.credit,
+      onCreditHeight: args.onCreditHeight,
     },
     dismiss: dismissProps(args),
     viewline: { eligible: night.viewlineEligible, viewline: night.viewline },

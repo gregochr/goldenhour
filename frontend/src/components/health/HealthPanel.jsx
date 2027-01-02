@@ -110,7 +110,7 @@ function HealthServices({ services }) {
   return (
     <div className={`px-3 py-2 border-b ${PANEL_EDGE} space-y-1.5`} data-testid="health-services">
       {serviceEntries.map(([key, svc]) => (
-        <div key={key} className="flex items-center justify-between" data-testid={`health-service-${key}`}>
+        <div key={key} className="flex flex-wrap items-center justify-between" data-testid={`health-service-${key}`}>
           <span className="text-ink-2">{SERVICE_LABELS[key] || key}</span>
           <span className="flex items-center gap-2">
             {svc.latencyMs != null && (
@@ -162,16 +162,18 @@ export default function HealthPanel({
   return (
     <div
       ref={panelRef}
-      style={{ top: position.top, right: position.right }}
+      // Never wider than the screen (`w-72` is rem, so it doubles with the text size). Where it is also taller than
+      // what is under its trigger, the hook caps it and it scrolls.
+      style={{ top: position.top, right: position.right, ...position.scroll }}
       // The arm's own floating-panel shell — `.wf-peek`'s surface, edge and shadow. A popover
       // that kept the frame's background would read as part of the page it is covering.
-      className="fixed z-[9999] w-72 rounded-lg border border-line bg-chip shadow-xl tabular-nums text-meta"
+      className="fixed z-[9999] w-72 max-w-[calc(100vw-2rem)] break-words rounded-lg border border-line bg-chip shadow-xl tabular-nums text-meta"
       data-testid="health-panel"
       id="health-panel"
     >
       {/* Overall status */}
       <div
-        className={`flex items-center gap-2 px-3 py-2.5 rounded-t-lg border-b ${PANEL_EDGE} font-medium`}
+        className={`flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-t-lg border-b ${PANEL_EDGE} font-medium`}
         style={{ backgroundColor: tone.fill, color: tone.ink }}
       >
         <span
@@ -180,7 +182,7 @@ export default function HealthPanel({
         />
         <span>{label}</span>
         {degraded?.length > 0 && (
-          <span className={`ml-auto font-normal ${QUIET_INK}`}>{degraded.join(', ')}</span>
+          <span className={`ml-auto min-w-0 font-normal ${QUIET_INK}`}>{degraded.join(', ')}</span>
         )}
       </div>
 
@@ -199,7 +201,7 @@ export default function HealthPanel({
       {/* Database */}
       {database && (
         <div className={`px-3 py-2 border-b ${PANEL_EDGE}`} data-testid="health-database-row">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between">
             <span className="text-ink-2">Database</span>
             <StatusBadge status={database.status} />
           </div>
@@ -237,7 +239,11 @@ export default function HealthPanel({
 
 HealthPanel.propTypes = {
   panelRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
-  position: PropTypes.shape({ top: PropTypes.number, right: PropTypes.number }).isRequired,
+  position: PropTypes.shape({
+    top: PropTypes.number,
+    right: PropTypes.number,
+    scroll: PropTypes.shape({ maxHeight: PropTypes.number, overflowY: PropTypes.string }),
+  }).isRequired,
   label: PropTypes.string.isRequired,
   tone: PropTypes.shape({ dot: PropTypes.string, fill: PropTypes.string, ink: PropTypes.string }).isRequired,
   version: PropTypes.string,

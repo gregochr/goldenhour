@@ -119,11 +119,11 @@ describe('useMapHandoffs', () => {
     it('leaves the date alone for a night door, and hands the night on in the payload', () => {
       const view = render();
       call(view, 'openMapTabFromPlan', {
-        date: '2026-08-13', targetType: 'AURORA', night: { kind: 'aurora', date: '2026-08-13' },
+        date: '2026-08-13', targetType: 'AURORA', night: { layer: 'AURORA', date: '2026-08-13' },
       });
 
       expect(SELECT_DATE).not.toHaveBeenCalled();
-      expect(view.result.current.mapTabHandoff).toMatchObject({ night: { kind: 'aurora', date: '2026-08-13' } });
+      expect(view.result.current.mapTabHandoff).toMatchObject({ night: { layer: 'AURORA', date: '2026-08-13' } });
     });
 
     it('selects the door\'s date for an in-place door too', () => {

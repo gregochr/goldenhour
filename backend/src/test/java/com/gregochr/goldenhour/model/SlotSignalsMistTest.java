@@ -24,7 +24,7 @@ class SlotSignalsMistTest {
                 null, false, readingBand == null ? null : 7.0, scored, readingBand);
         SlotSignals.Scores scores = echoBand == null
                 ? SlotSignals.Scores.EMPTY
-                : new SlotSignals.Scores(null, null, null, null, echoBand);
+                : new SlotSignals.Scores(null, null, echoBand);
         return new SlotSignals(new LocationEntity(), DATE, TargetType.SUNRISE, scores, readings);
     }
 
@@ -70,7 +70,7 @@ class SlotSignalsMistTest {
     @DisplayName("EMPTY readings are scored=false, so a key with only an echo still falls back to it")
     void emptyReadings_fallBackToEcho() {
         SlotSignals onlyEcho = new SlotSignals(new LocationEntity(), DATE, TargetType.SUNRISE,
-                new SlotSignals.Scores(null, null, null, null, "LIKELY"), SlotSignals.Readings.EMPTY);
+                new SlotSignals.Scores(null, null, "LIKELY"), SlotSignals.Readings.EMPTY);
 
         assertThat(onlyEcho.effectiveMistPotential()).isEqualTo(MistPotential.LIKELY);
     }
@@ -78,7 +78,7 @@ class SlotSignalsMistTest {
     @Test
     @DisplayName("the four-argument Scores constructor carries no mist echo")
     void legacyScoresConstructor_hasNoEcho() {
-        assertThat(new SlotSignals.Scores(9, "STRONG", 4, "x").mistBand()).isNull();
+        assertThat(new SlotSignals.Scores(9, "STRONG").mistBand()).isNull();
         assertThat(SlotSignals.Scores.EMPTY.mistBand()).isNull();
     }
 }

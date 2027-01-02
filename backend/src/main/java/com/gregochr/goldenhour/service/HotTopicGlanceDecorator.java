@@ -5,9 +5,11 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SurgeRunDay;
 import com.gregochr.goldenhour.model.TideRunDay;
+import com.gregochr.goldenhour.model.TopicType;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -30,24 +32,15 @@ import java.util.Set;
 @Component
 public class HotTopicGlanceDecorator {
 
-    /**
-     * The topic types that are weather-driven — only knowable once they are in the forecast.
-     * Shared with the strategies that stamp their own glance.
-     */
-    public static final Set<String> WEATHER_TYPES = Set.of(
-            "STORM_SURGE", "MIST", "SEA_MIST", "FROST_MIST", "INVERSION", "DUST", "CLEARANCE",
-            "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC");
-
-    private static final String SURGE = "STORM_SURGE";
-    private static final String SPRING_TIDE = "SPRING_TIDE";
-    private static final String KING_TIDE = "KING_TIDE";
-    private static final String SUPERMOON = "SUPERMOON";
-    private static final String DUST = "DUST";
-
-    /** Types whose chip prints the first served fact value. */
-    private static final Set<String> FIRST_FACT_TYPES = Set.of(
-            "CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC",
-            "METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE", "BLUEBELL");
+    /** What marks a snow fact as a snowfall figure rather than a state word. */
+    private static final String CENTIMETRES = " cm";
+    private static final String FORECAST_SUFFIX = " forecast";
+    private static final String LYING = "lying";
+    private static final String LYING_WITH_MIST = "lying with mist";
+    private static final String LYING_WITH_MIST_AND_FROST = "lying with mist and frost";
+    private static final String POSSIBLE = "possible";
+    private static final String TOPS_PREFIX = "tops: ";
+    private static final String CLAUSE_SEPARATOR = ", ";
 
     private static final String RISES_KEY = "rises";
     private static final String AOD_KEY = "AOD";
@@ -66,31 +59,37 @@ public class HotTopicGlanceDecorator {
      */
     public List<HotTopic> decorate(List<HotTopic> topics) {
         LocalDate surgePeakDate = surgePeakDate(topics);
+        SnowLines snowLines = new SnowLines();
+        // Sequential: a snow topic's family part depends on what the earlier ones of its date said.
         return topics.stream()
-                .map(t -> t.glance() != null ? t : glanceFor(t, surgePeakDate))
+                .map(t -> t.glance() != null ? t : glanceFor(t, surgePeakDate, snowLines))
                 .toList();
     }
 
-    private HotTopic glanceFor(HotTopic topic, LocalDate surgePeakDate) {
-        String type = topic.type();
-        if (SURGE.equals(type)) {
+    private HotTopic glanceFor(HotTopic topic, LocalDate surgePeakDate, SnowLines snowLines) {
+        TopicType type = TopicType.of(topic.type()).orElse(null);
+        if (type == null) {
+            return topic;
+        }
+        if (type == TopicType.STORM_SURGE) {
             boolean peakDate = topic.date() != null && topic.date().equals(surgePeakDate);
             return topic.withGlance(surgeGlance(topic.surgeRun(), peakDate));
         }
-        if (SPRING_TIDE.equals(type) || KING_TIDE.equals(type)) {
+        if (TopicType.isTide(topic.type())) {
             return topic.withGlance(tideGlance(topic.tideRun()));
         }
-        if (SUPERMOON.equals(type)) {
+        if (type == TopicType.SUPERMOON) {
             return topic.withGlance(supermoonGlance(topic));
         }
-        if (DUST.equals(type)) {
+        if (type == TopicType.DUST) {
             return topic.withGlance(dustGlance(topic));
         }
-        if (FIRST_FACT_TYPES.contains(type)) {
+        if (type.showsFirstFact()) {
             String first = firstFactValue(topic).orElse(null);
-            return topic.withGlance(new GlanceLine(first, null, WEATHER_TYPES.contains(type)));
+            return topic.withGlance(
+                    new GlanceLine(first, null, type.isWeather(), snowLines.partFor(topic, type)));
         }
-        if (WEATHER_TYPES.contains(type)) {
+        if (type.isWeather()) {
             // A weather type no strategy stamped (e.g. a simulated one) is still marked WX.
             return topic.withGlance(new GlanceLine(null, null, true));
         }
@@ -102,7 +101,7 @@ public class HotTopicGlanceDecorator {
         LocalDate best = null;
         double bestMetres = Double.NEGATIVE_INFINITY;
         for (HotTopic t : topics) {
-            if (!SURGE.equals(t.type()) || t.date() == null) {
+            if (!TopicType.STORM_SURGE.is(t.type()) || t.date() == null) {
                 continue;
             }
             Optional<Double> max = maxSurge(t.surgeRun());
@@ -185,5 +184,49 @@ public class HotTopicGlanceDecorator {
                 .map(HotTopicFact::value)
                 .filter(Objects::nonNull)
                 .findFirst();
+    }
+
+    /**
+     * Composes each snow topic's part of the day's one "Snow" line, so that the parts joined never say the same
+     * thing twice. One instance per list: it remembers what has been said for each date.
+     */
+    private static final class SnowLines {
+
+        private final Set<String> typeDays = new HashSet<>();
+        private final Set<LocalDate> lyingDays = new HashSet<>();
+        private final Set<String> figures = new HashSet<>();
+
+        /** This topic's part, or null when it is not a snow topic or has nothing left to add. */
+        String partFor(HotTopic topic, TopicType type) {
+            // Sunrise and sunset topics of one kind would say one thing twice, so only the first speaks.
+            if (type.group() != TopicType.Group.SNOW || !typeDays.add(type.name() + topic.date())) {
+                return null;
+            }
+            String first = firstFactValue(topic).orElse(null);
+            if (type == TopicType.SNOW_TOPS) {
+                return first == null ? null : TOPS_PREFIX + first;
+            }
+            String figure = first != null && first.contains(CENTIMETRES) ? first : null;
+            return type == TopicType.SNOW_POSSIBLE ? possiblePart(figure) : underfootPart(topic, figure);
+        }
+
+        private static String possiblePart(String figure) {
+            return figure == null ? POSSIBLE : POSSIBLE + CLAUSE_SEPARATOR + figure.replace(FORECAST_SUFFIX, "");
+        }
+
+        /** Fresh snow and snow with mist: "lying" is said once a date, and each figure once. */
+        private String underfootPart(HotTopic topic, String figure) {
+            boolean newFigure = figure != null && figures.add(topic.date() + figure);
+            if (!lyingDays.add(topic.date())) {
+                return newFigure ? figure : null;
+            }
+            String lead = TopicType.SNOW_MIST.is(topic.type()) ? mistLead(topic) : LYING;
+            return figure == null ? lead : lead + CLAUSE_SEPARATOR + figure;
+        }
+
+        private static String mistLead(HotTopic topic) {
+            boolean frost = factValue(topic, FrostAir.FACT_KEY).isPresent();
+            return frost ? LYING_WITH_MIST_AND_FROST : LYING_WITH_MIST;
+        }
     }
 }

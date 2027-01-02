@@ -592,33 +592,12 @@ function servedConfidenceOf(scopedRegion, win) {
 }
 
 /**
- * The served rating of the place a pick names (screen-spec D3): the {@code claudeRating} of the slot in the pick's own
- * region whose {@code locationId} is the pick's (falling back to the location name when the pick carries no id). This
- * is the slot the projector named the pick from, read, never ranked: it can sit below the window's best, because the
- * pick is the best place of the top-ranked region. Null when the pick names no place, the slot is not there, or it
- * carries no rating (a place outside a Lite reader's picks has its rating stripped at the edge).
- *
- * @param {?object} es   the window's served event summary
- * @param {object}  pick the served {@code BriefingWindow.Pick}
- * @returns {?number} the slot's whole-star rating, or null
- */
-function pickSlotRating(es, pick) {
-  if (!pick.locationName && pick.locationId == null) return null;
-  const region = (es?.regions || []).find((r) => r?.regionName === pick.regionName);
-  const slot = (region?.slots || []).find((s) => (pick.locationId != null
-    ? s?.locationId === pick.locationId
-    : s?.locationName === pick.locationName));
-  return typeof slot?.claudeRating === 'number' ? slot.claudeRating : null;
-}
-
-/**
  * A served pick in the shape a card carries it.
  *
  * @param {?object} pick the served {@code BriefingWindow.Pick}
- * @param {?object} es   the window's served event summary, for the pick place's own slot rating
  * @returns {?object} the card's pick, or null
  */
-function cardPick(pick, es) {
+function cardPick(pick) {
   return pick
     ? {
       kind: pick.kind === 'BEST' ? 'best' : 'also',
@@ -627,13 +606,12 @@ function cardPick(pick, es) {
       detail: pick.detail || null,
       locationName: pick.locationName || null,
       locationId: pick.locationId ?? null,
-      rating: pickSlotRating(es, pick),
     }
     : null;
 }
 
 /** The lens of a caller that has none: gates nothing and marks nothing. */
-const NO_LENS = Object.freeze({ limitMinutes: null, defaultLimitMinutes: null });
+const NO_LENS = Object.freeze({ limitMinutes: null });
 
 /**
  * Builds the window cards for the rendered event set.
@@ -666,14 +644,12 @@ const NO_LENS = Object.freeze({ limitMinutes: null, defaultLimitMinutes: null })
  *                                a gate (plan §2.5).
  * @param {object} [lens]         the page-wide lens, both axes. {@code limitMinutes} is the active
  *                                reach tier's threshold and {@code minRating} the active floor's,
- *                                each null when that control gates nothing;
- *                                {@code defaultLimitMinutes} is today's derived default and is what
- *                                marks a spot {@code far}. (The tier and floor IDS used to ride
+ *                                each null when that control gates nothing. (The tier and floor IDS used to ride
  *                                along too, because the per-card empty state had to name the
  *                                control it would move and a threshold cannot name a chip. That
  *                                state is page-level since M2 — {@code planConflicts.js} reads the
  *                                ids off the lenses directly — so the thresholds are all this
- *                                needs.) The default gates nothing and marks nothing,
+ *                                needs.) The default gates nothing,
  *                                which is what a caller with no lens should get — never a silent
  *                                gate at some assumed distance. {@code origin} is the frame of
  *                                reference (plan §4.8) — null is home and scopes nothing; a region
@@ -716,7 +692,7 @@ export function buildWindowCards(
  *
  * @param {?object} lens      the page-wide lens (see {@link buildWindowCards})
  * @param {?Map}    reachById per-user drive minutes and distance, keyed by location id
- * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object, defaultLimitMinutes: ?number,
+ * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object,
  *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set, picksInScope: boolean}}
  * @internal Exported for tests; callers use buildWindowCards.
  */
@@ -731,7 +707,6 @@ export function readLensContext(lens, reachById) {
     limitMinutes,
     minRating: lens?.minRating ?? null,
     origin: lens?.origin ?? null,
-    defaultLimitMinutes: lens?.defaultLimitMinutes ?? null,
     measured,
     // The server's headline at the active tier, when one is held (reach-scoped-card-plan R2): swaps the verdict
     // word, its mean, the haze confidence, the blanked note, the thin count and the pick for the in-reach ones.
@@ -774,7 +749,7 @@ function hasRatedOwnWood(es, ctx) {
     ...es,
     regions: (es?.regions ?? []).map((region) => ({ ...region, slots: (region.slots ?? []).filter((s) => s.canopy) })),
   };
-  const spots = buildWindowSpots(woods, new Map(), null, ctx.allowedIds);
+  const spots = buildWindowSpots(woods, new Map(), ctx.allowedIds);
   return placesOf(gateSpotsByOrigin(spots, ctx.origin)).some((spot) => spot.rating != null);
 }
 
@@ -886,7 +861,7 @@ function finiteMeanOf(region) {
  * @internal Exported for tests; callers use buildWindowCards.
  */
 export function spotPopulationsOf(es, reachById, ctx) {
-  const windowSpots = buildWindowSpots(es, reachById, ctx.defaultLimitMinutes, ctx.allowedIds);
+  const windowSpots = buildWindowSpots(es, reachById, ctx.allowedIds);
   const allSpots = gateSpotsByOrigin(windowSpots, ctx.origin);
   const reached = gateSpotsByReach(allSpots, ctx.limitMinutes, { measured: ctx.measured });
   return {
@@ -944,15 +919,14 @@ export function servedHotRegionNameOf(scopedRegion, es) {
  * (pro-features-gate-plan.md §7): a locked reader gets no pick even when the payload still carries one.
  *
  * @param {?object}  win         the served window projection
- * @param {?object}  es          the window's served event summary
  * @param {?object}  origin      the origin descriptor, or null for home
  * @param {boolean}  picksLocked true for a reader without best bets
  * @returns {?object}
  * @internal Exported for tests; callers use buildWindowCards.
  */
-export function servedPickOf(win, es, origin, picksLocked) {
+export function servedPickOf(win, origin, picksLocked) {
   return !picksLocked && win?.pick && (!origin || win.pick.regionName === origin.name)
-    ? cardPick(win.pick, es)
+    ? cardPick(win.pick)
     : null;
 }
 
@@ -1144,7 +1118,7 @@ function reachFields(k) {
  * @returns {object}
  */
 function tailFields(k) {
-  const { win, es, scoped, served } = k;
+  const { win, scoped, served } = k;
   return {
     // The served `earlyPromise` from the record the card's word comes from: the tier window while a scoped headline
     // is worn, else the origin's region, else the served window (the server set it from the region its verdict came
@@ -1152,7 +1126,7 @@ function tailFields(k) {
     earlyPromise: (scoped ?? k.scopedRegion ?? win)?.earlyPromise === true,
     tide: win?.tide ?? null,
     allBadges: win?.badges || [],
-    pick: scoped ? (k.input.picksLocked ? null : cardPick(scoped.pick, es)) : served.pick,
+    pick: scoped ? (k.input.picksLocked ? null : cardPick(scoped.pick)) : served.pick,
     ...scopedHeadlineFields(k),
   };
 }
@@ -1205,7 +1179,7 @@ function buildWindowCard(event, index, input, ctx) {
   const served = {
     hotRegionName: servedHotRegionNameOf(scopedRegion, es),
     verdictMean: verdictMeanOf(scopedRegion, scopedRegion ? null : topRegion(es)),
-    pick: servedPickOf(win, es, ctx.origin, input.picksLocked),
+    pick: servedPickOf(win, ctx.origin, input.picksLocked),
   };
   const k = {
     ...leadAndKicker(index, date, targetType, input.todayStr),

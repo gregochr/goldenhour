@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.model.CloudPointCache;
+import com.gregochr.goldenhour.model.LowCloudBlendSettings;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The batch pre-fetches {@link OpenMeteoService} offers a run: the resilient weather pre-fetch (forecast and
@@ -33,13 +35,17 @@ final class OpenMeteoPrefetcher {
 
     private final OpenMeteoClient openMeteoClient;
 
+    private final Supplier<LowCloudBlendSettings> blendSettings;
+
     /**
      * Creates a prefetcher over the client.
      *
      * @param openMeteoClient resilient client for Open-Meteo API calls
+     * @param blendSettings   says, at each pre-fetch, whether to ask for the four-model blend
      */
-    OpenMeteoPrefetcher(OpenMeteoClient openMeteoClient) {
+    OpenMeteoPrefetcher(OpenMeteoClient openMeteoClient, Supplier<LowCloudBlendSettings> blendSettings) {
         this.openMeteoClient = openMeteoClient;
+        this.blendSettings = blendSettings;
     }
 
     /** One Open-Meteo call that threw before the client recorded a chunk for it. */
@@ -250,8 +256,7 @@ final class OpenMeteoPrefetcher {
         CallClock clock = CallClock.start("batch-prefetch cloud points (" + cells.coords().size() + ")",
                 cells.coords().size());
         try {
-            Map<String, OpenMeteoForecastResponse> cacheMap =
-                    cells.answered(openMeteoClient.fetchCloudOnlyBatch(cells.coords()));
+            Map<String, OpenMeteoForecastResponse> cacheMap = cells.answered(fetchCloud(cells.coords()));
             reportCloudAnswer(clock, cacheMap.size(), out);
             return new CloudPointCache(cacheMap, pressureLevels(farCoords, out));
         } catch (Exception e) {
@@ -261,6 +266,13 @@ final class OpenMeteoPrefetcher {
             recordSafely(out, clock.failed(e, durationMs));
             return new CloudPointCache(Map.of());
         }
+    }
+
+    /** Today's cloud-only request, or the four-model one when either blend setting needs it. */
+    private List<OpenMeteoForecastResponse> fetchCloud(List<double[]> coords) {
+        return blendSettings.get().isRequestingBlend()
+                ? openMeteoClient.fetchBlendedCloudBatch(coords)
+                : openMeteoClient.fetchCloudOnlyBatch(coords);
     }
 
     /** Logs how many grid cells the cloud call filled and hands its row to the sink. */

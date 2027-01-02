@@ -8,7 +8,6 @@ import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.StormSurgeDetails;
 import com.gregochr.goldenhour.entity.TideDetails;
 import com.gregochr.goldenhour.entity.TriageDetails;
-import com.gregochr.goldenhour.model.ForecastBluebellLookup.BluebellInfo;
 import com.gregochr.goldenhour.model.ForecastWaveLookup.WaveInfo;
 
 import java.time.LocalDateTime;
@@ -70,12 +69,12 @@ final class ForecastEvaluationDtoAssembler {
 
     /**
      * Builds the DTO from the entity's persisted fields, its flattened detail groups and the resolved
-     * lunar, light, bluebell and wave values, shaping the Pro-only fields by tier. Tide heights and
+     * lunar, light and wave values, shaping the Pro-only fields by tier. Tide heights and
      * the per-location tide match are Pro/Admin only (owner decision 2026-10-26); state, high/low-water
      * times and the surge block stay free for every role.
      */
     static ForecastEvaluationDto assemble(ForecastEvaluationEntity entity, boolean isLiteUser,
-            LunarTideType lunarTideType, String lunarPhase, LightWindows light, BluebellInfo bluebell,
+            LunarTideType lunarTideType, String lunarPhase, LightWindows light,
             WaveInfo wave) {
         TideDetails tide = TideDetails.orEmpty(entity.getTide());
         DirectionalCloudDetails dc = DirectionalCloudDetails.orEmpty(entity.getDirectionalCloud());
@@ -108,7 +107,6 @@ final class ForecastEvaluationDtoAssembler {
                 surge.getAdjustedRangeMetres(), surge.getAstronomicalRangeMetres(),
                 inversion.getScore(), inversion.getPotential(),
                 light.goldenStart(), light.goldenEnd(), light.blueStart(), light.blueEnd(),
-                bluebell.score(), bluebell.summary(), bluebell.exposure(),
                 servedReason(isLiteUser, triage), servedMessage(isLiteUser, triage),
                 proOnly(isLiteUser, entity.getHeadline()), wave.waveHeightMetres(), wave.seaState(),
                 entity.getMistPotential(), null);

@@ -96,7 +96,7 @@ class BriefingHonestyFilterTest {
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(new BriefingEventSummary(
                         TargetType.SUNRISE, List.of(zeroCov), List.of(), eventTime, null)))), null, null, false,
-                        List.of(), List.of());
+                        List.of());
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
 
@@ -152,7 +152,7 @@ class BriefingHonestyFilterTest {
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(
                         new BriefingEventSummary(TargetType.SUNSET,
-                                List.of(zero, covered), List.of())))), null, null, false, List.of(), List.of());
+                                List.of(zero, covered), List.of())))), null, null, false, List.of());
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
         List<BriefingRegion> regions = out.days().get(0).eventSummaries().get(0).regions();
@@ -300,7 +300,7 @@ class BriefingHonestyFilterTest {
                         new BriefingDay(TODAY.plusDays(1), List.of(
                                 new BriefingEventSummary(TargetType.SUNSET, List.of(r), List.of())
                         ))
-                ), null, null, false, List.of(), List.of());
+                ), null, null, false, List.of());
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
 
@@ -317,14 +317,13 @@ class BriefingHonestyFilterTest {
         LocalDateTime when = LocalDateTime.of(2026, 5, 23, 6, 0);
         DailyBriefingResponse response = new DailyBriefingResponse(
                 when, "best day this week", List.of(), null, null,
-                true, List.of(), List.of("BLUEBELL"));
+                true, List.of());
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
 
         assertThat(out.generatedAt()).isEqualTo(when);
         assertThat(out.headline()).isEqualTo("best day this week");
         assertThat(out.stale()).isTrue();
-        assertThat(out.seasonalFeatures()).containsExactly("BLUEBELL");
     }
 
     // ── Wording by coverage reason ────────────────────────────────────────────
@@ -839,8 +838,7 @@ class BriefingHonestyFilterTest {
         return new DailyBriefingResponse(
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(
-                        new BriefingEventSummary(target, List.of(region), List.of())))), null, null, false, List.of(),
-                        List.of());
+                        new BriefingEventSummary(target, List.of(region), List.of())))), null, null, false, List.of());
     }
 
     private static BriefingRegion regionWith(String name, Verdict verdict, String summary,
@@ -858,8 +856,7 @@ class BriefingHonestyFilterTest {
         return new DailyBriefingResponse(
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(
-                        new BriefingEventSummary(target, List.of(region), List.of())))), null, null, false, List.of(),
-                        List.of());
+                        new BriefingEventSummary(target, List.of(region), List.of())))), null, null, false, List.of());
     }
 
     private static BriefingRegion firstRegion(DailyBriefingResponse r) {

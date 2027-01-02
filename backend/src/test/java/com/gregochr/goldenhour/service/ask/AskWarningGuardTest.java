@@ -545,6 +545,20 @@ class AskWarningGuardTest {
     }
 
     @Test
+    @DisplayName("the attached line is the latest of the warnings attached, not of every warning served")
+    void attachedAttribution_isTheLatestAmongTheAttachedOnes() {
+        AskSnapshot.Warning next = new AskSnapshot.Warning("W2", "1.0", "YELLOW", List.of("WIND"), null, null, null,
+                List.of(), false, Set.of(2L), "Met Office Weather Warnings © Crown Copyright 2027");
+        AskSnapshot served = snapshot(served(AMBER_SNOW, next));
+        String summary = "The Met Office has a warning in force. Whitby looks good.";
+
+        assertThat(validate(summary, served, shown("W1")).answer().warnings().attribution())
+                .isEqualTo("Met Office Weather Warnings © Crown Copyright 2026");
+        assertThat(validate(summary, served, shown("W1", "W2")).answer().warnings().attribution())
+                .isEqualTo("Met Office Weather Warnings © Crown Copyright 2027");
+    }
+
+    @Test
     @DisplayName("an unanswerable submission that quotes a shown warning carries the facts and attribution too")
     void cantAnswerQuotingAShownWarning_attaches() {
         Raw raw = new Raw(false, "The Met Office has an Amber warning of snow, but PhotoCast has no snow depth.",
@@ -592,7 +606,7 @@ class AskWarningGuardTest {
     @DisplayName("the attached facts carry when the feed was last read, so a client can order them against its list")
     void attachedFactsCarryTheFeedCheckTime() {
         AskSnapshot.Warnings withTime = new AskSnapshot.Warnings(true, false, List.of(AMBER_SNOW),
-                AskWarningFixtures.URL, AskWarningFixtures.ATTRIBUTION, Instant.parse("2026-10-05T11:55:00Z"));
+                AskWarningFixtures.URL, Instant.parse("2026-10-05T11:55:00Z"));
 
         Result timed = validate("An Amber warning of snow is in force.", snapshot(withTime), shown("W1"));
         Result untimed = validate("An Amber warning of snow is in force.", snapshot(served(AMBER_SNOW)),
@@ -606,7 +620,7 @@ class AskWarningGuardTest {
     @DisplayName("a stale feed's attached facts say so, and an update keeps its Updated flag")
     void staleAndUpdated_areCarried() {
         AskSnapshot.Warning updated = new AskSnapshot.Warning("W1", "3.0", "YELLOW", List.of("WIND"), null, null,
-                null, List.of(), true, Set.of(1L));
+                null, List.of(), true, Set.of(1L), AskWarningFixtures.ATTRIBUTION);
 
         Result result = validate("A yellow warning of wind is in force.", snapshot(servedStale(updated)),
                 shown("W1"));
@@ -657,7 +671,7 @@ class AskWarningGuardTest {
     @DisplayName("a mention with a warning shown but its level unknown is judged on the generic wording alone")
     void aShownWarningWithoutALevel_supportsGenericMentions() {
         AskSnapshot.Warning noLevel = new AskSnapshot.Warning("W1", "1.0", null, List.of("SNOW"), null, null, null,
-                List.of(), false, Set.of(1L));
+                List.of(), false, Set.of(1L), null);
 
         Result result = validate("The Met Office has a warning of snow in force.", snapshot(served(noLevel)),
                 shown("W1"));

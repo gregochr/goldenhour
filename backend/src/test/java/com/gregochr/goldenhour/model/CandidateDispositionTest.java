@@ -73,4 +73,17 @@ class CandidateDispositionTest {
         assertThat(d.withTriageInputs(null)).isSameAs(d);
         assertThat(d.withTriageInputs(preEval(null))).isSameAs(d);
     }
+
+    @Test
+    @DisplayName("withTriageInputs carries what the low-cloud blend said, and null when it was not recorded")
+    void withTriageInputsCarriesTheBlendRecord() {
+        LowCloudBlendRecord record = new LowCloudBlendRecord(85, 40, 30, true);
+        AtmosphericData data = TestAtmosphericData.builder().build();
+
+        assertThat(base().withTriageInputs(preEval(data.withLowCloudBlend(record))).blend()).isEqualTo(record);
+        assertThat(base().withTriageInputs(preEval(data)).blend()).isNull();
+        assertThat(base().withTriageInputs(preEval(data.withLowCloudBlend(record.markedUsed()))).blendUsed())
+                .isTrue();
+        assertThat(base().withTriageInputs(preEval(data)).blendUsed()).isNull();
+    }
 }

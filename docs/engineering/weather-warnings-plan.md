@@ -237,7 +237,7 @@ The owner chose to proceed on sensible defaults rather than wait for the Met Off
 
 ### 13.1 W3 note (2026-11-18)
 
-The Plan card marker is text ("Amber snow +1": level word, first type, count of the others). It cannot also carry "Updated" or the
+The Plan card marker is text ("Warning: snow +1": first type, count of the others). *Amended 2026-12-30 (`days-ahead-lanes-plan.md`):* the card no longer prints the level word (the fill shows the level and the spoken name says it); the day's warning lane, directly above the cards, prints it. This narrows principle 4 for the card only; the Map chip keeps "Yellow rain". It cannot also carry "Updated" or the
 full phrase without growing the card, so the lane above the cards is the first-access place for "Updated" and the full phrase; the
 popup row has everything. Its prominence relative to the verdict word is not measured or guaranteed.
 
@@ -522,3 +522,155 @@ hatch over the same regions is the only shape on the map, so it reads as the war
 ### 17.5 Built (WG1 and WG2, one PR)
 
 Built as §17.4 amends it. Two deliberate readings: the Where row's "N hidden" is the whole warning's `hiddenByFilters` count (so a region-narrowed lens, whose strip counts only that region, can read a different number from the row), and `MapView` passes only `lensWarningId` to the row (a region-narrowed lens counts as pressed, so `lensRegionId` is not needed). The count line reads "9 of 31 places" for one warning and "9 of 31" when a region carries two or more; "9 places" when an older payload has no `totalPlaces`. The label-obstacle instrument (`scripts/measurements/label-obstacle/`) no longer builds on `main` (its harness imports the deleted `MapLandingCard`), so the chrome and placement were measured on the real app instead: the warning box grows the top-left group by about 34 px on a laptop and 45 px on a phone. Reference: `reference/weather-warnings.md`, "What is under a warning, at a glance".
+
+### Amendment (owner, 2026-12-31): the map's chips say "Warning: rain"
+
+The map's phone chip and the region label chip no longer print the level word ("Yellow rain" read oddly, and with snow
+it read "Yellow snow"). They print the card marker's words: the phone chip `Warning: rain` (`shortWarningText`, shared
+with `cardMarker`), the region chip `Warning: rain, wind` (every type), and `Warning` with no type. This supersedes §17.4
+item 3's "level word plus every type" and the "Map chip keeps 'Yellow rain'" note above. The fill still shows the level,
+every spoken name keeps the level (the phone row is named "Warning: rain, yellow": the printed words first, for WCAG 2.5.3,
+every type, then the level; other names read "Yellow warning of rain"), and the full rows, the opened warning and This week's lane are
+unchanged.
+
+## 18. The map's warning becomes a chip in the chip row (WC1; owner, 2027-01-01)
+
+The open box under the map's toolbar (about 190 px on a laptop, more on a phone) repeats what the region labels already
+say. It goes. Each warning is a chip beside Filters and the topic chips; its full text opens from the chip; the credit
+moves to the map's credit bar. No flag, one PR. This supersedes the map parts of section 17.2 and of
+`map-warning-row-plan.md`. Never a see-through panel: the words must stay readable over the heat.
+
+### 18.1 The chips
+
+- One chip per warning that applies to the window (`useMapWarnings`, unchanged), in served order, never merged. Chip =
+  `WarningChip` exactly as worded today ("Yellow warning of ice"; `compact` "Warning: ice" on a phone, with the level in
+  its spoken name) + `validityCompact` (spoken "valid ... UK time") + the shared chevron (C3). Opaque surface, pill,
+  `--h-chip` high (at least 44 px target on a phone).
+- **Laptop and tablet:** inside `MapToolbar`, after Filters, before the topic chips, as flex items of that wrapping row.
+- **Phone:** there is no toolbar and the topics are a right-hand column, so the chips are a wrapping row of their own in
+  `.wf-map-chrome-tl`, where the box was. Nothing scrolls sideways at 320; a long type wraps inside its chip.
+- **"+N more":** every chip is drawn unless the chips take more than two lines at the row's measured width; only then do
+  `visibleWarnings` (3, or 2 on a phone) and `moreLabel` apply, and the button shows the rest in place. Measured in a
+  layout effect, re-measured only when the width or the warning ids change, so it cannot loop.
+- **Stale feed:** the stale line is a safety admission, not part of the box. It stays as one small line under the chips
+  whenever the feed is stale (with no warning, exactly the line of today).
+
+### 18.2 The popover
+
+- The chip is the button: `aria-expanded`, `aria-controls` while open. The popover follows its chip in DOM order so Tab
+  goes into it, hangs under the chip and is clamped to the map's room (`--wf-room-w`, as the toolbar's menus are). It is
+  absolutely placed, so it never changes the height of `.wf-map-chrome-tl` (no re-pan, no label re-layout from the
+  group); it declares itself a label obstacle (`data-map-obstacle="box"`) as Filters' panel does. Opaque surface, scrolls
+  inside, and stays clear of the peek bar and the credit bar.
+- **Phone:** the same non-modal region, the full width of the chip row, hanging from it. No `BottomSheet`, scrim, Back
+  layer or history entry.
+- Contents, in order: the Where row (regions, "88 places · 21 hidden", Show on map) on every width; the full validity;
+  **Issued** (new, 18.5); `WarningDetail`; the two Met Office links; the full footer (`ServedWarningFooter`, with this
+  warning's own year).
+- One open at a time (`openWarningId`). It closes on the chip again, on Escape (the existing rung), on a window change,
+  and on a **tap** anywhere else, the map included. This is a deliberate exception to `useOutsideDismiss`'s "a press on the
+  map dismisses nothing" (owner asked for it). A drag or pinch is not a tap, so the reader can still pan with it open. A
+  press under a foreign modal never closes it (`mapForeignModal.js`).
+- Focus returns to the chip, except when the tap put focus on another control.
+- The lens is unchanged: Show on map keeps the popover open and the focus; "Pick out these N places" closes it and moves
+  focus to the strip.
+
+### 18.3 The credit, in the map's credit bar
+
+- **Owner decision, 2027-01-01:** the credit must be visible whenever a warning shows. Neither the licence nor style guide
+  v1.4 has an adjacency rule, so the credit bar is the place.
+- While a chip, a region label's warning line or the lens strip is on the map, the Leaflet attribution begins with the
+  served line, a link to the Met Office UK warnings page (new tab), then the tile credits. Done through
+  `attributionControl.setPrefix`, which survives Leaflet's own redraws of the control (a basemap swap rewrites its
+  HTML, so an appended node would vanish). `setPrefix` takes HTML: the served text and URL are escaped and the URL must be
+  http(s).
+- The credit line is never truncated, faded or behind a tap: on a phone it is a line of its own above the one-line,
+  tap-to-expand tile credit, in readable ink on an opaque ground, wrapping rather than clipping. `.wf-map-chrome-bl` rises
+  by the extra line while it shows.
+- **It rides above whatever covers the foot of the map.** On a phone the place sheet and an open peek section stand over
+  the corner; while a warning shows, the corner is lifted above them. Where a sheet covers the chips as well, no warning
+  shows and nothing is owed.
+- The lens strip drops its own footer (it existed for when the box was absent) and keeps only the stale line.
+
+### 18.4 The year
+
+- The credit carries the year the warning was issued, in UK time: `Met Office Weather Warnings © Crown Copyright 2027`
+  for one issued at 00:30 on 1 January 2027, `2026` for one issued the evening before.
+- Backend: one small class builds the line. `WarningDto` gains `attribution` (from `issuedAt`, else `modifiedAt`, else
+  now); `WarningsResponse.attribution` is the latest year among the warnings served, or the current UK year with none. The
+  configured `photocast.warnings.attribution` is **deleted**, so an old fixed year left in a production file is ignored.
+- Client: the popover prints its warning's own line; the credit bar prints that of the latest-issued warning on show. The
+  fallback before the first answer is built from the current UK date (`appNow()`), read when used, never at module load.
+
+### 18.5 Licence checks (NSWWS Open Licence)
+
+- **Issue time:** was missing from the map's text. The popover now says "Issued Thu 31 Dec, 10:12 (UK time)".
+- **Link to the UK warnings page:** popover link, popover footer and the credit bar.
+- **Disclaimer about delays:** was only implied in the terms. Added to the acknowledgements page.
+
+### 18.6 Tests, guide, screenshots
+
+- The test that the strip never shows without `warning-attribution` becomes: no chip or region label line without the
+  credit in the credit bar.
+- E2E at 1280, 390 and 320, both themes: no box under the chips, the map under them is clear (hit-tested), the credit is
+  wholly inside the map and on top, including with a place sheet open on a phone.
+- `map.html`, `weather-warnings.html` and the home page's map picture are updated. The pictures are local sample captures
+  ("Example forecast."), dark with a light twin, until the release allows production ones.
+
+### 18.7 Review amendments (2027-01-01; two adversarial reviews). These supersede 18.1–18.6 where they differ.
+
+**The credit's place**
+1. **Phone: the credit is the foot of the map, and the sheets stand on it** (lifting it above them cannot work: a full
+   place sheet stops 12 px under the chips). While a warning shows, the attribution control is measured and published on
+   the pane as `--wf-credit-h`. On a phone the corner drops its `--psh` padding and sits at the very bottom at z 1360
+   (above the peek bar 1120 and the place sheet 1350, below menus 1500; the `wf-attr-open` rule must not lower it);
+   `.wf-map-peek` stands on it (`bottom`), both its max-heights subtract it, and the published `--psh` is the resting
+   height **plus** it, so the place sheet, the fold split, the bottom-left chrome, the topic column, the peek target
+   and `askPlaceCover` all follow. The tile credit's old 14 px slot above the peek bar is given back meanwhile, so the
+   map loses about 14 px net. With no warning, every figure is exactly as before.
+2. **Off the phone** the credit is its own block line, allowed to wrap (the docked panel's `nowrap` rule must not reach
+   it), and `.wf-map-chrome-bl` and `.wf-map-scored-legend` rise by `--wf-credit-h`, so neither the legend nor the toast
+   covers it. Panels fitted to the frame (`useFitToFrame`) subtract it from their room.
+3. **Exception:** a layer over the whole map covers it, chips included: a phone's modal `BottomSheet` (Regions or Filters), the
+   List dialog's scrim, and a tablet's Ask sheet. And on a short phone (under 620px tall) with the place sheet open, the tile
+   credit's line goes and the Met Office line stays: the sheet covered the tile credit there before.
+4. Ink and ground need rules stronger than the attribution's own `!important` 9 px ones. The prefix is saved and put back.
+
+**The popover**
+5. It hangs under the toolbar (or the phone's chip row), its left edge at its chip's, clamped to the room. Chip wrappers
+   are `position: static` and `pointer-events: none`; chips and popover are `auto`. On a phone it may run over the topic
+   column's 52 px. The group is raised to 1500 while it is open (the `:has()` list in `map.css`), else the legend, peek
+   and place sheet paint over it. It uses `useFitToFrame`, with `--psh` off the foot on a phone.
+6. It is excluded from `chromeBottom` (`useSheetPan.js`) and `placePanelObstacles.js`, which read any descendant of the group,
+   so an open popover never pans the map. `chromeKey` gains `openWarningId` and the credit's height, so labels re-place.
+   The lens's camera fit insets by the lower of the group and the popover.
+7. **Mark:** a caret (C3: a caret opens a popover), not a chevron.
+
+**Closing it**
+8. One tap closes one layer. Bare map: a branch in the Leaflet ground-click controller (`onBackgroundClick`) closes the
+   popover and leaves the selected place alone; Leaflet already drops a click after a drag. A place label or mark: closes
+   and selects. Other chrome in the frame: a document `click` that ignores the chips, the popover and the Leaflet
+   container. Outside the frame: `useOutsideDismiss` unchanged (Ask, guide and foreign modals stay exempt). Never a
+   document `mousedown` for the map: it commits before Leaflet's click, so one tap would also deselect. Zoom and Home leave
+   it open, as panning does.
+9. Focus returns to the chip when it is on `<body>`, the pane, the Leaflet container (which takes focus on any press) or
+   inside the popover. If the chip was remounted (the phone breakpoint), it is found by warning id.
+10. "+N more" moves focus to the first revealed chip, and the open warning's chip is never collapsed.
+
+**The year**
+11. An updated warning keeps its first issue date in the feed (v3.0 of the recorded sample: issued 15 Nov, modified 16 Nov), so
+    one issued on 31 December and updated on 1 January says 2026. The popover prints both: "Issued ..." and, when the
+    warning is an update, "Updated ...".
+12. One client helper, `creditFor(warnings, served)`, returns the served line of the latest-issued warning it is given. The
+    popover, the credit bar and the map's place panel use it. This week and Further ahead keep the response's line.
+13. Ask carries each warning's own line and prints the latest among the warnings its answer attaches.
+14. `NO_WARNINGS` is a module constant, so its `attribution` becomes a getter.
+15. The stale line is printed once: by the chips' row when it draws, else by the lens strip.
+
+**From the review of the build**
+16. The popover is never squeezed out on a short screen: it is at least 240px tall, or all the room between the map's top and
+    the credit when that is less. It runs over the peek bar first, then up over the chip rows; never over the credit.
+17. Its room and left edge are measured again whenever the toolbar or chip row it hangs from changes size ("+N more",
+    topic chips arriving) and after the phone breakpoint remounts it. The two-line limit is judged again when the docked
+    place panel or the topic column comes or goes.
+18. When the poll withdraws the open warning with focus inside its popover, focus goes to the pane.

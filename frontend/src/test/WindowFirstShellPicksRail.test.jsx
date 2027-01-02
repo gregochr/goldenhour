@@ -114,7 +114,6 @@ const ctx = (overrides = {}) => ({
     tierId: 'any',
     defaultTier: { id: 'any', label: 'Any', limitMinutes: null },
     defaultTierId: 'any',
-    weekend: false,
     overridden: false,
     locked: true,
     selectTier: vi.fn(),

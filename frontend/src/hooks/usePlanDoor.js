@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { computeAutoSelection } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { appNow } from '../utils/rewind.js';
-import { findEvIndex } from '../utils/mapEvents.js';
+import { findWindowRow } from '../utils/mapSequences.js';
 import {
-  doorLensScope, doorOpensPlace, doorPlaceFraming, withOutsideRegion,
+  doorLensScope, doorPlaceFraming, withOutsideRegion,
 } from '../utils/mapDoorPlans.js';
 import {
   HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding, showAllFrame,
@@ -12,6 +12,7 @@ import {
 import { sheetCover } from '../utils/placeSheet.js';
 import { sheetShape } from '../utils/sheetShape.js';
 import { peekRestingHeight } from '../utils/askPeek.js';
+import { restingPeek } from './useSheetPan.js';
 
 /**
  * Whether a door drops the place already selected: one from This week that names no place (a forecast card over the
@@ -90,6 +91,34 @@ function doorWindowWriter({
   return applyDoorWindow;
 }
 
+/**
+ * The one pin a door would fit with nothing selected to explain it (a sunrise or sunset with a single rated place), or
+ * null: fitting it would slam the camera to the zoom cap on that spot. A named lens, a region, a warning and "See on
+ * the map" frame for their own reasons.
+ */
+const lonePin = (door) => (
+  door.focusPoints?.length === 1 && !door.focusNames && !door.region && !door.warnFilter && !door.showAll
+    ? door.focusPoints[0] : null);
+
+/**
+ * Where a door's camera goes. {@code points} are fitted; {@code spots} are framed by {@code fitToSpots}, widening the
+ * scope so they are drawn; neither leaves the area's own frame. A lone pin takes the area's frame where that holds it,
+ * else home and the pin (the whole catalogue with no home). With no heat roster its own fit is capped.
+ *
+ * @returns {{points?: number[][], cap?: object, spots?: object[]}}
+ */
+function doorCamera(door, heat, home) {
+  const points = door.focusPoints?.length ? door.focusPoints : null;
+  const pin = lonePin(door);
+  if (!pin) return { points };
+  if (!heat?.areaBounds) return { points, cap: { maxZoom: HOME_AND_PLACE_MAX_ZOOM } };
+  const [lat, lng] = pin;
+  if (heat.areaSpots.some((s) => s.lat === lat && s.lng === lng)) return {};
+  return {
+    spots: home?.lat != null && home?.lon != null ? [{ lat: home.lat, lng: home.lon }, { lat, lng }] : heat.spots,
+  };
+}
+
 /** The map frame's height, 0 while unmeasured. */
 const mapHeight = (mapPaneRef) => mapPaneRef.current
   ?.querySelector('[data-testid="map-container"]')?.offsetHeight ?? 0;
@@ -97,12 +126,12 @@ const mapHeight = (mapPaneRef) => mapPaneRef.current
 /**
  * What a door does to the floor, the scope, the warning filter and the camera fit over its points.
  *
- * @param {object} args the filters, the scope's calls, the camera's fit and what says whether it opens a place
+ * @param {object} args the filters, the scope's calls and the camera's fit
  * @returns {function(object): void} `applyDoorScope(door)`
  */
 function doorScopeWriter({
   filters, jumpToRegion, resetToMyArea, dropRegionJumpInPlace, forgetReaderFit, setWarnFilter, setFitBoundsTarget,
-  mountDoorNonce, windowCardsByKey, locations, selectedLocationName, isMobile, mapPaneRef,
+  mountDoorNonce, isMobile, mapPaneRef, heat, origin, homeCoords, fitToSpots,
 }) {
   /**
    * A door's floor, scope and camera (a map-sourced handoff takes none of it).
@@ -125,9 +154,10 @@ function doorScopeWriter({
     // Every named place must be seen (a plan's "See on the map"): the floor drops in memory, the saved one is untouched.
     if (door.showAll) filters.setMinStarsInMemory(1);
     else if (door.minRating != null || !door.locationName) filters.setMinStarsPersisted(door.minRating ?? 1);
-    const fitsPoints = door.focusPoints?.length > 0;
+    const camera = doorCamera(door, heat, origin ? null : homeCoords);
     if (door.region) jumpToRegion(door.region, false);
-    else if (fitsPoints || door.warnFilter) {
+    else if (camera.spots) fitToSpots(camera.spots, null, false, false);
+    else if (camera.points || door.warnFilter) {
       dropRegionJumpInPlace();
       forgetReaderFit();
     } else resetToMyArea(false);
@@ -138,14 +168,12 @@ function doorScopeWriter({
         pending: true,
         doorNonce: door.nonce,
       } : null);
-    if (fitsPoints) {
+    if (camera.points) {
       setFitBoundsTarget({
         // Every named place must be seen, on a short screen too.
         ...(door.showAll ? { ...showAllFrame(isMobile, mapHeight(mapPaneRef)), clearChrome: isMobile } : {}),
-        points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
-        opensPlace: doorOpensPlace(door, {
-          windowCardsByKey, locations, selectedName: doorDropsSelection(door) ? null : selectedLocationName,
-        }),
+        ...camera.cap,
+        points: camera.points, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
       });
     }
   }
@@ -159,7 +187,7 @@ function doorScopeWriter({
  * @returns {function(object): void} `applyDoorPlace(door)`
  */
 function doorPlaceWriter({
-  locations, heat, origin, homeCoords, selectedLocationName, setSelectedLocationName, droppedSelectionRef,
+  locations, heat, origin, homeCoords, setSelectedLocationName,
   setFitBoundsTarget, setFlyTarget, mountDoorNonce, isMobile, mapPaneRef, placeSheetHeight,
 }) {
   /**
@@ -167,19 +195,15 @@ function doorPlaceWriter({
    * visible pool still gets its callout, because this is a direct state write, not a filtered lookup). A REGION door
    * frames the region (`applyDoorScope`'s `jumpToRegion`, which also switches an away region's scope) AND selects its spot, so the
    * camera is the region's fit, not a fly to the one place: the two would race, and the callout needs the spot in the
-   * frame either way. A WINDOW door (`frame: 'home-and-place'`, set only by the Glance card, lane and Your places
-   * chip) frames the reader's home and its best place together, so the map is not left zoomed in on one spot away
+   * frame either way. A WINDOW door (`frame: 'home-and-place'`, used only where the door names a place: Your places,
+   * the week line) frames the reader's home and that place together, so the map is not left zoomed in on one spot away
    * from home; without a home coordinate it flies to the place as every other door does.
    *
    * @param {object} door the plan handoff
    */
   function applyDoorPlace(door) {
     if (!door.locationName) {
-      if (doorDropsSelection(door)) {
-        // `useBestBetArrival`'s effect runs in this same commit and still reads the old name: this tells it to disregard it.
-        droppedSelectionRef.current = { nonce: door.nonce, name: selectedLocationName };
-        setSelectedLocationName(null);
-      }
+      if (doorDropsSelection(door)) setSelectedLocationName(null);
       return;
     }
     const loc = locations.find((l) => l.name === door.locationName && l.enabled !== false);
@@ -203,10 +227,14 @@ function doorPlaceWriter({
   function mapFrameHeight() {
     return mapPaneRef.current?.querySelector('[data-testid="map-container"]')?.offsetHeight ?? 0;
   }
+  /** The peek bar's published height (`--psh`), which stands higher by the Met Office credit while a warning shows. */
+  function publishedPeek() {
+    return mapPaneRef.current ? restingPeek(mapPaneRef.current) : peekRestingHeight();
+  }
   /** What the phone's place sheet covers of the frame's bottom, peek bar included: measured, else its cap. 0 off the phone. */
   function phoneSheetCover() {
     return isMobile ? sheetCover(
-      mapFrameHeight(), peekRestingHeight(), placeSheetHeight,
+      mapFrameHeight(), publishedPeek(), placeSheetHeight,
       sheetShape(window.innerWidth, window.innerHeight) === 'split' ? window.innerHeight : 0,
     ) : 0;
   }
@@ -260,7 +288,7 @@ export function usePlanDoor(args) {
    *       because a scope reset refits the camera and would race the points' fit.</li>
    *   <li><b>focusPoints</b> — fit the camera to those pins through {@code FitBoundsController}
    *       (key {@code door:<nonce>}).</li>
-   *   <li><b>Night</b> — {@code night: {kind, date}} sets NO event here and does not mark the window
+   *   <li><b>Night</b> — {@code night: {date, layer}} sets NO event here and does not mark the window
    *       the reader's own: {@code useNightDoor}'s effect applies it ({@code followWindowRow}) once the
    *       night's row exists, and only then is the choice explicit.</li>
    *   <li><b>Lens</b> — {@code focusNames} (a named spot set, an intersection with the reader's
@@ -314,40 +342,52 @@ export function usePlanDoor(args) {
 }
 
 /**
- * A door that names a night, followed once its row is listed. The call sits where the effect sat in `MapView`.
+ * Follows a door that names a night ({@code planHandoff.night}, {@code {date, layer}}; an older caller's
+ * {@code {date, kind}} too): enter Night on that date, under that layer. The night is matched by date alone against
+ * every served night, whatever the reader's interests, and an aurora request falls back to dark sky where the night
+ * has none (`utils/mapSequences.findWindowRow`).
  *
- * @param {object} args the handoff, the windows listed, `useMapRowWriters`' row follower and the nonce last followed
+ * @param {object} args the handoff, all rows, the row writers, what builds a row, and the nights' load state
  */
-export function useNightDoor({ planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef }) {
+export function useNightDoor({
+  planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef, rowEnv, nightsStatus, openNightUnloaded,
+  isLite = false,
+}) {
+  const door = planHandoff?.night ?? null;
+  const layer = door ? (door.layer ?? 'ASTRO').toUpperCase() : null;
+  const eventType = layer === 'AURORA' ? 'AURORA' : 'ASTRO';
   /**
-   * Whether the EV list holds the night row a door named - by (date, kind), the `askRowFound` rule.
-   * A plain value read at render so the night-follow effect below can WAIT for the row and run the
-   * moment it arrives.
+   * Whether the list holds the night the door named. A plain value read at render so the effect below can WAIT for
+   * the row and run the moment it arrives.
    */
-  const planNightType = planHandoff?.night ? planHandoff.night.kind.toUpperCase() : null;
-  const planNightRowFound = planNightType != null
-    && findEvIndex(mapEvents, planNightType, planHandoff.night.date) >= 0;
+  const planNightRowFound = door != null && findWindowRow(mapEvents, eventType, door.date, rowEnv) != null;
 
   /**
-   * A door that names a NIGHT (`planHandoff.night`, overlay convergence C1): select its row, the way
-   * `followAskChoice` does. ⚠️ Not spent until the row exists - the astro and aurora rows come
-   * from fetches of their own, so on a Map that has only just mounted (a door is exactly that) the
-   * row is not there when the handoff fires; marking the nonce applied first consumed the door with
-   * nothing to apply it to. Re-runs on `planNightRowFound`, the moment the row appears. A night the
-   * list never carries stays pending until the next handoff supersedes it (the nonce moves) or the
-   * reader chooses a window of their own ({@code selectEvRow} spends it), so a late-arriving row can
-   * never yank a reader away from the window they picked. The door moves no date of its own:
-   * {@code followWindowRow} does, as a night, once the row is here.
+   * ⚠️ Not spent until the row exists: the served nights come from a fetch of their own, so on a Map that has only
+   * just mounted the row is not there when the handoff fires, and marking the nonce applied first consumed the door
+   * with nothing to apply it to. While the nights load the door is held; if they failed, the night opens anyway with
+   * the retry note, and the door stays unspent so the retry's row is followed. Once they are ready, a date they do
+   * not carry is spent. The door moves no date of its own: {@code followWindowRow} does, as a night,
+   * once the row is here.
    */
   useEffect(() => {
     // A map-sourced handoff may name a night too: the aurora banner pressed on the Map tab itself (C4).
-    if (!planHandoff?.night) return;
-    if (appliedPlanNightNonceRef.current === planHandoff.nonce || !planNightRowFound) return;
+    if (!door || appliedPlanNightNonceRef.current === planHandoff.nonce) return;
+    if (!planNightRowFound) {
+      // LITE has no aurora answer to ask for: the unloaded night opens on dark sky.
+      if (nightsStatus === 'failed') {
+        void (async () => openNightUnloaded(door.date, isLite ? 'ASTRO' : eventType))();
+      } else if (nightsStatus === 'ready') {
+        // The nights have answered and none is that date: spent, so it cannot pull the reader out of Sun later.
+        appliedPlanNightNonceRef.current = planHandoff.nonce;
+      }
+      return;
+    }
     appliedPlanNightNonceRef.current = planHandoff.nonce;
     void (async () => {
-      followWindowRow(mapEvents[findEvIndex(mapEvents, planNightType, planHandoff.night.date)]);
+      followWindowRow(findWindowRow(mapEvents, eventType, door.date, rowEnv));
     })();
-    // The nonce IS the trigger and the row's arrival the other; the rest are read when it fires.
+    // The nonce IS the trigger, the row's arrival and a failed load the others; the rest are read when it fires.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.nonce, planNightRowFound]);
+  }, [planHandoff?.nonce, planNightRowFound, nightsStatus]);
 }

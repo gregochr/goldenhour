@@ -35,7 +35,7 @@ class TideLightLiteWireTest {
     private static HotTopic king() {
         return new HotTopic("KING_TIDE", "King tide", "aligned with sunrise at 47 of 61 coastal locations",
                 DAY, 1, null, List.of("North East"), "d",
-                new ExpandedHotTopicDetail(List.of(), null,
+                new ExpandedHotTopicDetail(List.of(),
                         new ExpandedHotTopicDetail.TideMetrics("King tide", "Full Moon", 47, 3)),
                 "SUNRISE", "06:41", null, null, null, null, null, null, null, null, null, null)
                 .withLiteDetail("LITE-ONLY-SENTENCE");
@@ -48,7 +48,7 @@ class TideLightLiteWireTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(), List.of(), AT,
                 window);
         return new DailyBriefingResponse(AT, "h", List.of(new BriefingDay(DAY, List.of(summary))), null, null, false,
-        List.of(topic), List.of());
+        List.of(topic));
     }
 
     @Test

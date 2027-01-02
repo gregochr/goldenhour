@@ -187,7 +187,7 @@ With the mock-ups excluded the figure becomes about **2.6%** (14,472 of 564,273 
 duplication is a real cost each time a screen changes.
 
 **App pairs worth sharing:** the `Stat` tile (`TideStatsPanel`, `LocationTidesSection`); arrow keys on tabs (`RunsViewTabs`,
-`SchedulerTabs`); the closing behaviour of a drop-down (`MastheadToday`, `WindowFirstLensDisclosure`); making the page behind a
+`SchedulerTabs`); the closing behaviour of a drop-down (`MastheadToday`, `MastheadMenu`); making the page behind a
 prompt inert (`PostcodePromptOverlay`, `SubRegionSignInPrompt`); the segmented control (`WindowSpotSheet`,
 `WindowFirstLensBar`); one shared prop type (`WindowComingUpEntry`, `WindowComingUpEntryParts`).
 

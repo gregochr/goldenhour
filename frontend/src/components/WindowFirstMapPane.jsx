@@ -17,7 +17,7 @@ const NO_LOADED_DAYS = Object.freeze([]);
 
 /**
  * What each prop takes when it is absent. {@code homeCoords} has none (see its PropTypes note), and neither have
- * {@code briefingScores} and {@code seasonalFeatures}: they reach `MapView` absent, whose own defaults fill each with
+ * {@code briefingScores}: it reaches `MapView` absent, whose own defaults fill each with
  * one steady value (`map/mapViewDefaults.js`).
  */
 const PANE_DEFAULTS = Object.freeze({
@@ -108,7 +108,6 @@ const PANE_DEFAULTS = Object.freeze({
  * @param {boolean}  [props.findOpen]      whether Find is open, so the map closes its menus
  * @param {string}   [props.autoEventType] the auto-selected event type
  * @param {Map}      [props.briefingScores]
- * @param {Array}    [props.seasonalFeatures]
  * @param {object}   [props.homeCoords]    the home; null with no postcode, `undefined` while not
  *                                         known — no default, see its PropTypes note
  * @param {'auto'|'always'|'off'} [props.mapTideMode] the caller's persisted Map tab tide mode
@@ -123,8 +122,8 @@ const PANE_DEFAULTS = Object.freeze({
 export default function WindowFirstMapPane(props) {
   const {
     locations, dates, selectedDate, dateChoice, onSelectDate, handoff, autoEventType, findPick, findOpen,
-    briefingScores, seasonalFeatures, homeCoords, mapTideMode, saveTideMode, onOpenSettings, onLoadOlderDay,
-    olderDayLoading, loadedPastDays, emptyPastDays,
+    briefingScores, homeCoords, mapTideMode, saveTideMode, onOpenSettings, onLoadOlderDay,
+    olderDayLoading, loadedPastDays, emptyPastDays, interests,
   } = withDefaults(props, PANE_DEFAULTS);
   const wrapRef = useRef(null);
   const inFront = usePaneInFront(wrapRef);
@@ -224,6 +223,9 @@ export default function WindowFirstMapPane(props) {
         // deleted `DateStrip`; see that component's former mount here for the pre-P6 shape).
         onSelectDate={onSelectDate}
         locations={locations}
+        // The served nights (one fetch, shared with This week) and the reader's night interests.
+        nights={plan.nights}
+        interests={interests}
         date={selectedDate}
         dateChoice={dateChoice}
         // The map's own full browsable domain (map-tab-v2-plan.md §3 P6, decision D-13) — every
@@ -250,7 +252,6 @@ export default function WindowFirstMapPane(props) {
         findPick={findPick}
         findOpen={findOpen}
         briefingScores={briefingScores}
-        seasonalFeatures={seasonalFeatures}
         homeCoords={homeCoords}
         // The origin in force (D1, plan-to-map-doors-plan.md §3) — the context's live value, so
         // this mount can never disagree with the Plan cards about where the reader is planning
@@ -310,6 +311,7 @@ WindowFirstMapPane.propTypes = {
   dates: PropTypes.arrayOf(PropTypes.string).isRequired,
   selectedDate: PropTypes.string,
   dateChoice: PropTypes.number,
+  interests: PropTypes.shape({ nightSkyEvents: PropTypes.bool, darkSkyNights: PropTypes.bool }),
   onSelectDate: PropTypes.func.isRequired,
   findPick: PropTypes.shape({
     kind: PropTypes.oneOf(['location', 'region', 'area']).isRequired,
@@ -345,7 +347,6 @@ WindowFirstMapPane.propTypes = {
   }),
   autoEventType: PropTypes.string,
   briefingScores: PropTypes.instanceOf(Map),
-  seasonalFeatures: PropTypes.array,
   /**
    * The home: an object, `null` when no postcode is saved, or `undefined` while that is not known
    * (not answered yet, or the read failed). Deliberately no default — a `= null` would turn

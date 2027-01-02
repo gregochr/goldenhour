@@ -26,11 +26,13 @@ import AppScreen from './components/app/AppScreen.jsx';
 import AppOverlays from './components/app/AppOverlays.jsx';
 import { GuideProvider } from './context/GuideContext.jsx';
 import { FavouritesProvider } from './context/FavouritesContext.jsx';
+import { SeasonsProvider } from './context/SeasonsContext.jsx';
 import { TripPlanProvider } from './context/TripPlanContext.jsx';
 import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import { bootDialogHistory } from './utils/dialogHistory.js';
 import { takeMapRoute } from './utils/mapRoute.js';
 import asChunkLoad from './utils/chunkLoad.js';
+import { isProRole } from './utils/roles.js';
 
 // Sign-in and the other auth pages, as ONE route chunk (`components/auth/AuthPages.jsx` re-exports all
 // five; five `lazy()` calls on one module fetch it once). A signed-in reader never loads it, except
@@ -228,10 +230,6 @@ function AppInner() {
   const [briefingScores, setBriefingScores] = useState(new Map());
   const handleEvaluationScoresChange = useCallback((scores) => setBriefingScores(scores), []);
 
-  /** Seasonal features lifted from the Plan shell, passed to MapView. */
-  const [seasonalFeatures, setSeasonalFeatures] = useState([]);
-  const handleSeasonalFeaturesChange = useCallback((features) => setSeasonalFeatures(features), []);
-
   /**
    * The one record of the reader's own settings: the home — for the tick line (through the Plan
    * provider), the map's HOME marker, reach rings and ⌂ control, and the Plan tab's home dot — the
@@ -243,10 +241,8 @@ function AppInner() {
    * its readers depend on server-side state this component never sees. See the hook.
    */
   const reader = useReaderSettings();
-  const { postcodePromptDue, homeSettingsVersion, startSettingsRead, homeSaved } = reader;
-  const prompt = usePostcodePrompt({
-    postcodePromptDue, postcodePromptSuppressed, suppressPostcodePrompt, rewind, homeSaved, startSettingsRead,
-  });
+  const { homeSettingsVersion } = reader;
+  const prompt = usePostcodePrompt({ ...reader, postcodePromptSuppressed, suppressPostcodePrompt, rewind });
   /**
    * Today's light at the reader's home, for the window-first masthead's light rule.
    *
@@ -277,9 +273,10 @@ function AppInner() {
     // (`MapScreen`, one-screen-plan.md D11), so the page no longer recasts itself as a viewport-height flex column
     // while the map is showing.
     // Your places: a boolean, never the role, so a Lite reader's provider never calls the endpoint.
-    <FavouritesProvider pro={role === 'PRO_USER' || role === 'ADMIN'}>
+    <SeasonsProvider>
+    <FavouritesProvider pro={isProRole(role)}>
     {/* The plans write to the bookmarks' toast, so they sit inside its provider. No request under a Rewind. */}
-    <TripPlanProvider on={(role === 'PRO_USER' || role === 'ADMIN') && !rewind}>
+    <TripPlanProvider on={isProRole(role) && !rewind}>
     <GuideProvider closeShellDialogs={closeAllShellDialogs} activeScreen={activeScreen}>
     <div className="app-safe min-h-screen bg-bg">
       {/* The boundary and the briefing provider wrap BOTH the banner block and <main>, in that order
@@ -303,9 +300,7 @@ function AppInner() {
           dateDomain={dateDomain}
           handoffs={handoffs}
           bannerDoors={bannerDoors}
-          lifted={{
-            briefingScores, seasonalFeatures, handleEvaluationScoresChange, handleSeasonalFeaturesChange,
-          }}
+          lifted={{ briefingScores, handleEvaluationScoresChange }}
           session={{ isAdmin, role, isDown, logout, rewind }}
           sessionSlotRef={sessionSlotRef}
           todaysLight={todaysLight}
@@ -330,6 +325,7 @@ function AppInner() {
     </GuideProvider>
     </TripPlanProvider>
     </FavouritesProvider>
+    </SeasonsProvider>
   );
 }
 

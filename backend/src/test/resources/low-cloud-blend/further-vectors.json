@@ -1,0 +1,1080 @@
+{
+ "cone": [
+  {
+   "lead": 1,
+   "mapped": 0,
+   "point_means": [
+    0,
+    0,
+    0
+   ],
+   "points": [
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "raw": 0
+  },
+  {
+   "lead": 1,
+   "mapped": 100,
+   "point_means": [
+    100,
+    100,
+    100
+   ],
+   "points": [
+    [
+     100,
+     100,
+     100,
+     100
+    ],
+    [
+     100,
+     100,
+     100,
+     100
+    ],
+    [
+     100,
+     100,
+     100,
+     100
+    ]
+   ],
+   "raw": 100
+  },
+  {
+   "lead": 1,
+   "mapped": null,
+   "point_means": [
+    50,
+    null,
+    50
+   ],
+   "points": [
+    [
+     50,
+     50,
+     50,
+     50
+    ],
+    [
+     50,
+     null,
+     50,
+     50
+    ],
+    [
+     50,
+     50,
+     50,
+     50
+    ]
+   ],
+   "raw": null
+  },
+  {
+   "lead": 1,
+   "mapped": 58,
+   "point_means": [
+    46,
+    72,
+    22
+   ],
+   "points": [
+    [
+     33,
+     62,
+     61,
+     29
+    ],
+    [
+     57,
+     96,
+     76,
+     59
+    ],
+    [
+     31,
+     22,
+     19,
+     15
+    ]
+   ],
+   "raw": 46
+  },
+  {
+   "lead": 1,
+   "mapped": 55,
+   "point_means": [
+    43,
+    58,
+    28
+   ],
+   "points": [
+    [
+     39,
+     68,
+     7,
+     58
+    ],
+    [
+     93,
+     25,
+     49,
+     64
+    ],
+    [
+     86,
+     19,
+     6,
+     0
+    ]
+   ],
+   "raw": 43
+  },
+  {
+   "lead": 1,
+   "mapped": 78,
+   "point_means": [
+    70,
+    49,
+    79
+   ],
+   "points": [
+    [
+     76,
+     70,
+     41,
+     91
+    ],
+    [
+     26,
+     11,
+     95,
+     63
+    ],
+    [
+     88,
+     85,
+     83,
+     58
+    ]
+   ],
+   "raw": 66
+  },
+  {
+   "lead": 2,
+   "mapped": 0,
+   "point_means": [
+    0,
+    0,
+    0
+   ],
+   "points": [
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "raw": 0
+  },
+  {
+   "lead": 2,
+   "mapped": 100,
+   "point_means": [
+    100,
+    100,
+    100
+   ],
+   "points": [
+    [
+     100,
+     100,
+     100,
+     100
+    ],
+    [
+     100,
+     100,
+     100,
+     100
+    ],
+    [
+     100,
+     100,
+     100,
+     100
+    ]
+   ],
+   "raw": 100
+  },
+  {
+   "lead": 2,
+   "mapped": null,
+   "point_means": [
+    50,
+    null,
+    50
+   ],
+   "points": [
+    [
+     50,
+     50,
+     50,
+     50
+    ],
+    [
+     50,
+     null,
+     50,
+     50
+    ],
+    [
+     50,
+     50,
+     50,
+     50
+    ]
+   ],
+   "raw": null
+  },
+  {
+   "lead": 2,
+   "mapped": 60,
+   "point_means": [
+    70,
+    42,
+    52
+   ],
+   "points": [
+    [
+     90,
+     36,
+     89,
+     65
+    ],
+    [
+     20,
+     74,
+     62,
+     13
+    ],
+    [
+     33,
+     55,
+     44,
+     76
+    ]
+   ],
+   "raw": 54
+  },
+  {
+   "lead": 2,
+   "mapped": 52,
+   "point_means": [
+    66,
+    35,
+    45
+   ],
+   "points": [
+    [
+     64,
+     92,
+     76,
+     31
+    ],
+    [
+     68,
+     9,
+     33,
+     31
+    ],
+    [
+     27,
+     44,
+     81,
+     26
+    ]
+   ],
+   "raw": 48
+  },
+  {
+   "lead": 2,
+   "mapped": 63,
+   "point_means": [
+    69,
+    50,
+    49
+   ],
+   "points": [
+    [
+     98,
+     76,
+     69,
+     32
+    ],
+    [
+     26,
+     46,
+     64,
+     65
+    ],
+    [
+     11,
+     87,
+     72,
+     25
+    ]
+   ],
+   "raw": 56
+  },
+  {
+   "lead": 3,
+   "mapped": 0,
+   "point_means": [
+    0,
+    0,
+    0
+   ],
+   "points": [
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "raw": 0
+  },
+  {
+   "lead": 3,
+   "mapped": 100,
+   "point_means": [
+    100,
+    100,
+    100
+   ],
+   "points": [
+    [
+     100,
+     100,
+     100,
+     100
+    ],
+    [
+     100,
+     100,
+     100,
+     100
+    ],
+    [
+     100,
+     100,
+     100,
+     100
+    ]
+   ],
+   "raw": 100
+  },
+  {
+   "lead": 3,
+   "mapped": null,
+   "point_means": [
+    50,
+    null,
+    50
+   ],
+   "points": [
+    [
+     50,
+     50,
+     50,
+     50
+    ],
+    [
+     50,
+     null,
+     50,
+     50
+    ],
+    [
+     50,
+     50,
+     50,
+     50
+    ]
+   ],
+   "raw": null
+  },
+  {
+   "lead": 3,
+   "mapped": 53,
+   "point_means": [
+    48,
+    40,
+    57
+   ],
+   "points": [
+    [
+     27,
+     62,
+     56,
+     48
+    ],
+    [
+     8,
+     65,
+     74,
+     13
+    ],
+    [
+     24,
+     72,
+     37,
+     94
+    ]
+   ],
+   "raw": 48
+  },
+  {
+   "lead": 3,
+   "mapped": 42,
+   "point_means": [
+    42,
+    53,
+    28
+   ],
+   "points": [
+    [
+     1,
+     58,
+     58,
+     50
+    ],
+    [
+     47,
+     68,
+     51,
+     44
+    ],
+    [
+     11,
+     83,
+     11,
+     5
+    ]
+   ],
+   "raw": 41
+  },
+  {
+   "lead": 3,
+   "mapped": 61,
+   "point_means": [
+    48,
+    45,
+    68
+   ],
+   "points": [
+    [
+     12,
+     98,
+     18,
+     63
+    ],
+    [
+     13,
+     16,
+     79,
+     73
+    ],
+    [
+     55,
+     69,
+     87,
+     61
+    ]
+   ],
+   "raw": 53
+  }
+ ],
+ "cone_mean": [
+  {
+   "cone": 0,
+   "points": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "cone": 100,
+   "points": [
+    100,
+    100,
+    100
+   ]
+  },
+  {
+   "cone": 0,
+   "points": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "cone": 0,
+   "points": [
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "cone": 0,
+   "points": [
+    1,
+    1,
+    0
+   ]
+  },
+  {
+   "cone": 99,
+   "points": [
+    99,
+    100,
+    100
+   ]
+  },
+  {
+   "cone": 59,
+   "points": [
+    60,
+    60,
+    59
+   ]
+  },
+  {
+   "cone": 80,
+   "points": [
+    80,
+    81,
+    81
+   ]
+  },
+  {
+   "cone": 20,
+   "points": [
+    10,
+    20,
+    30
+   ]
+  }
+ ],
+ "far": [
+  {
+   "lead": 1,
+   "mapped": 0,
+   "members": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": 0
+  },
+  {
+   "lead": 1,
+   "mapped": 100,
+   "members": [
+    100,
+    100,
+    100,
+    100
+   ],
+   "raw": 100
+  },
+  {
+   "lead": 1,
+   "mapped": 83,
+   "members": [
+    60,
+    60,
+    61,
+    61
+   ],
+   "raw": 61
+  },
+  {
+   "lead": 1,
+   "mapped": null,
+   "members": [
+    null,
+    50,
+    50,
+    50
+   ],
+   "raw": null
+  },
+  {
+   "lead": 1,
+   "mapped": null,
+   "members": [
+    50,
+    50,
+    50,
+    null
+   ],
+   "raw": null
+  },
+  {
+   "lead": 1,
+   "mapped": 91,
+   "members": [
+    100,
+    68,
+    31,
+    83
+   ],
+   "raw": 71
+  },
+  {
+   "lead": 1,
+   "mapped": 83,
+   "members": [
+    62,
+    85,
+    96,
+    0
+   ],
+   "raw": 61
+  },
+  {
+   "lead": 1,
+   "mapped": 58,
+   "members": [
+    29,
+    45,
+    79,
+    14
+   ],
+   "raw": 42
+  },
+  {
+   "lead": 2,
+   "mapped": 0,
+   "members": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": 0
+  },
+  {
+   "lead": 2,
+   "mapped": 100,
+   "members": [
+    100,
+    100,
+    100,
+    100
+   ],
+   "raw": 100
+  },
+  {
+   "lead": 2,
+   "mapped": 79,
+   "members": [
+    60,
+    60,
+    61,
+    61
+   ],
+   "raw": 61
+  },
+  {
+   "lead": 2,
+   "mapped": null,
+   "members": [
+    null,
+    50,
+    50,
+    50
+   ],
+   "raw": null
+  },
+  {
+   "lead": 2,
+   "mapped": null,
+   "members": [
+    50,
+    50,
+    50,
+    null
+   ],
+   "raw": null
+  },
+  {
+   "lead": 2,
+   "mapped": 59,
+   "members": [
+    22,
+    18,
+    97,
+    55
+   ],
+   "raw": 48
+  },
+  {
+   "lead": 2,
+   "mapped": 84,
+   "members": [
+    12,
+    78,
+    93,
+    76
+   ],
+   "raw": 65
+  },
+  {
+   "lead": 2,
+   "mapped": 69,
+   "members": [
+    41,
+    19,
+    92,
+    65
+   ],
+   "raw": 54
+  },
+  {
+   "lead": 3,
+   "mapped": 0,
+   "members": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": 0
+  },
+  {
+   "lead": 3,
+   "mapped": 100,
+   "members": [
+    100,
+    100,
+    100,
+    100
+   ],
+   "raw": 100
+  },
+  {
+   "lead": 3,
+   "mapped": 80,
+   "members": [
+    60,
+    60,
+    61,
+    61
+   ],
+   "raw": 61
+  },
+  {
+   "lead": 3,
+   "mapped": null,
+   "members": [
+    null,
+    50,
+    50,
+    50
+   ],
+   "raw": null
+  },
+  {
+   "lead": 3,
+   "mapped": null,
+   "members": [
+    50,
+    50,
+    50,
+    null
+   ],
+   "raw": null
+  },
+  {
+   "lead": 3,
+   "mapped": 78,
+   "members": [
+    80,
+    59,
+    96,
+    6
+   ],
+   "raw": 60
+  },
+  {
+   "lead": 3,
+   "mapped": 67,
+   "members": [
+    2,
+    70,
+    66,
+    72
+   ],
+   "raw": 53
+  },
+  {
+   "lead": 3,
+   "mapped": 38,
+   "members": [
+    31,
+    16,
+    30,
+    77
+   ],
+   "raw": 39
+  }
+ ],
+ "member_order": [
+  "met_office",
+  "icon",
+  "arpege",
+  "ecmwf"
+ ],
+ "note": "Lead 1's Met Office member is the 2 km model, leads 2 and 3 the 10 km one. Percents are rounded half up to whole numbers, then averaged and rounded half up; the cone is the integer mean of three point means, rounded down. Any member missing gives null.",
+ "point_mean": [
+  {
+   "mean": 0,
+   "members": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "mean": 100,
+   "members": [
+    100,
+    100,
+    100,
+    100
+   ]
+  },
+  {
+   "mean": 1,
+   "members": [
+    0,
+    0,
+    0,
+    2
+   ]
+  },
+  {
+   "mean": 1,
+   "members": [
+    0,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "mean": 2,
+   "members": [
+    1,
+    1,
+    2,
+    2
+   ]
+  },
+  {
+   "mean": 0,
+   "members": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "mean": 1,
+   "members": [
+    0,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "mean": 81,
+   "members": [
+    79,
+    80,
+    81,
+    82
+   ]
+  },
+  {
+   "mean": 61,
+   "members": [
+    59,
+    60,
+    61,
+    62
+   ]
+  },
+  {
+   "mean": 100,
+   "members": [
+    99,
+    100,
+    100,
+    99
+   ]
+  },
+  {
+   "mean": 100,
+   "members": [
+    100,
+    100,
+    100,
+    99
+   ]
+  },
+  {
+   "mean": null,
+   "members": [
+    null,
+    10,
+    20,
+    30
+   ]
+  },
+  {
+   "mean": null,
+   "members": [
+    10,
+    null,
+    20,
+    30
+   ]
+  },
+  {
+   "mean": null,
+   "members": [
+    10,
+    20,
+    null,
+    30
+   ]
+  },
+  {
+   "mean": null,
+   "members": [
+    10,
+    20,
+    30,
+    null
+   ]
+  },
+  {
+   "mean": null,
+   "members": [
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ ],
+ "sources": {
+  "data-cone/choice.json": "e4be93a9b20f828c273b6514a8d94b89ea397acfd4a2078aa42783c4ab8d8ba2",
+  "data-twoday/choice.json": "b398278a11f86cecb50a909334c3f3a0c1674847aa89dae74f8486031865d39e",
+  "data-twoday/far-choice.json": "49fcc9b4a149d311f58657cb9f700f974b3a6a50a608eb8571bf8f062f1a9398"
+ },
+ "whole_percent": [
+  {
+   "value": 0,
+   "whole": 0
+  },
+  {
+   "value": 0.4999,
+   "whole": 0
+  },
+  {
+   "value": 0.5,
+   "whole": 1
+  },
+  {
+   "value": 12.5,
+   "whole": 13
+  },
+  {
+   "value": 33.3333,
+   "whole": 33
+  },
+  {
+   "value": 59.5,
+   "whole": 60
+  },
+  {
+   "value": 60.4999,
+   "whole": 60
+  },
+  {
+   "value": 99.5,
+   "whole": 100
+  },
+  {
+   "value": 100,
+   "whole": 100
+  }
+ ]
+}

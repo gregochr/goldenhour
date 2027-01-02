@@ -6,8 +6,10 @@ import DirectionsSection from './DirectionsSection.jsx';
 import DriveTimesSection from './DriveTimesSection.jsx';
 import EmailsSection from './EmailsSection.jsx';
 import HomeLocationSection from './HomeLocationSection.jsx';
+import InterestsSection from './InterestsSection.jsx';
 import LocalRadiusControl from './LocalRadiusControl.jsx';
 import ProfileSection from './ProfileSection.jsx';
+import { isProRole } from '../../utils/roles.js';
 
 /**
  * What stands where the sections go while there are none to draw. Directions is the device's own choice, so it is
@@ -31,7 +33,7 @@ Unread.propTypes = { loading: PropTypes.bool.isRequired };
  * sections, or the failure. The dialog keeps every piece of state; this only draws it.
  */
 export default function SettingsBody({
-  record, marketing, deletion, now, focusField, onStackedChange, onSubRegionsSaved,
+  record, marketing, deletion, now, focusField, onStackedChange, onSubRegionsSaved, interests, onChooseInterests,
 }) {
   const {
     settings, loading, homeWrites, drive, localRadius, home,
@@ -45,7 +47,7 @@ export default function SettingsBody({
   } = marketing;
 
   const hasHome = settings?.homePostcode != null;
-  const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
+  const isPro = isProRole(settings?.role);
 
   return (
     <>
@@ -100,6 +102,9 @@ export default function SettingsBody({
             calculatedAt={settings.driveTimesCalculatedAt}
             now={now}
           />
+
+          {/* What you shoot — every role; night-sky choices are not a Pro feature. */}
+          {interests && <InterestsSection interests={interests} onChoose={onChooseInterests} />}
 
           {/* Directions — every role. */}
           <DirectionsSection />
@@ -162,4 +167,6 @@ SettingsBody.propTypes = {
   focusField: PropTypes.oneOf(['postcode', 'subRegions']),
   onStackedChange: PropTypes.func.isRequired,
   onSubRegionsSaved: PropTypes.func,
+  interests: PropTypes.object,
+  onChooseInterests: PropTypes.func,
 };

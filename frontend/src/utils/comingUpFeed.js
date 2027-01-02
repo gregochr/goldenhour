@@ -89,12 +89,11 @@ function daysBetween(todayStr, dateStr) {
 
 /**
  * The rail's countdown line — exactly the three forms the design specifies (README §4): `now`,
- * `tomorrow`, `in N days`. There is no fourth "already passed" form to build: the server's
- * eligibility rule (coming-up-near-term-plan.md) admits only entries whose `endDate` is today or
- * later — so nothing reaching this feed has ended, and a `startDate` in the past means a span under
- * way, not history this file has to explain away. A span already under way (a straddling run) reads
- * `now`, the same word a span starting today reads; the two are not distinguished, matching the
- * design's own vocabulary of exactly three words.
+ * `tomorrow`, `in N days`. There is no fourth "already passed" form to build: the server lists an
+ * entry only while it is under way or still to come (`endDate` today or later, or a meteor shower
+ * dated yesterday whose best hours have not ended, meteor-morning-after-plan.md), so a `startDate`
+ * in the past means something under way. It reads `now`, the same word a span starting today reads;
+ * the two are not distinguished, matching the design's own vocabulary of exactly three words.
  *
  * @param {string} startDate the entry's first day, `YYYY-MM-DD`
  * @param {string} todayStr  the reader's today, `YYYY-MM-DD`, or `''` before it is known
@@ -174,28 +173,6 @@ export function formatArrivalDate(dateStr) {
 }
 
 /**
- * The run types: an entry of one of these never graduates out of Further ahead, whatever its length, watched or not
- * (screen-spec.md D5, amended 2026-12-20). A lane shows one day of a run and opens the map; the row is the only door
- * to the run's sparkline, day strip and threshold line, so hiding it left a run in progress with no way to its
- * details. The test is the TYPE, never {@code startDate !== endDate}: tide runs and supermoons can be one day or
- * several, and the rule must not flip within a family.
- */
-export const NEVER_GRADUATES = new Set(['spring-tide', 'king-tide', 'equinox', 'solstice', 'nlc-season']);
-
-/**
- * Whether Further ahead leaves an entry out because This week carries it as a lane: its id is among the lanes' ids and
- * it is not a run ({@link NEVER_GRADUATES}).
- *
- * @param {?{id: string, type: ?string}} entry a served almanac entry
- * @param {?Set<string>} graduatedIds ids of the entries a lane carries
- * @returns {boolean} true when the entry is hidden from the listed feed
- */
-export function isGraduated(entry, graduatedIds) {
-  if (!entry || !graduatedIds || !graduatedIds.has(entry.id)) return false;
-  return !NEVER_GRADUATES.has(entry.type);
-}
-
-/**
  * The filter chips (design README §5, plan D6) — five, `All` plus four families. `aurora` is a
  * legal wire family with no chip of its own (unreachable in v1, plan §1.4); it is deliberately
  * absent from every entry below rather than folded into one, so a later chip can claim it without
@@ -230,23 +207,6 @@ export function chipCounts(counts) {
     count: chip.families
       ? chip.families.reduce((sum, family) => sum + (byFamily[family] ?? 0), 0)
       : total,
-  }));
-}
-
-/**
- * Each chip's count over a given list of entries, for a list that has had entries taken out of it (Further ahead
- * drops the dates This week already shows as lanes, so the served {@code counts} would promise rows that are not
- * there). The same membership rule as the list itself ({@link matchesFilter}), so a chip's number and its rows agree.
- *
- * @param {Array} entries the entries Further ahead lists, unfiltered
- * @returns {Array<{id: string, label: string, count: number}>}
- */
-export function chipCountsOf(entries) {
-  const list = Array.isArray(entries) ? entries : [];
-  return FILTER_CHIPS.map((chip) => ({
-    id: chip.id,
-    label: chip.label,
-    count: list.filter((entry) => matchesFilter(entry, chip.id)).length,
   }));
 }
 
@@ -502,6 +462,41 @@ function singleDoor(action, dayChips, forecastDates) {
 }
 
 /**
+ * What a season's row changes; nothing for any other entry. Every season shares one wire type. Its row carries the
+ * served icon key, and has no New tag and no "In next 4 days" (the four-day tiles carry no season). A season under
+ * way says "now" only when the server says it was reported: the usual dates alone are no claim that it is out.
+ */
+function seasonView(entry, rail) {
+  if (entry.type !== 'season') return {};
+  const unclaimed = rail.countdown === 'now' && entry.meta?.reported !== 'true';
+  return {
+    seasonIcon: entry.meta?.icon ?? null,
+    inNext4Days: false,
+    isNew: false,
+    rail: unclaimed ? { ...rail, countdown: null } : rail,
+  };
+}
+
+/**
+ * Whether an entry is one day that has passed: a meteor shower still listed after midnight. It draws no door at all
+ * (not a disabled chip, not a live button): the map refuses a past date.
+ */
+function isPastSingleDay(entry, todayStr) {
+  return Boolean(todayStr) && Boolean(entry.startDate) && entry.startDate === entry.endDate
+    && entry.startDate < todayStr;
+}
+
+/** The door fields of an entry that has none. */
+const NO_DOOR = { interactive: false, doorNoun: null, actionWithheld: false, actionNote: null };
+
+/** A card's doors: the per-day chips, or else the single door, or none for a one-day entry that has passed. */
+function doorsOf(entry, action, todayStr, forecastDates) {
+  if (isPastSingleDay(entry, todayStr)) return { doorless: true, dayChips: null, door: NO_DOOR };
+  const dayChips = buildDayChips(entry, action, todayStr, forecastDates);
+  return { doorless: false, dayChips, door: singleDoor(action, dayChips, forecastDates) };
+}
+
+/**
  * Turns one wire entry into the view a card renders. Almost entirely a pass-through — P2 already
  * decided every fact, tag and label — plus two client-only additions: the date rail (needs the
  * reader's clock, which the server does not have) and {@code isNew} (plan D3/D12 — whether this
@@ -557,9 +552,9 @@ function singleDoor(action, dayChips, forecastDates) {
  */
 export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
   const action = entry.action ?? { label: '', kind: null, date: entry.startDate };
-  const dayChips = buildDayChips(entry, action, todayStr, forecastDates);
+  const { doorless, dayChips, door } = doorsOf(entry, action, todayStr, forecastDates);
   const rangeAverage = typeof entry.rangeAverageMetres === 'number' ? entry.rangeAverageMetres : null;
-  const door = singleDoor(action, dayChips, forecastDates);
+  const rail = buildDateRail(entry.startDate, entry.endDate, todayStr);
   return {
     id: entry.id,
     type: entry.type,
@@ -571,7 +566,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     inNext4Days: overlapsNext4Days(entry, todayStr),
     family: entry.family,
     isForecast: entry.kind === 'FORECAST',
-    rail: buildDateRail(entry.startDate, entry.endDate, todayStr),
+    rail,
     title: entry.title,
     superlative: entry.superlative ?? null,
     metric: entry.metric ?? null,
@@ -581,6 +576,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     facts: entry.facts ?? [],
     threshold: entry.threshold ?? null,
     action,
+    doorless,
     interactive: door.interactive,
     dayChips,
     rangeAverage,
@@ -608,6 +604,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
       isNew: false,
       interactive: false, dayChips: null, rangeScale: null, doorNoun: null, actionWithheld: false, actionNote: null,
     } : {}),
+    ...seasonView(entry, rail),
   };
 }
 

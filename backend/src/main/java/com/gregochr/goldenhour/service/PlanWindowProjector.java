@@ -16,6 +16,7 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.LocationTideFact;
 import com.gregochr.goldenhour.model.PlanRenderedEvent;
 import com.gregochr.goldenhour.model.SkyCondition;
+import com.gregochr.goldenhour.model.TopicType;
 import com.gregochr.goldenhour.service.evaluation.RatingValidator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -767,21 +768,6 @@ public final class PlanWindowProjector {
     }
 
     /**
-     * Whether this topic's claim is about a <em>day</em> rather than about one window of it.
-     *
-     * <p>True for the two tide kinds and nothing else. A spring or king tide is a fact about the
-     * moon and the water, neither of which cares which end of the day you stand at — so the pill
-     * reading "Spring tide" is true of that day's sunrise and its sunset alike. Every other topic
-     * type names a window: an inversion burns off, an aurora needs the dark.
-     *
-     * @param type the served topic type
-     * @return true when both of the date's windows should carry the badge
-     */
-    static boolean isDayScoped(String type) {
-        return "KING_TIDE".equals(type) || "SPRING_TIDE".equals(type);
-    }
-
-    /**
      * The windows a topic's badge lands on.
      *
      * <p>⚠️ <b>A day-scoped topic is bucketed onto both windows regardless of {@code eventType},
@@ -801,7 +787,7 @@ public final class PlanWindowProjector {
      */
     private static List<WindowKey> keysFor(HotTopic topic) {
         LocalDate date = topic.date();
-        if (isDayScoped(topic.type())) {
+        if (TopicType.isTide(topic.type())) {
             return List.of(new WindowKey(date, TargetType.SUNRISE),
                     new WindowKey(date, TargetType.SUNSET));
         }
@@ -850,7 +836,7 @@ public final class PlanWindowProjector {
             Map<WindowKey, BriefingWindowTide> tides) {
         String detail = topic.detail();
         String eventTime = topic.eventTime();
-        if (isDayScoped(topic.type()) && !isAlignedWindow(topic, key)) {
+        if (TopicType.isTide(topic.type()) && !isAlignedWindow(topic, key)) {
             String water = nearestWaterPhrase(tides == null ? null : tides.get(key));
             if (water != null) {
                 detail = water;
@@ -858,7 +844,7 @@ public final class PlanWindowProjector {
             }
         }
         return new BriefingWindow.Badge(topic.type(), topic.label(), detail, topic.facts(),
-                eventTime, TopicRarity.rankOf(topic.type()), topic.note(), topic.rarityNote(),
+                eventTime, TopicType.rankOf(topic.type()), topic.note(), topic.rarityNote(),
                 topic.safetyNote());
     }
 

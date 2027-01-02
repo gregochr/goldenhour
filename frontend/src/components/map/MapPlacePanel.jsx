@@ -104,6 +104,7 @@ export default function MapPlacePanel(props) {
           aria-label={`${location.name}, selected`}
           data-testid="map-callout"
           data-variant="panel"
+          data-map-obstacle="box"
           data-placement={stacked ? 'stacked' : 'edge'}
           onKeyDown={onPanelKeyDown}
         >

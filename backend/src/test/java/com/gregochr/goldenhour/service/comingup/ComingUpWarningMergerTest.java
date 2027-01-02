@@ -58,7 +58,7 @@ class ComingUpWarningMergerTest {
             String upgradedFrom) {
         return new WarningDto(id, "2.0", level, types, 3, 2, from == null ? null : Instant.parse(from),
                 to == null ? null : Instant.parse(to), null, null, "Headline " + id, List.of(), null, null, null,
-                true, List.of(), null, upgradedFrom, null, Set.of(7L), false, null, null);
+                true, List.of(), null, upgradedFrom, null, Set.of(7L), false, null, null, null);
     }
 
     private static WarningDto beyond(String id) {
@@ -325,7 +325,7 @@ class ComingUpWarningMergerTest {
     void minimalMeta() {
         WarningDto bare = new WarningDto("W9", null, "YELLOW", null, null, null,
                 Instant.parse("2026-11-22T00:00:00Z"), Instant.parse("2026-11-23T00:00:00Z"), null, null, null, null,
-                null, null, null, false, null, null, null, null, null, false, null, null);
+                null, null, null, false, null, null, null, null, null, false, null, null, null);
         when(warningService.served()).thenReturn(enabled(bare));
 
         ComingUpEntry entry = merger.merge(feed(), 90).entries().getFirst();

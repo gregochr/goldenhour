@@ -174,6 +174,13 @@ public class LocationEntity {
     @Column(name = "drive_point_walk_minutes", updatable = false)
     private Integer drivePointWalkMinutes;
 
+    /**
+     * What the place is known for, in words (place-highlights-plan), or null. Read by nothing but the card. Not
+     * updatable through the entity: written only by {@code LocationRepository.updateKnownFor} and the insert.
+     */
+    @Column(name = "known_for", length = 200, updatable = false)
+    private String knownFor;
+
     /** Number of consecutive forecast failures for this location. Used for auto-disabling. */
     @Column(name = "consecutive_failures", updatable = false)
     @Builder.Default
@@ -326,17 +333,6 @@ public class LocationEntity {
     private Double gridLng;
 
     /**
-     * Bluebell exposure type — WOODLAND or OPEN_FELL.
-     *
-     * <p>Only set for locations that have {@code BLUEBELL} in their location types.
-     * Determines which weather conditions are considered ideal: WOODLAND prefers
-     * soft diffused light and mist; OPEN_FELL prefers golden hour light and calm wind.</p>
-     */
-    @Column(name = "bluebell_exposure")
-    @Enumerated(EnumType.STRING)
-    private BluebellExposure bluebellExposure;
-
-    /**
      * Returns whether this location supports the given target type based on its solar event preferences.
      *
      * <p>A location with null, empty, or {@code ALLDAY} solar event types supports all target types.
@@ -374,8 +370,8 @@ public class LocationEntity {
      * <p>The rule behind the scheduled hourly comfort forecast ({@code WildlifeComfortRefreshJob}).
      * It is deliberately <em>narrower</em> than the {@code isPureWildlife} test of the (deleted)
      * synchronous engine, which admitted any location carrying WILDLIFE and no colour type — and
-     * since {@link #hasColourTypes()} omits WOODLAND and BLUEBELL on purpose, that older test also
-     * admitted WILDLIFE+WOODLAND and WILDLIFE+BLUEBELL. This one does not, for two reasons. The
+     * since {@link #hasColourTypes()} omits WOODLAND on purpose, that older test also
+     * admitted WILDLIFE+WOODLAND. This one does not, for two reasons. The
      * frontend decides which popup draws the comfort table with
      * {@code types.every(t => t === 'WILDLIFE')}, so the writer and the only renderer agree on
      * which places carry the rows; and a WILDLIFE+WOODLAND place is briefed as a canopy site, a

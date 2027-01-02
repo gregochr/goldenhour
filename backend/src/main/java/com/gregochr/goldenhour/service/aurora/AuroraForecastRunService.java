@@ -17,7 +17,6 @@ import com.gregochr.goldenhour.model.SpaceWeatherData;
 import com.gregochr.goldenhour.model.TonightWindow;
 import com.gregochr.goldenhour.repository.AuroraForecastResultRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
-import com.gregochr.solarutils.SolarCalculator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -25,7 +24,6 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -62,14 +60,11 @@ public class AuroraForecastRunService {
     /** True while a manual run is going; see {@link #runForecast}. */
     private final AtomicBoolean running = new AtomicBoolean();
 
-    /** Durham, UK — representative UK reference latitude for twilight calculations. */
-    static final double DURHAM_LAT = 54.776;
+    /** The reference latitude of {@link AuroraNightWindows}. */
+    static final double DURHAM_LAT = AuroraNightWindows.LATITUDE;
 
-    /** Durham longitude. */
-    static final double DURHAM_LON = -1.575;
-
-    /** Buffer in minutes applied to civil twilight to approximate nautical twilight (−12°). */
-    static final int NAUTICAL_BUFFER_MINUTES = 35;
+    /** The reference longitude of {@link AuroraNightWindows}. */
+    static final double DURHAM_LON = AuroraNightWindows.LONGITUDE;
 
     /** Number of nights shown in the preview (tonight, T+1, T+2). */
     private static final int PREVIEW_NIGHTS = 3;
@@ -93,7 +88,7 @@ public class AuroraForecastRunService {
     private final LocationRepository locationRepository;
     private final AuroraForecastResultRepository resultRepository;
     private final AuroraProperties properties;
-    private final SolarCalculator solarCalculator;
+    private final AuroraNightWindows nightWindows;
     private final AuroraStateCache stateCache;
     private final AuroraForecastResultWriter resultWriter;
     private final Clock clock;
@@ -107,7 +102,7 @@ public class AuroraForecastRunService {
      * @param locationRepository location data access
      * @param resultRepository   aurora result read access
      * @param properties         aurora configuration
-     * @param solarCalculator    solar-utils twilight calculator
+     * @param nightWindows       the dark window of each night
      * @param stateCache         aurora state machine (checked for simulation mode)
      * @param resultWriter       transactional per-night result writer
      * @param clock              supplies the instant {@link #currentNightDate()} compares against
@@ -123,7 +118,7 @@ public class AuroraForecastRunService {
             LocationRepository locationRepository,
             AuroraForecastResultRepository resultRepository,
             AuroraProperties properties,
-            SolarCalculator solarCalculator,
+            AuroraNightWindows nightWindows,
             AuroraStateCache stateCache,
             AuroraForecastResultWriter resultWriter,
             Clock clock) {
@@ -133,7 +128,7 @@ public class AuroraForecastRunService {
         this.locationRepository = locationRepository;
         this.resultRepository = resultRepository;
         this.properties = properties;
-        this.solarCalculator = solarCalculator;
+        this.nightWindows = nightWindows;
         this.stateCache = stateCache;
         this.resultWriter = resultWriter;
         this.clock = clock;
@@ -154,20 +149,10 @@ public class AuroraForecastRunService {
      * {@link #currentNight()} reads is scaffolding for the solar calculations; {@code now.isBefore(dawn)}
      * makes the actual decision, so the answer is the same on either calendar.
      *
-     * <p>Deliberately the same rule, in the same shape, as
-     * {@code AuroraPollingJob.calculateTonightWindow(now)} — which has always been right.
-     *
-     * <p>That agreement is pinned by {@code AuroraNightRuleAgreementTest}, which puts both on the
-     * same instants through the real solar-utils calculator: every 97 minutes of a year, and a
-     * second either side of every nautical dawn and dusk. It could not be written while the polling
-     * job read the wall clock itself. It now takes its instant as an argument, so both answer for
-     * the moment they are handed.
-     *
-     * <p>The rules are still declared twice: {@link #DURHAM_LAT}, {@link #DURHAM_LON} and
-     * {@link #NAUTICAL_BUFFER_MINUTES} each have a twin in {@code AuroraPollingJob}. Change 35 to 30
-     * in one and that test goes red. The latitude pair's two further copies, in
-     * {@code ClaudeAuroraInterpreter} and {@code BriefingAuroraSummaryBuilder}, are outside it. If
-     * you change the buffer, the zone or the comparison in one, change it in the other.
+     * <p>The rule itself is {@link AuroraNightWindows}, which {@code AuroraPollingJob} reads too, so the
+     * two cannot name different nights. {@code AuroraNightRuleAgreementTest} still holds them together
+     * through the real solar-utils calculator. The latitude pair's two further copies, in
+     * {@code ClaudeAuroraInterpreter} and {@code BriefingAuroraSummaryBuilder}, are outside it.
      *
      * <p><b>The map needs the same answer.</b> {@code GET /api/aurora/status} carries this date so
      * the frontend can default to the night in progress rather than to a calendar date of its own —
@@ -197,16 +182,18 @@ public class AuroraForecastRunService {
      * @return the current or next night, and the instant it ends
      */
     public CurrentNight currentNight() {
-        ZoneId utc = ZoneId.of("UTC");
-        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), utc);
-        LocalDate today = now.toLocalDate();
-        LocalDateTime nauticalDawnToday = nauticalDawn(today, utc);
+        return currentNight(clock.instant());
+    }
 
-        // Before dawn: the window that began at yesterday's dusk is still running, and this morning's
-        // dawn ends it. From dawn on, tonight's window is the current one, and tomorrow's dawn ends it.
-        return now.isBefore(nauticalDawnToday)
-                ? new CurrentNight(today.minusDays(1), nauticalDawnToday.toInstant(ZoneOffset.UTC))
-                : new CurrentNight(today, nauticalDawn(today.plusDays(1), utc).toInstant(ZoneOffset.UTC));
+    /**
+     * The night current at {@code now}, and the dawn that ends it.
+     *
+     * @param now the instant asked about
+     * @return the current or next night, and the instant it ends
+     */
+    private CurrentNight currentNight(Instant now) {
+        LocalDate date = nightWindows.currentOrNextDate(now);
+        return new CurrentNight(date, nightWindows.nauticalDawn(date.plusDays(1)).toInstant(ZoneOffset.UTC));
     }
 
     /**
@@ -222,19 +209,6 @@ public class AuroraForecastRunService {
         ZonedDateTime now = ZonedDateTime.now(clock);
         TonightWindow window = computeWindowForDate(currentNight().date());
         return AuroraOrchestrator.maxKpRestOfTonight(forecast, window, now);
-    }
-
-    /**
-     * Nautical dawn on {@code date} at the reference point, as {@link #computeWindowForDate} places
-     * the end of the window named the day before.
-     *
-     * @param date the morning whose dawn to compute
-     * @param utc  the zone the solar calculation answers in
-     * @return that dawn, in UTC
-     */
-    private LocalDateTime nauticalDawn(LocalDate date, ZoneId utc) {
-        return solarCalculator.civilDawn(DURHAM_LAT, DURHAM_LON, date, utc)
-                .minusMinutes(NAUTICAL_BUFFER_MINUTES);
     }
 
     /**
@@ -350,8 +324,9 @@ public class AuroraForecastRunService {
         List<KpForecast> kpForecast = spaceWeather.kpForecast();
         // Must be the same selection the preview offered, and for a second reason: it decides
         // which night gets *real* weather triage below.
-        LocalDate currentNight = currentNightDate();
-        RunContext run = new RunContext(spaceWeather, kpForecast, simulated, currentNight, Instant.now());
+        Instant now = clock.instant();
+        LocalDate currentNight = currentNight(now).date();
+        RunContext run = new RunContext(spaceWeather, kpForecast, simulated, currentNight, now, Instant.now());
 
         List<AuroraForecastRunResponse.NightResult> results = new ArrayList<>();
         int totalClaudeCalls = 0;
@@ -372,10 +347,11 @@ public class AuroraForecastRunService {
      * @param kpForecast   {@code spaceWeather}'s Kp forecast, read once
      * @param simulated    whether the run used simulated space weather
      * @param currentNight the night in progress or next up, which alone gets real weather triage
+     * @param now          the instant {@code currentNight} was chosen at, which also opens its triage period
      * @param startedAt    the instant stamped on every row the run persists
      */
     private record RunContext(SpaceWeatherData spaceWeather, List<KpForecast> kpForecast,
-            boolean simulated, LocalDate currentNight, Instant startedAt) {
+            boolean simulated, LocalDate currentNight, Instant now, Instant startedAt) {
     }
 
     /**
@@ -493,7 +469,7 @@ public class AuroraForecastRunService {
      */
     private NightOutcome scoreNight(LocalDate date, TonightWindow window, AlertLevel level, double maxKp,
             List<LocationEntity> candidates, RunContext run) {
-        WeatherTriageService.TriageResult triage = triageFor(date, candidates, run);
+        WeatherTriageService.TriageResult triage = triageFor(date, window, candidates, run);
 
         // Unsampled places (cloud forecast fetch failed) get no result row at all: no cloud was
         // read, so neither a 1★ template nor a Claude score would be true.
@@ -535,29 +511,21 @@ public class AuroraForecastRunService {
      * Weather triage — real for the night in progress or next up, optimistic defaults for the ones
      * after it.
      *
-     * <p>⚠️ This equality had to move with the preview's selection, not
-     * after it: WeatherTriageService reads the next TRIAGE_LOOKAHEAD_HOURS from now, so it
-     * can only say something true about a window that overlaps them. Keyed to the calendar
-     * date, at 02:00 this branch took the *real* triage path for a window ~19 h away and
-     * persisted "no clear window in the aurora hours" from cloud that had nothing to do
-     * with it. Keyed to the night in progress, the lookahead lands inside the window —
-     * though note that is arithmetic (02:00 + 6 h against a window ending 03:25), not
-     * something a test pins: WeatherTriageService takes no Clock and is mocked here, so a
-     * change to TRIAGE_LOOKAHEAD_HOURS would break the overlap silently.
-     *
-     * <p>Known and deliberately unchanged: from mid-afternoon the current night is still
-     * hours out, so the lookahead does not reach it either. That is a triage-window
-     * question rather than a night-selection one — see aurora-night-selection.md.
+     * <p>The real triage judges that night's dark hours, from dusk or from now if it has opened.
+     * ⚠️ The equality moves with the preview's selection, not the calendar date: keyed to the date, at
+     * 02:00 the real path was taken for a night that had not started. Later nights keep the assumed
+     * cloud; see aurora-night-selection.md.
      *
      * @param date       the night
+     * @param window     the night's dark window
      * @param candidates the Bortle-eligible locations
      * @param run        the values the run shares across its nights
      * @return real triage for the current night, the optimistic stand-in otherwise
      */
-    private WeatherTriageService.TriageResult triageFor(LocalDate date, List<LocationEntity> candidates,
-            RunContext run) {
+    private WeatherTriageService.TriageResult triageFor(LocalDate date, TonightWindow window,
+            List<LocationEntity> candidates, RunContext run) {
         return date.equals(run.currentNight())
-                ? weatherTriage.triage(candidates)
+                ? weatherTriage.triage(candidates, TriagePeriod.restOfNight(run.now(), window))
                 : AuroraNightRows.futureNightTriage(candidates);
     }
 
@@ -612,18 +580,11 @@ public class AuroraForecastRunService {
     /**
      * Computes the dark window (nautical dusk → nautical dawn) for the given date.
      *
-     * <p>Nautical twilight (−12°) is approximated by applying a
-     * {@value #NAUTICAL_BUFFER_MINUTES}-minute buffer to civil twilight (−6°).
-     *
      * @param date the date whose evening dark period to compute
      * @return the dark window for that night
      */
     TonightWindow computeWindowForDate(LocalDate date) {
-        ZoneId utc = ZoneId.of("UTC");
-        LocalDateTime dusk = solarCalculator.civilDusk(DURHAM_LAT, DURHAM_LON, date, utc)
-                .plusMinutes(NAUTICAL_BUFFER_MINUTES);
-        LocalDateTime dawn = nauticalDawn(date.plusDays(1), utc);
-        return new TonightWindow(dusk.atZone(utc), dawn.atZone(utc));
+        return nightWindows.forDate(date);
     }
 
     /**

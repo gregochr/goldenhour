@@ -364,7 +364,7 @@ export function qualifyingSetDoor(trigger, slot, dl, g) {
 }
 
 /**
- * Multi-region -> fit to all rated pins, no spot opened.
+ * A sunrise or sunset, or a set spanning regions -> fit to all rated pins, no spot opened.
  *
  * @param {{date: *, eventType: *}} slot the door's slot
  * @param {string} dl the day label
@@ -377,7 +377,7 @@ export function multiRegionDoor(slot, dl, g) {
   const { date, eventType } = slot;
   return {
     title: `${dl} ${eventWord(eventType)}`.trim(),
-    subLine: [`${g.regionsInvolved.size} regions`, clockSuffix(g.time)].filter(Boolean).join(' '),
+    subLine: [regionCountLine(g.pool.map((r) => r.loc)), clockSuffix(g.time)].filter(Boolean).join(' '),
     focus: { points: g.pool.map((r) => [r.loc.lat, r.loc.lon]) },
     handoff: { eventType, date },
   };
@@ -473,7 +473,8 @@ export function topNamedSpot(candidates, pool, slot) {
 }
 
 /**
- * Single region -> focus it and open the top-rated location, unless it is a neighbour outlier. A top
+ * Single region (a region press, never a bare sunrise or sunset) -> focus it and open the top-rated location,
+ * unless it is a neighbour outlier. A top
  * location opens its callout; without one, fall back to fitting the region's pins (not both - they would
  * race the map camera). A single qualifying spot still restricts the map's markers to just it (no points
  * -> the location handoff selects it); non-topic single-region drilldowns don't restrict.
@@ -502,7 +503,8 @@ export function singleRegionDoor(trigger, slot, dl, g) {
 }
 
 /**
- * Region / Event - gather the pins, then decide qualifying-set vs multi-region vs single region.
+ * Region / Event - gather the pins, then decide qualifying-set vs fit-all (an event, or several regions) vs single
+ * region.
  *
  * @param {object} trigger a `region` or `event` trigger
  * @param {Array<object>} enabled the enabled, placed locations
@@ -526,7 +528,9 @@ export function resolveRegionOrEventDoor(trigger, enabled, slot, dl) {
     time: formatClock(pool.length > 0 ? solarTimeFor(pool[0].loc, slot.date, slot.eventType) : null),
   };
   if (qualifying && pool.length > 1) return qualifyingSetDoor(trigger, slot, dl, g);
-  if (!g.titleRegion && g.regionsInvolved.size > 1) return multiRegionDoor(slot, dl, g);
+  // A sunrise or sunset press names no place, so it opens none, however many regions it covers (owner, 2026-12-31).
+  const bareEvent = trigger.kind === 'event' && !qualifying;
+  if (!g.titleRegion && (bareEvent || g.regionsInvolved.size > 1)) return multiRegionDoor(slot, dl, g);
   return singleRegionDoor(trigger, slot, dl, g);
 }
 
@@ -619,9 +623,9 @@ function furtherAheadTriggerOf(h) {
 }
 
 /**
- * The object form of the event door, for the one producer that needs a field the positional
- * `(date, eventType)` call cannot carry: `topicType` (the Coming up weather chip's hot-topic type) or
- * `frame`. Each is ABSENT (not null) when not asked, so the shape is exactly the positional call's.
+ * The object form of the event door, for the one field the positional `(date, eventType)` call cannot
+ * carry: `topicType` (the Coming up weather chip's hot-topic type), ABSENT (not null) when not asked, so
+ * the shape is exactly the positional call's. An event door names no place, so it takes no `frame`.
  */
 function eventTriggerOf(h) {
   return {
@@ -629,7 +633,6 @@ function eventTriggerOf(h) {
     date: h.date,
     eventType: h.eventType,
     ...(h.topicType ? { topicType: h.topicType } : {}),
-    ...(h.frame ? { frame: h.frame } : {}),
   };
 }
 
@@ -713,8 +716,8 @@ export function doorBase(trigger, h) {
  * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function doorKindFields(trigger) {
-  if (trigger.kind === 'aurora') return { night: { kind: 'aurora', date: trigger.date } };
-  if (trigger.kind === 'astro') return { night: { kind: 'astro', date: trigger.date } };
+  if (trigger.kind === 'aurora') return { night: { date: trigger.date, layer: 'AURORA' } };
+  if (trigger.kind === 'astro') return { night: { date: trigger.date, layer: 'ASTRO' } };
   if (trigger.kind === 'warning') {
     return { warnFilter: { warningId: trigger.warningId, regionId: trigger.regionId ?? null } };
   }
@@ -723,9 +726,9 @@ export function doorKindFields(trigger) {
 
 /**
  * The optional fields read off the resolved handoff: `filterAction`, `topicType`, `darkSky` and `frame`.
- * Each is ABSENT unless it applies. `frame` is a WINDOW door's camera (a Glance card, a lane, a Your
- * places chip): set by the producer, never inferred from the trigger's kind, and carried only when the
- * door resolved a single place.
+ * Each is ABSENT unless it applies. `frame` is the camera of a door that names a place (a Your places
+ * chip, This week's best): set by the producer, never inferred from the trigger's kind, and carried only
+ * when the door resolved a single place.
  *
  * @param {object} trigger a normalised trigger
  * @param {object} h the resolved `handoff`

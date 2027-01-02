@@ -22,10 +22,9 @@ describe('WindowFirstShell — the origin', () => {
   const LENS = {
     tier: { id: '45', limitMinutes: 45, label: '45 min' },
     tierId: '45',
-    defaultTier: { id: '45', limitMinutes: 45, label: '45 min' },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
+    defaultTier: { id: 'any', limitMinutes: null, label: 'Any' },
+    defaultTierId: 'any',
+    overridden: true,
     locked: false,
     selectTier: vi.fn(),
     resetToDefault: vi.fn(),

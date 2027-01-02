@@ -2,7 +2,6 @@ import useFindKeys from './useFindKeys.js';
 import useFindPicks from './useFindPicks.js';
 import { mapFindWindowsOf } from '../utils/shellDerivations.js';
 import { topWindowFor } from '../utils/planSearch.js';
-import { HOME_AND_PLACE } from '../utils/shellTables.js';
 
 /**
  * `WindowFirstShell`'s doors onto the map that Find uses: a window, a place, Find itself (`useFindKeys`, whose three
@@ -13,7 +12,7 @@ import { HOME_AND_PLACE } from '../utils/shellTables.js';
  *   its four picks
  */
 export default function useShellFindDoors({
-  showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, setLensPopover, shellRef,
+  showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, shellRef,
   mapOpen, onFindOpenChange, sheetCard, areaSheet, heatStripCards, forecastDates, detailScoreIndex, openMap, overtake,
   onFindOnMap, areaFromFindRef, openSheetLayer, setOrigin, setAreaSheet,
 }) {
@@ -35,7 +34,7 @@ export default function useShellFindDoors({
     const [date, eventType] = String(key).split(':');
     if (!date || !eventType) return;
     showOnMap({
-      kind: 'event', date, eventType, frame: HOME_AND_PLACE,
+      kind: 'event', date, eventType,
       ...(topicType ? { topicType: String(topicType).toUpperCase() } : {}),
     });
   };
@@ -43,7 +42,7 @@ export default function useShellFindDoors({
   const findOffered = !operationsShown;
   // The key, the report to the map and focus after closing: `useFindKeys` (its three effects stay in this slot).
   const openFind = useFindKeys({
-    searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, setLensPopover, shellRef, mapOpen,
+    searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, shellRef, mapOpen,
     onFindOpenChange, sheetCard, areaSheet,
   });
   // What a pick in Find does, on the screen and over the map view.

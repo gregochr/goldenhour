@@ -98,13 +98,16 @@ reader (`sr-only`). ⚠️ The verdict block never gets taller, at 390 and 320, 
 | One star | 3★ now, 4★ before. A one-star change is common. |
 | Two or more | Down from 4★ to 1★ last night. / Up from 2★ to 4★ on Sat. |
 | Changed over 24 hours ago | 3★ since Fri, previously 4★. |
-| One forecast | First forecast for this sunrise, made at 21:10. Nothing to compare yet. (no graph) |
-| Last not rated | Not rated at 02:00: the weather was too changeable. 4★ before that. (the reason only when `tooChangeable`) |
-| Last stood down | Stood down at 02:00: the weather looked poor. 4★ before that. (the last sentence only when there was a star) |
+| One forecast | First forecast for this sunrise, made at 21:10 today. Nothing to compare yet. (no graph) |
+| Last not rated | Not rated at 02:00 today: the weather was too changeable. 4★ before that. (the reason only when `tooChangeable`) |
+| Last stood down | Stood down at 02:00 today: the weather looked poor. 4★ before that. (the last sentence only when there was a star) |
 | First star after a gap | Rated 3★ last night, after being stood down. / Rated 3★ last night, after a period without a rating. |
 | Same star since a gap (live window) | Rated 3★ last night, after being stood down. Previously 4★. / Rated 3★ last night, after a period without a rating. Previously 4★. (also when it was the same star; replaces the steady and move sentences, and no "What changed:") |
 | Past | The final forecast was 3★, previously 4★. (plus "You gave it 4★." when they did) / The final forecast was 3★. (no move) |
 | No points | the block is not drawn |
+
+*Amended 2027-01-01 (owner):* a clock time in these sentences always names its day on the UK civil calendar: "05:10 today",
+"21:13 yesterday", older "02:00 on Sat" (`stampWords`). A bare time was read as today's when it was yesterday evening's.
 
 Loading, failure and Try again follow `PlaceAccessNote`, focus included.
 

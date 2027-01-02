@@ -7,6 +7,7 @@ import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import { isWildlifeOnly, oneLightWord } from '../utils/locationTypes.js';
 import { HIGH_WATER } from '../utils/mapEvents.js';
 import { isGatedIn } from '../utils/pickScope.js';
+import { matchesSubject } from '../utils/seasons.js';
 import { WORTH_IT_FLOOR } from '../utils/ratingFace.js';
 import { filterRankOf } from '../utils/standDown.js';
 
@@ -23,10 +24,9 @@ function useTypeFiltered({
   const typeFiltered = useMemo(() => (
     activeTypeFilters.size === 0
       ? locations
-      : locations.filter((loc) => {
-          const types = loc.locationType ?? [];
-          return types.length === 0 || types.some((t) => activeTypeFilters.has(t));
-        })
+      : locations.filter((loc) => (
+          (loc.locationType ?? []).length === 0 || matchesSubject(loc, activeTypeFilters)
+        ))
   ), [locations, activeTypeFilters]);
 
   // ⚠️ Excludes a coastal location with a served tide fact (tide-window-plan.md §3 T4 item 1): it
@@ -63,7 +63,7 @@ function unratedPasses({
 
 /** The places drawn: the type, rating, drive, dark-sky and named-spot filters, in that order. */
 function useVisibleLocations({
-  typeFiltered, focusLensNames, activeStates, isRuledOutLocation, getTideOnLightForLocation,
+  nightUnscored, typeFiltered, focusLensNames, activeStates, isRuledOutLocation, getTideOnLightForLocation,
   getRatingForLocation, anySolarRowServed, eventType, solarWindowOnScreen, showUnrated, minStars,
   passesDrive, darkSkyFilter, isAstroMode, windowHasAnswers,
 }) {
@@ -82,6 +82,8 @@ function useVisibleLocations({
       // would leave the dashed outline and the veil explaining nothing. Type, drive, dark-sky, scope
       // and the lens still narrow it like anything else, further down.
       if (isGatedIn(activeStates, loc)) return true;
+      // A night that is not scored yet draws its dark-sky places, unrated, whatever the floor says.
+      if (nightUnscored) return isDarkSkyLocation(loc);
       // Tide-window increment (T4, tide-window-plan.md §3 T4 item 1): a coastal slot with a
       // served tide fact — aligned or not, or RATED (the weather-stood-down-then-rated
       // path, §1 #3, which can land a real 1–2★) — passes the rating stage WHATEVER that rating
@@ -145,7 +147,7 @@ function useVisibleLocations({
     typeFiltered, isRuledOutLocation, getRatingForLocation, getTideOnLightForLocation,
     showUnrated, minStars, passesDrive,
     darkSkyFilter, isAstroMode, focusLensNames, activeStates,
-    anySolarRowServed, solarWindowOnScreen, eventType, windowHasAnswers,
+    anySolarRowServed, solarWindowOnScreen, eventType, windowHasAnswers, nightUnscored,
   ]);
 
   return pools;
@@ -271,7 +273,7 @@ export function useMapPlacePools({
   activeTypeFilters, locations, eventType, isRuledOutLocation, ruledOutLocations, getRatingForLocation,
   getTideOnLightForLocation, focusLensNames, activeStates, anySolarRowServed, solarWindowOnScreen, showUnrated,
   minStars, passesDrive, darkSkyFilter, isAstroMode, selectedLocationName, heatOffered,
-  heatArea, heat, isAuroraMode, heatWindow,
+  heatArea, heat, isAuroraMode, heatWindow, nightUnscored = false,
 }) {
   const { typeFiltered, hasUnrated } = useTypeFiltered({
     activeTypeFilters, locations, eventType, isRuledOutLocation, getRatingForLocation, getTideOnLightForLocation,
@@ -283,7 +285,7 @@ export function useMapPlacePools({
     [locations, getRatingForLocation, isRuledOutLocation],
   );
   const { visibleLocations, poorHidden } = useVisibleLocations({
-    typeFiltered, focusLensNames, activeStates, isRuledOutLocation, getTideOnLightForLocation,
+    nightUnscored, typeFiltered, focusLensNames, activeStates, isRuledOutLocation, getTideOnLightForLocation,
     getRatingForLocation, anySolarRowServed, eventType, solarWindowOnScreen, showUnrated, minStars,
     passesDrive, darkSkyFilter, isAstroMode, windowHasAnswers,
   });

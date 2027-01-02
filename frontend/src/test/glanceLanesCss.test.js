@@ -51,7 +51,8 @@ const outsidePhone = lanesCss.replace(phone, '').replace(/\/\*[\s\S]*?\*\//g, ''
 describe('the days-ahead lanes stylesheet', () => {
   it('lays the lanes out in the same grid as the day and card rows, never sticky, never on the --c column rule', () => {
     const grid = css.indexOf(
-      '.wf-hstrip.wf-hstrip-rows .wf-dhrow,\n.wf-hstrip.wf-hstrip-rows .wf-lanes,\n.wf-hstrip.wf-hstrip-rows .wf-hcards {',
+      '.wf-hstrip.wf-hstrip-rows .wf-dhrow,\n.wf-hstrip.wf-hstrip-rows .wf-lanes,\n'
+        + '.wf-hstrip.wf-hstrip-rows .wf-hcards {',
     );
     expect(grid, 'the rows-mode grid rule must name .wf-lanes').toBeGreaterThan(-1);
     const body = css.slice(grid, css.indexOf('\n}', grid));
@@ -70,6 +71,49 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(body).toContain('row-gap: 5px;');
     expect(body).toContain('margin-top: 3px;');
     expect(outsidePhone).not.toContain('grid-auto-flow');
+  });
+
+  it('lays the day and night blocks in one grid with no row gap, the last row flexible, both lists boxless', () => {
+    const grid = ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid');
+    expect(grid).toContain('grid-template-columns: repeat(var(--dc, 4), minmax(0, 1fr));');
+    expect(grid).toContain('grid-template-rows: repeat(var(--lrows, 1), auto) minmax(auto, 1fr);');
+    expect(grid).toContain('column-gap: 8px;');
+    expect(grid).toContain('row-gap: 0;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanes,\n.wf-hstrip.wf-hstrip-rows .wf-lanegrid > [role=\'list\']'))
+      .toContain('display: contents;');
+  });
+
+  it('spaces the grid by margins: 5px under a label and over a lane, 7px over a button and over a night', () => {
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanelabel')).toContain('margin-bottom: 5px;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lane-item')).toContain('margin-top: 5px;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid > .wf-lanemore-btn,\n.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanemore-item'))
+      .toContain('margin-top: 7px;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-top]')).toContain('margin-top: 0;');
+  });
+
+  it('puts a night stack from its own row to the end of the grid, at the start, in its own columns', () => {
+    const stack = ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack');
+    expect(stack).toContain('grid-column: var(--ls) / span var(--sc);');
+    expect(stack).toContain('grid-row: var(--lr) / -1;');
+    expect(stack).toContain('align-self: start;');
+    expect(stack).toContain('grid-template-columns: repeat(var(--sc), minmax(0, 1fr));');
+    expect(stack).toContain('column-gap: 8px;');
+    expect(stack).toContain('margin-top: 7px;');
+  });
+
+  it('runs a day button to the end of the grid and has a night under it clear the same height the button takes', () => {
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid')).toContain('--more-h: 44px;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-lanemore-btn')).toContain('height: var(--more-h);');
+    const button = ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid > .wf-lanemore-btn[data-to-end]');
+    expect(button).toContain('grid-row: var(--lr) / -1;');
+    expect(button).toContain('align-self: start;');
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanegrid .wf-nightstack[data-under-more]'))
+      .toContain('margin-top: calc(7px + var(--more-h) + 7px);');
+  });
+
+  it('leaves the warning grid above the cards alone: every new rule is under .wf-lanegrid', () => {
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanes')).not.toContain('contents');
+    expect(phone).not.toContain('wf-lanegrid');
   });
 
   it('draws a lane as a 28px flex row with the handoff\'s padding, radius and wrapping', () => {
@@ -117,7 +161,7 @@ describe('the days-ahead lanes stylesheet', () => {
   it('places a lane from its own --ls / --le / --lr custom properties, in the desktop rows mode only', () => {
     const body = ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-lane-item');
     expect(body).toContain('grid-column: var(--ls) / var(--le);');
-    expect(body).toContain('grid-row: var(--lr);');
+    expect(body).toContain('grid-row: var(--lr) / span var(--lrs, 1);');
     expect(outsidePhone).not.toContain('.wf-lanecell .wf-lane-item');
   });
 

@@ -5,8 +5,7 @@ import { weatherStoodOf } from './mapStandDown.js';
 import { isWildlifeOnly } from './locationTypes.js';
 import { STOOD_DOWN_UNSCORED_LINE, STOOD_DOWN_SOME_UNRATED_LINE } from './mapViewConstants.js';
 
-/** The "not scored" and "No forecast to show." lines of the window on screen. */
-export function buildUnscoredStates({
+function unscoredStates({
   shaped, heat, windowUnscored, fillerHasRatings, eventType, isAstroMode, activeMapEvent, ratingRetrying,
   standGround,
 }) {
@@ -90,6 +89,13 @@ export function buildUnscoredStates({
   return {
     noPicks, unscoredLineShown, unscoredLineText, noForecastLineShown,
   };
+}
+
+/** The "not scored" and "No forecast to show." lines of the window on screen. */
+export function buildUnscoredStates({ nightFacts = {}, windowUnscored, ...args }) {
+  // A night not scored, or with no night at all, says so in the Night view's own note, not here.
+  const states = unscoredStates({ ...args, windowUnscored: windowUnscored && !nightFacts.hidden });
+  return { ...states, noForecastLineShown: states.noForecastLineShown && !nightFacts.empty };
 }
 
 /** The states of a forecast that holds wildlife hides and no sunrise or sunset. */

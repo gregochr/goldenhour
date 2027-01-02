@@ -4,8 +4,8 @@ import { FURTHER_AHEAD_HEADING_ID } from '../utils/screenSections.js';
 import useLensPastWeek from './useLensPastWeek.js';
 import useLensReserve from './useLensReserve.js';
 
-/** The lens's height before it is measured: a phone's two chip rows and a count line, and the single row from 640px. */
-const LENS_GUESS_PHONE = 94;
+/** The lens's height before it is measured: a phone's one 44px button, and the single row from 640px. */
+const LENS_GUESS_PHONE = 49;
 const LENS_GUESS_WIDE = 54;
 
 /**
@@ -23,11 +23,12 @@ const LENS_GUESS_WIDE = 54;
  * @param {?Element} inputs.weekNode the This week section's node
  * @param {boolean} inputs.isMobile whether the phone arm is drawn
  * @param {{current: ?Element}} inputs.shellRef the shell's root, which hosts the reserve's custom properties
+ * @param {boolean} inputs.lensSheetOpen the phone's filter sheet is up, which holds the lens drawn
  * @returns {{conflict: ?object, applyConflictAction: Function, lensPast: object}} the plan's conflict, the
  *   re-created-every-render action handler and the past-week state
  */
 export default function useShellLensPlan({
-  windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef,
+  windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef, lensSheetOpen,
 }) {
   /**
    * The plan's way out of a lens that has shut it — the bar's controls, reached from the message.
@@ -92,7 +93,7 @@ export default function useShellLensPlan({
    * width. The state is lifted here, out of the bar, because `useLensReserve` needs it too and cannot see inside the bar.
    * Never while the plan-conflict verdict shows (`enabled`): a warning with an action is not to be hidden.
    *
-   * <p>The first-paint guess is the lens's height at the width: a phone's two chip rows and a count line (94px), a
+   * <p>The first-paint guess is the lens's height at the width: a phone's one button (49px), a
    * desktop's single row (53.5px); the measurement replaces it as soon as the bar mounts.
    */
   const lensVerdictShown = Boolean(conflict?.line);
@@ -102,6 +103,7 @@ export default function useShellLensPlan({
     weekNode,
     guessHeight: isMobile ? LENS_GUESS_PHONE : LENS_GUESS_WIDE,
     getFocusTarget: getLensFocusTarget,
+    held: lensSheetOpen,
   });
   // `hidden` here is "Further ahead's top assumes the lens is gone": true unless the verdict holds the lens drawn. It is
   // NOT `lensPast.hidden`: the Further ahead jump scrolls with margins read BEFORE the lens flips, so they must already

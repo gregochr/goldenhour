@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LowCloudBlendSettingsFixtures.off;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -105,6 +106,10 @@ class ForecastServiceStepOrderTest {
     @Spy
     private AppBuild appBuild = new AppBuild("v2.28.0");
 
+    @org.mockito.Spy
+    private LowCloudBlendStep lowCloudBlendStep =
+            new LowCloudBlendStep(off(), new WeatherTriageEvaluator());
+
     @InjectMocks
     private ForecastService forecastService;
 
@@ -142,7 +147,7 @@ class ForecastServiceStepOrderTest {
      * to return its own new instance. The strict stubs make a step that receives anything else fail.
      */
     private Chain stubChain(Set<TideType> tideTypes, CloudPointCache cloudCache) {
-        AtmosphericData[] d = new AtmosphericData[10];
+        AtmosphericData[] d = new AtmosphericData[9];
         for (int i = 0; i < d.length; i++) {
             d[i] = stage();
         }
@@ -163,8 +168,6 @@ class ForecastServiceStepOrderTest {
                 eq(LOCATION.isOverlooksWater()))).thenReturn(d[6]);
         when(augmentor.augmentWithValleyMist(same(d[6]), eq(LOCATION.isMistProne()))).thenReturn(d[7]);
         when(augmentor.augmentWithCoastalMist(same(d[7]), same(LOCATION), eq(DATE))).thenReturn(d[8]);
-        when(augmentor.augmentWithBluebellConditions(same(d[8]), eq(LOCATION.getLocationType()),
-                eq(LOCATION.getBluebellExposure()), eq(DATE))).thenReturn(d[9]);
         return new Chain(d);
     }
 
@@ -186,8 +189,6 @@ class ForecastServiceStepOrderTest {
                 eq(LOCATION.isOverlooksWater()));
         order.verify(augmentor).augmentWithValleyMist(same(d[6]), eq(LOCATION.isMistProne()));
         order.verify(augmentor).augmentWithCoastalMist(same(d[7]), same(LOCATION), eq(DATE));
-        order.verify(augmentor).augmentWithBluebellConditions(same(d[8]), eq(LOCATION.getLocationType()),
-                eq(LOCATION.getBluebellExposure()), eq(DATE));
     }
 
     private void stubSolarAndApiFetch(AtmosphericData fetched) {
@@ -252,8 +253,6 @@ class ForecastServiceStepOrderTest {
                 eq(LOCATION.isOverlooksWater()));
         order.verify(augmentor).augmentWithValleyMist(same(chain.d()[6]), eq(LOCATION.isMistProne()));
         order.verify(augmentor).augmentWithCoastalMist(same(chain.d()[7]), same(LOCATION), eq(DATE));
-        order.verify(augmentor).augmentWithBluebellConditions(same(chain.d()[8]),
-                eq(LOCATION.getLocationType()), eq(LOCATION.getBluebellExposure()), eq(DATE));
         order.verify(slotAtmosphereWriter).write(same(LOCATION), eq(DATE), eq(TargetType.SUNSET),
                 same(chain.assembled()));
         order.verify(weatherTriageEvaluator).evaluate(same(chain.assembled()), eq(DAYS_AHEAD));
@@ -459,8 +458,7 @@ class ForecastServiceStepOrderTest {
         assertThat(result.atmosphericData()).isSameAs(chain.assembled());
         assertThat(result.azimuth()).isEqualTo(AZIMUTH);
         InOrder order = inOrder(augmentor, slotAtmosphereWriter, weatherTriageEvaluator);
-        order.verify(augmentor).augmentWithBluebellConditions(same(chain.d()[8]),
-                eq(LOCATION.getLocationType()), eq(LOCATION.getBluebellExposure()), eq(DATE));
+        order.verify(augmentor).augmentWithCoastalMist(same(chain.d()[7]), same(LOCATION), eq(DATE));
         order.verify(slotAtmosphereWriter).write(same(LOCATION), eq(DATE), eq(TargetType.SUNSET),
                 same(chain.assembled()));
         order.verify(weatherTriageEvaluator).evaluate(same(chain.assembled()), eq(DAYS_AHEAD));

@@ -65,7 +65,7 @@ describe('the reach gate — measured x tier x status', () => {
   });
 
   it('never marks an unroutable place far: it has no drive to be long', () => {
-    expect(isFarSpot(UNROUTABLE.driveMinutes, 45)).toBe(false);
+    expect(isFarSpot(UNROUTABLE.driveMinutes)).toBe(false);
   });
 
   it('reads a reader as measured only when some entry has a drive time', () => {
@@ -193,7 +193,7 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
   const PENDING_ENTRY = { driveMinutes: null, distanceMiles: null, driveStatus: 'PENDING' };
   const cardFor = (reach, limitMinutes, extra = {}, day = days()) => buildWindowCards(
     [{ date: TODAY, targetType: 'SUNSET' }], day, TODAY, TOMORROW, new Set(), reach,
-    { limitMinutes, defaultLimitMinutes: 45, ...extra },
+    { limitMinutes, ...extra },
   )[0];
   const strip = (card) => buildHeatStripCards(
     [{ date: TODAY, targetType: 'SUNSET' }], [card], new Set(), days(), TODAY, TOMORROW,
@@ -344,7 +344,7 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
     ];
     const cards = buildWindowCards(
       [{ date: TODAY, targetType: 'SUNSET' }, { date: TOMORROW, targetType: 'SUNSET' }],
-      twoDays, TODAY, TOMORROW, new Set(), reach, { limitMinutes: 45, defaultLimitMinutes: 45 },
+      twoDays, TODAY, TOMORROW, new Set(), reach, { limitMinutes: 45 },
     );
     cards.forEach((card) => {
       expect(card.spots.map((s) => s.locationName)).toEqual(['Near Wood']);

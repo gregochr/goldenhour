@@ -5,7 +5,9 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { getAlmanac } from '../api/almanacApi.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
-import { shellContext, tonightCard } from './shellContextFixtures.js';
+import {
+  FORTY_FIVE_TIER, reachLensFixture, shellContext, tonightCard,
+} from './shellContextFixtures.js';
 
 /**
  * The one screen the shell became when the tabs went (`docs/engineering/one-screen-plan.md` O3): no tab list, This week
@@ -31,14 +33,16 @@ const FEED_ENTRIES = [{
   kind: 'ALMANAC',
   type: 'meteor',
   title: 'Perseids',
-  detail: 'Perseids peaks, around 100 meteors an hour at best under a dark sky.',
+  detail: 'Perseids peak, around 100 meteors an hour at best under a dark sky.',
   meta: { zhr: '100', radiant: 'NE', bestHours: '01:00–04:00', moonIllumination: '0%' },
 }];
 
 /** The wire's wrapped shape ({@code ComingUpResponse}) — `getAlmanac` never resolves a bare array. */
 const FEED = { builtFor: TODAY, bands: null, counts: null, conditions: [], entries: FEED_ENTRIES };
 
-const ctx = (overrides = {}) => shellContext(overrides, { today: TODAY, cards: [tonightCard(TODAY)] });
+const ctx = (overrides = {}) => shellContext(
+  { reachLens: reachLensFixture(FORTY_FIVE_TIER), ...overrides }, { today: TODAY, cards: [tonightCard(TODAY)] },
+);
 
 const renderShell = (overrides = {}, extraProps = {}) => {
   const useBriefing = vi.spyOn(briefingContext, 'useWindowFirstBriefing');

@@ -80,9 +80,9 @@ export function doorFromRequest({ win, focus, trigger }, locations) {
 }
 
 /**
- * The door as the map receives it: the outlier keys on it, and the camera frame when the request named one. A WINDOW
- * door's camera (`'home-and-place'`), set only by the callers that open a window (a Glance card, a lane, a Your places
- * chip); a door about a place (a place row, Find, Ask, the area sheet) never passes one.
+ * The door as the map receives it: the outlier keys on it, and the camera frame when the request named one.
+ * `'home-and-place'` is set only by the callers that open a window on a place of its own (a Your places chip, This
+ * week's best); a card, a lane, a place row, Find, Ask and the area sheet pass none.
  *
  * @param {*} door the door, or a falsy value for none
  * @param {Set<string>} outlierKeys the served briefing's outlier slots
@@ -90,7 +90,9 @@ export function doorFromRequest({ win, focus, trigger }, locations) {
  * @returns {*} the decorated door, or the falsy value it was given
  */
 export function decorateDoor(door, outlierKeys, frame) {
-  return door ? { ...door, outlierKeys, ...(frame ? { frame } : {}) } : door;
+  return door
+    ? { ...door, outlierKeys, ...(frame ? { frame } : {}) }
+    : door;
 }
 
 /** The name of the place the view's address points at: the focus's own, else the door's, else none. */

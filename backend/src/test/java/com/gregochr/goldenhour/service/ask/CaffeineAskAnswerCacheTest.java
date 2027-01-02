@@ -484,4 +484,55 @@ class CaffeineAskAnswerCacheTest {
 
         assertThat(cache.size()).isZero();
     }
+
+    // -- "tonight" (ask-tonight plan) --------------------------------------------------------
+
+    /** Friday 9 October's sunset, in the fixtures, is at 18:00 UTC. */
+    private static final Instant FRIDAY_SUNSET = Instant.parse("2026-10-09T18:00:00Z");
+
+    @Test
+    @DisplayName("a \"tonight\" answer is a hit up to the sunset and a miss from it, inside the TTL")
+    void tonightIsNotServedOnceTheSunsetHasPassed() {
+        clock.set(FRIDAY_SUNSET.minusSeconds(600));
+        cache.store(question("best spot tonight"), live(), ALICE, ok(false));
+
+        clock.set(FRIDAY_SUNSET.minusSeconds(1));
+        assertThat(cache.lookup(question("best spot tonight"), live(), ALICE)).isPresent();
+
+        clock.set(FRIDAY_SUNSET);
+        assertThat(cache.lookup(question("best spot tonight"), live(), ALICE)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a \"tonight\" answer finished once the sunset has passed is not stored")
+    void tonightFinishedAfterSunsetIsNotStored() {
+        clock.set(FRIDAY_SUNSET);
+
+        cache.store(question("best spot tonight"), live(), ALICE, ok(false));
+
+        assertThat(cache.size()).isZero();
+    }
+
+    @Test
+    @DisplayName("a question without the word is stored and served after sunset as before")
+    void otherQuestionsIgnoreTheSunset() {
+        clock.set(FRIDAY_SUNSET.plusSeconds(60));
+
+        cache.store(question("best spot saturday sunset"), live(), ALICE, ok(false));
+
+        assertThat(cache.lookup(question("best spot saturday sunset"), live(), ALICE)).isPresent();
+    }
+
+    @Test
+    @DisplayName("\"tonight's\" is gated at the sunset too")
+    void tonightsIsGatedToo() {
+        String asked = AskQuestionSanitiser.normalise("Where's tonight's best spot?");
+        clock.set(FRIDAY_SUNSET.minusSeconds(600));
+        cache.store(question(asked), live(), ALICE, ok(false));
+        assertThat(cache.lookup(question(asked), live(), ALICE)).isPresent();
+
+        clock.set(FRIDAY_SUNSET);
+
+        assertThat(cache.lookup(question(asked), live(), ALICE)).isEmpty();
+    }
 }

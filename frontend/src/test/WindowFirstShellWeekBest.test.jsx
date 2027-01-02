@@ -34,9 +34,7 @@ const stripCard = (over = {}) => ({
   bestRating: 3,
   pickKind: null,
   pickRegion: null,
-  pickLocationId: null,
-  pickLocationName: null,
-  pickRating: null,
+  bestReach: null,
   ...over,
 });
 
@@ -47,9 +45,7 @@ const BEST = stripCard({
   dow: 'Mon',
   pickKind: 'best',
   pickRegion: 'North East',
-  pickLocationId: 12,
-  pickLocationName: 'Crimdon Beach',
-  pickRating: 4,
+  bestReach: { locationId: 12, locationName: 'Crimdon Beach', rating: 4 },
 });
 
 const ctx = (heatStripCards, generatedAt = `${TODAY}T12:00:00`) => ({
@@ -74,10 +70,9 @@ const ctx = (heatStripCards, generatedAt = `${TODAY}T12:00:00`) => ({
   reachLens: {
     tier: { id: '60', label: '1h', limitMinutes: 60 },
     tierId: '60',
-    defaultTier: { id: '60', label: '1h', limitMinutes: 60 },
-    defaultTierId: '60',
-    weekend: false,
-    overridden: false,
+    defaultTier: { id: 'any', label: 'Any', limitMinutes: null },
+    defaultTierId: 'any',
+    overridden: true,
     locked: false,
     selectTier: vi.fn(),
     resetToDefault: vi.fn(),
@@ -148,23 +143,24 @@ describe('This week\'s bar: the heading and the help ?', () => {
 });
 
 describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
-  it('shows the served Best bet in words, decoration aside, and names it fully', async () => {
+  it('shows the served Best bet\'s window and place with no rating, and names it fully', async () => {
     await renderShell([stripCard(), BEST]);
     const best = screen.getByTestId('this-week-best');
-    expect(best).toHaveTextContent('Mon 10 sunrise, Crimdon Beach, Worth it ›, the week\'s best, opens the map');
+    expect(best.textContent.replace(/\s+/g, ' ')).toBe('Best: Mon 10 sunrise · Crimdon Beach ›, opens the map');
     // The accessible name STARTS with the visible words (WCAG 2.5.3), and says what the button does.
     expect(best).not.toHaveAttribute('aria-label');
-    expect(best.getAttribute('data-testid')).toBe('this-week-best');
-    expect(best).toHaveAccessibleName(/^Mon 10 sunrise, Crimdon Beach, Worth it,? the week's best, opens the map$/);
+    expect(best).toHaveAccessibleName(/^Best: Mon 10 sunrise · Crimdon Beach ?, opens the map$/);
     // A sibling of the heading, never inside it.
     expect(screen.getByTestId('this-week-heading')).not.toContainElement(best);
     expect(screen.getByTestId('this-week-heading')).toHaveAccessibleName('This week');
   });
 
-  it('shows no stars when the pick place has no served slot rating', async () => {
-    await renderShell([{ ...BEST, pickRating: null }]);
-    expect(screen.getByTestId('this-week-best')).toHaveTextContent('Mon 10 sunrise, Crimdon Beach ›');
-    expect(screen.getByTestId('this-week-best')).toHaveAccessibleName(/^Mon 10 sunrise, Crimdon Beach,? the week's best/);
+  it('names the pick\'s region and the card\'s word, never a place, where the card has no best place', async () => {
+    await renderShell([{ ...BEST, bestReach: null, verdict: 'MAYBE', verdictLabel: 'Maybe' }]);
+    const best = screen.getByTestId('this-week-best');
+    expect(best).toHaveTextContent('Best: Mon 10 sunrise · North East, Maybe');
+    expect(best).not.toHaveTextContent('Crimdon');
+    expect(best).not.toHaveTextContent('★');
   });
 
   it('opens the map view on that window, framing home and the place, from the button', async () => {
@@ -180,15 +176,16 @@ describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
     }));
   });
 
-  it('opens on the window alone when the pick names no place id', async () => {
-    const { onOpenMapTab } = await renderShell([{ ...BEST, pickLocationId: null, pickLocationName: null }]);
-    expect(screen.getByTestId('this-week-best')).toHaveTextContent('Mon 10 sunrise, North East');
+  it('opens on the window alone, with no place named, where the line names an area', async () => {
+    const { onOpenMapTab } = await renderShell([{ ...BEST, bestReach: null, verdictLabel: 'Maybe', verdict: 'MAYBE' }]);
 
     await act(async () => { fireEvent.click(screen.getByTestId('this-week-best')); });
 
     expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({
-      date: '2026-08-10', eventType: 'SUNRISE', frame: 'home-and-place',
+      date: '2026-08-10', eventType: 'SUNRISE',
     }));
+    expect(onOpenMapTab.mock.calls[0][0].locationName ?? null).toBeNull();
+    expect(onOpenMapTab.mock.calls[0][0]).not.toHaveProperty('frame');
   });
 
   it('draws no button with no served Best bet (Lite, an away-scoped origin, none served)', async () => {
@@ -223,7 +220,7 @@ describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
     it('calls a best that falls today by that word, from the screen\u2019s own today', async () => {
       await renderShell([{ ...BEST, key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET' }]);
 
-      expect(screen.getByTestId('this-week-best')).toHaveTextContent('Today sunset, Crimdon Beach');
+      expect(screen.getByTestId('this-week-best')).toHaveTextContent('Best: today sunset · Crimdon Beach');
     });
   });
 });

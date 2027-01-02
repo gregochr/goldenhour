@@ -23,9 +23,7 @@ public final class InversionProfileEligibility {
      */
     public static boolean isEligible(LocationEntity location) {
         return location != null
-                && location.getElevationMetres() != null
-                && location.getElevationMetres() >= InversionScoreCalculator.MIN_ELEVATION_METRES
-                && location.isOverlooksWater()
+                && InversionScoreCalculator.isEligible(location.getElevationMetres(), location.isOverlooksWater())
                 && location.getValleyFloorMetres() != null
                 && location.getValleyFloorLat() != null
                 && location.getValleyFloorLng() != null;

@@ -161,7 +161,7 @@ describe('the lanes for watched dates', () => {
     dates, entries: [tide()], windows: [], hotTopics: [], todayStr: '2026-12-02', ...over,
   });
 
-  it('inside the forecast, a tide lane names the window marked on the light, the best spot and its stars', () => {
+  it('inside the forecast, a tide lane names the window marked on the light, the best spot', () => {
     const windows = [
       card('2026-12-03', 'SUNRISE', { tide: { lightAlignment: 'NONE' } }),
       card('2026-12-03', 'SUNSET', { dow: 'Thu', time: '15:40', tide: { lightAlignment: 'LW' }, bestReach: { rating: 3, locationId: 5, locationName: 'Seaton' } }),
@@ -175,7 +175,7 @@ describe('the lanes for watched dates', () => {
       date: '2026-12-04',
       title: 'King tide',
       name: 'King tide, 4.6 m',
-      plan: { dow: 'Fri', event: 'sunrise 07:48', best: { id: 7, name: 'Crimdon Beach', rating: 4 }, tideOnLight: true },
+      plan: { dow: 'Fri', event: 'sunrise 07:48', best: { id: 7, name: 'Crimdon Beach' }, tideOnLight: true },
       window: { date: '2026-12-04', eventType: 'SUNRISE' },
       bestSpot: { id: 7, name: 'Crimdon Beach' },
     });
@@ -221,7 +221,7 @@ describe('the lanes for watched dates', () => {
     });
     expect(lane).toMatchObject({
       kind: 'window', name: 'Supermoon', date: '2026-12-04',
-      plan: { dow: 'Fri', event: 'sunset 15:39', best: { name: 'Bamburgh', rating: 4 }, tideOnLight: false },
+      plan: { dow: 'Fri', event: 'sunset 15:39', best: { name: 'Bamburgh' }, tideOnLight: false },
       window: { date: '2026-12-04', eventType: 'SUNSET' },
     });
   });
@@ -330,12 +330,24 @@ describe('how many watched dates are still to come', () => {
   it('counts an entry still running, an unmatched watch by its own date, and one entry once', () => {
     const running = tide({ startDate: '2026-11-20', endDate: '2026-11-24' });
     expect(watchedStillToCome({ dates: [{ key: 'king-tide:2026-11-20' }], entries: [running], todayStr: '2026-11-24' })).toBe(1);
-    expect(watchedStillToCome({ dates: [{ key: 'king-tide:2026-11-20' }], entries: [running], todayStr: '2026-11-25' })).toBe(0);
+    // Still served, so still counted: the count agrees with the row's mark (meteor-morning-after-plan.md).
+    expect(watchedStillToCome({ dates: [{ key: 'king-tide:2026-11-20' }], entries: [running], todayStr: '2026-11-25' })).toBe(1);
+    expect(watchedStillToCome({ dates: [{ key: 'king-tide:2026-11-20' }], entries: [], todayStr: '2026-11-25' })).toBe(0);
     expect(watchedStillToCome({
       dates: [{ key: 'king-tide:2026-12-03' }, { key: 'spring-tide:2026-12-04' }, { key: 'meteor:2026-12-14' }, { key: 'meteor:2026-11-01' }],
       entries: [tide()],
       todayStr: TODAY,
     })).toBe(2);
+  });
+
+  it('counts a shower dated yesterday while the feed still serves it, and not once it has gone', () => {
+    const shower = {
+      id: 'meteor:2027-01-03:2027-01-03', type: 'meteor', title: 'Quadrantids', startDate: '2027-01-03', endDate: '2027-01-03',
+    };
+    const args = { dates: [{ key: 'meteor:2027-01-03' }], todayStr: '2027-01-04' };
+
+    expect(watchedStillToCome({ ...args, entries: [shower] })).toBe(1);
+    expect(watchedStillToCome({ ...args, entries: [] })).toBe(0);
   });
 
   it('still counts by date before the feed has arrived, and ignores a key that does not parse', () => {

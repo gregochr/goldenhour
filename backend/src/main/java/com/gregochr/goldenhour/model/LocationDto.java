@@ -1,10 +1,11 @@
 package com.gregochr.goldenhour.model;
 
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.CoastalStructure;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,7 +48,6 @@ import java.util.Set;
  *                                   riverside, lake shore); an admin-entered fact
  * @param gridLat                    snapped Open-Meteo grid latitude, or {@code null}
  * @param gridLng                    snapped Open-Meteo grid longitude, or {@code null}
- * @param bluebellExposure           bluebell exposure type, or {@code null}
  * @param coastalStructure           the kind of wave-breaking structure (big seas), or {@code null}
  * @param structureFacesDeg          compass bearing the structure faces (0-359), or {@code null}
  * @param structureLabel             the big-seas chip's short name, or {@code null}
@@ -70,7 +70,13 @@ import java.util.Set;
  * @param drivePointWalkMinutes      walk from the drive point in minutes, or {@code null} when not recorded
  * @param parkingSpots               other places to park, in order; empty, never {@code null}. Role-free facts
  *                                   (ETag-safe)
+ * @param seasons                    the seasons this place has, never null; Pro and Admin only, so empty for any
+ *                                   other reader ({@link #withoutHighlights()})
+ * @param knownFor                   what the place is known for, in words, or {@code null}; Pro and Admin only
+ * @param highlightsLocked           {@code true} only when {@code seasons} or {@code knownFor} were withheld from this
+ *                                   reader; otherwise absent from the body
  */
+@Builder(toBuilder = true)
 public record LocationDto(
         Long id,
         String name,
@@ -97,7 +103,6 @@ public record LocationDto(
         boolean mistProne,
         Double gridLat,
         Double gridLng,
-        BluebellExposure bluebellExposure,
         CoastalStructure coastalStructure,
         Integer structureFacesDeg,
         String structureLabel,
@@ -113,5 +118,24 @@ public record LocationDto(
         Double drivePointLat,
         Double drivePointLon,
         Integer drivePointWalkMinutes,
-        List<ParkingSpot> parkingSpots) {
+        List<ParkingSpot> parkingSpots,
+        List<PlaceSeason> seasons,
+        String knownFor,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean highlightsLocked) {
+
+    /**
+     * This place as a reader without Pro gets it: what it is known for and its seasons (with the admin's notes)
+     * removed. {@code highlightsLocked} is set only when there was something to remove, so the card draws its Pro
+     * door on those places alone.
+     *
+     * @return this record when it holds neither, otherwise a copy without them
+     */
+    public LocationDto withoutHighlights() {
+        boolean hasWords = knownFor != null && !knownFor.isBlank();
+        boolean hasSeasons = seasons != null && !seasons.isEmpty();
+        if (!hasWords && !hasSeasons) {
+            return this;
+        }
+        return toBuilder().knownFor(null).seasons(List.of()).highlightsLocked(Boolean.TRUE).build();
+    }
 }

@@ -256,6 +256,36 @@ html:has(.viewer[open]){overflow:hidden}
 .ev-chart .ev-bandlab{text-anchor:end;fill:var(--ink)}
 .ev-dots circle{fill:var(--ink);stroke:var(--bg);stroke-width:2}
 .ev-chart figcaption,.eng-shot figcaption{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+/* how-far-ahead chart (how-its-built.html): one wide drawing and one phone drawing, only one displayed. The wide one is
+   660 units across with 11px as its smallest type, so below 700px of viewport (figure under 660px) the phone one takes over. */
+.ev-chart.fh-chart{margin-bottom:22px}
+.fh-chart svg,.fh-chart figcaption{max-width:660px}
+.fh-chart .fh-phone{display:none;max-width:440px}
+.fh-chart .fh-bg,.fh-chart .fh-hatch-bg,.fh-chart .fh-label-bg{fill:var(--panel)}
+.fh-hatch-line{stroke:var(--line-2)}
+.fh-grid{stroke:var(--line)}
+.fh-base{stroke:var(--edge)}
+.fh-rated{fill:var(--line)}
+.fh-line{stroke:var(--ink)}
+.fh-line-far{stroke:var(--ink-2)}
+.fh-figure{stroke:var(--ink-3)}
+.fh-chart .fh-11{font-size:11px}
+.fh-chart .fh-12{font-size:12px}
+.fh-chart .fh-14{font-size:14px}
+.fh-chart .fh-muted{fill:var(--ink-3);font-weight:400}
+.fh-chart .fh-day-far{fill:var(--ink-2);font-weight:400}
+.fh-chart .fh-far{fill:var(--ink-2);font-weight:600}
+.fh-chart .fh-near{fill:var(--ink);font-weight:600}
+.fh-chart .fh-val{fill:var(--ink);font-weight:700}
+/* a halo in the ground colour, so no gridline shows through a printed value */
+.fh-chart .fh-val,.fh-chart .fh-val-far{paint-order:stroke;stroke:var(--panel);stroke-width:6;stroke-linejoin:round}
+.fh-chart .fh-val-far{fill:var(--ink-2);font-weight:600}
+@media(max-width:699px){
+.fh-chart .fh-wide{display:none}
+.fh-chart .fh-phone{display:block}
+}
+/* the narrowest phones: the drawing runs edge to edge (cancelling .wrap's 20px), so its type shrinks less */
+@media(max-width:359px){.fh-chart svg.fh-phone{width:calc(100% + 40px);margin:0 -20px}}
 /* visually hidden, still read by assistive technology */
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* cases table: a normal table on desktop, stacked rows on phones (no horizontal scroll) */

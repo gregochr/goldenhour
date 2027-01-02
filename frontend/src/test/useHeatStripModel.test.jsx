@@ -183,30 +183,27 @@ describe('useHeatStripModel: the lanes', () => {
     });
   });
 
-  it('marks the lane that carries a watched date with that date\'s plan, and reports the entry', () => {
+  it('marks the lane that carries a watched date with that date\'s plan', () => {
     const m = model();
     const mark = {
       date: D5,
-      plan: { dow: 'Tue', event: 'sunrise 21:11', best: { id: 7, name: 'Crimdon', rating: 4 }, tideOnLight: true },
+      plan: { dow: 'Tue', event: 'sunrise 21:11', best: { id: 7, name: 'Crimdon' }, tideOnLight: true },
       window: { date: D5, eventType: 'SUNRISE' },
       bestSpot: { id: 7, name: 'Crimdon' },
     };
     expect(m.watched.decorations).toEqual(new Map([[m.glanceLanes[0].key, mark]]));
     expect(m.watched.added).toEqual([]);
-    expect(m.watched.entryIds).toEqual(['spring-tide:run']);
     expect(m.decoratedLanes).toEqual([{ ...m.glanceLanes[0], watched: mark }]);
-    expect(m.laneEntryKey).toBe('spring-tide:run');
   });
 
   it('adds nothing and marks nothing for a reader whose list has not landed', () => {
     const m = model({ favourites: favouritesValue({ status: 'loading', dates: [WATCH] }) });
-    expect(m.watched).toEqual({ decorations: new Map(), added: [], entryIds: [] });
+    expect(m.watched).toEqual({ decorations: new Map(), added: [] });
     expect(m.decoratedLanes).toBe(m.glanceLanes);
-    expect(m.laneEntryKey).toBe('spring-tide:run');
   });
 
-  it('reports no entry when the strip draws nothing', () => {
-    expect(model({ cards: [] }).laneEntryKey).toBe('');
+  it('draws no lanes when the strip has no cards', () => {
+    expect(model({ cards: [] }).lanesDrawn).toBe(false);
   });
 });
 
@@ -221,17 +218,28 @@ describe('useHeatStripModel: the warnings', () => {
 
   it('draws one lane over the columns the warning covers, tappable only where its window opens', () => {
     const { warningLanes } = model();
-    expect(warningLanes.map((lane) => [lane.key, lane.startCol, lane.endCol, lane.dates, lane.tappable])).toEqual([
+    expect(warningLanes.below).toEqual([]);
+    expect(warningLanes.above.map((lane) => [lane.key, lane.startCol, lane.endCol, lane.dates, lane.tappable])).toEqual([
       [`snow@${D4}`, 1, 2, [D4, D5], false],
     ]);
-    const open = model({ openableKeys: new Set([`${D4}:SUNSET`]) }).warningLanes;
+    const open = model({ openableKeys: new Set([`${D4}:SUNSET`]) }).warningLanes.above;
     expect(open.map((lane) => lane.tappable)).toEqual([true]);
   });
 
   it('has no warning and no lane while the feature is off', () => {
     const m = model({ servedWarnings: NO_WARNINGS });
     expect(m.cardWarnings).toEqual(new Map());
-    expect(m.warningLanes).toEqual([]);
+    expect(m.warningLanes).toEqual({ above: [], below: [] });
+  });
+
+  it('puts a Yellow warning below the cards, on its own rows', () => {
+    const yellow = warning({
+      warningId: 'wind', level: 'YELLOW', weatherTypes: ['WIND'], locationIds: [1],
+      validFrom: `${D4}T00:00:00Z`, validTo: `${D5}T23:00:00Z`,
+    });
+    const { warningLanes } = model({ servedWarnings: response([SNOW, yellow]) });
+    expect(warningLanes.above.map((lane) => [lane.warning.warningId, lane.row])).toEqual([['snow', 1]]);
+    expect(warningLanes.below.map((lane) => [lane.warning.warningId, lane.row])).toEqual([['wind', 1]]);
   });
 });
 
@@ -252,7 +260,7 @@ describe('useHeatStripModel: each card\'s own facts', () => {
     expect(derived.get(`${D4}:SUNSET`)).toMatchObject({
       sky: { sky: 'CLEAR', count: 1, total: 1 }, clearLine: false, topics: [],
     });
-    expect(derived.get(`${D5}:SUNRISE`).best).toMatchObject({ rating: 4, value: 'Crimdon', spoken: 'best Crimdon, Worth it' });
+    expect(derived.get(`${D5}:SUNRISE`).best).toMatchObject({ rating: 4, value: 'Crimdon', named: true, spoken: 'best place Crimdon' });
     expect(derived.get(`${D5}:SUNRISE`).sky).toBeNull();
   });
 
@@ -292,7 +300,7 @@ describe('useHeatStripModel: each card\'s own facts', () => {
 describe('useHeatStripModel: identities', () => {
   const FIELDS = [
     'framed', 'scopeNames', 'beyond', 'fitTo', 'frameAspect', 'movers', 'matrix', 'anySky', 'glanceLanes', 'watched',
-    'decoratedLanes', 'lanesDrawn', 'cardWarnings', 'warningLanes', 'quietDates', 'laneEntryKey', 'derived', 'unscored',
+    'decoratedLanes', 'lanesDrawn', 'cardWarnings', 'warningLanes', 'quietDates', 'derived', 'unscored',
     'stoodInFrame', 'plateHatched', 'unratedFor',
   ];
   const same = (a, b, fields) => fields.forEach((name) => expect(b[name], name).toBe(a[name]));

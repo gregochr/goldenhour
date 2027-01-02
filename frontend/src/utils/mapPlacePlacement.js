@@ -1,17 +1,4 @@
 /** Where `MapView`'s place panel goes: docked at the map's edge, or stacked over Ask. */
-import { doorOpensPlace } from './mapDoorPlans.js';
-
-/**
- * Whether Ask's fit must leave the docked panel's room: it is up, or this door's best bet has still to open and would
- * dock. Asked as the camera moves, so an arrival already spent or barred leaves none.
- */
-function askPanelRoomFor({
-  placePanelOpen, panelWouldDock, planHandoff, arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
-}) {
-  return () => placePanelOpen || (panelWouldDock && planHandoff?.source === 'plan'
-    && arrivalSpentNonce.current !== planHandoff.nonce
-    && doorOpensPlace(planHandoff, { windowCardsByKey, locations, selectedName: selectedLocationName }));
-}
 
 /**
  * Whether a place panel would stack over Ask (K5): the map is on screen, the dock shows its panel, and the window leaves
@@ -21,10 +8,8 @@ function goesOverAsk({ placeBeside, mapScreen, panelShown }) {
   return !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
 }
 
-/** `arrivalSpentNonce` is `useBestBetArrival`'s ref, read when `askPanelRoom` is asked, never while this builds. */
 export function buildPlacePlacement({
-  isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot, planHandoff,
-  arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
+  isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot,
 }) {
   /**
    * The docked place panel is up (map-place-panel-plan.md): every width but the phone, with a place selected and a
@@ -39,13 +24,8 @@ export function buildPlacePlacement({
   const placePanelOpen = placePanelAny && stackNode == null;
   /** A place is up that would stack over Ask: the same terms as `stackNode`, less the slot (a dock still to mount). */
   const placeWouldStack = placePanelAny && placeGoesOverAsk;
-  /** A panel not up yet would dock over the map: what a door's fit asks when it runs, the pane shown. */
-  const panelWouldDock = !isMobile && !(placeGoesOverAsk && placeSlot?.node != null);
-  const askPanelRoom = askPanelRoomFor({
-    placePanelOpen, panelWouldDock, planHandoff, arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
-  });
 
   return {
-    placePanelAny, stackNode, placePanelOpen, placeWouldStack, panelWouldDock, askPanelRoom,
+    placePanelAny, stackNode, placePanelOpen, placeWouldStack,
   };
 }

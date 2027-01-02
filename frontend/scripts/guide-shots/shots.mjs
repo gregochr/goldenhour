@@ -1,14 +1,25 @@
-import { hotTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
+import { hotTopics, mapTopics, moreTopics, nightTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
 // One function per screenshot. Each opens its own signed-in page (session.mjs), shapes the screen, and calls save().
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
+/**
+ * The shots in which a Met Office warning shows on the map. Each is taken dark and light (capture.mjs), and the pages
+ * serve the light file to a light system. Each opens a warned window of E2eWarningFixture: tomorrow's sunset (Yellow
+ * rain, the Lake District) or day 2's sunset (an updated Amber wind, three regions).
+ */
+export const WARNING_SHOTS = [
+  'map-phone', 'map-phone-home', 'map-split', 'map-sunset', 'open-map', 'warn-map-chips', 'warn-map-open', 'warn-where',
+  'warn-places', 'warn-region-label', 'warn-callout',
+];
+
 /** A signed-in page with a home postcode, light, bookmarks and (optionally) illustrative briefing content. */
-async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {}, force = null } = {}) {
+async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {}, force = null, noHome = false } = {}) {
   const { M } = ctx;
   const { page } = await ctx.openSession(ctx.browser, {
     width: w, height: h, scale, now: now || M.NOW,
     patch: {
-      '/user/settings': (s) => M.settingsWithHome(s, { hint }),
+      // A map picture saves no home, so it draws no home marker, reach rings or origin control.
+      '/user/settings': (s) => (noHome ? s : M.settingsWithHome(s, { hint })),
       '/briefing': (b) => M.patchBriefingRatings(M.patchBriefing(b, briefing), force),
       '/forecast': (rows) => M.patchRows(rows, force),
       '/briefing/evaluate/scores': (rows) => M.patchRows(
@@ -49,6 +60,9 @@ function cardLabel(M, n, kind) {
   return new RegExp(`${M.dayWeekday(n).slice(0, 3)}\\s${M.dayNum(n)} ${kind}`);
 }
 
+/** The viewport width at which the Find panel is 1153:1036 with the results below. */
+const FIND_WIDTH = 706;
+
 export const SHOTS = {
   async 'this-week-top'(ctx) {
     const page = await std(ctx);
@@ -64,7 +78,8 @@ export const SHOTS = {
     await ctx.save(page, 'menu', { x: b.x + b.width + 20 - 400, y: 51, width: 400, height: 260 });
   },
   async 'your-places-row'(ctx) {
-    const page = await std(ctx, { w: 960 });
+    // Two of the three places share today's sunset word, so the line shows them grouped under it.
+    const page = await std(ctx, { w: 960, force: { [`${ctx.M.dayIso(0)}:SUNSET`]: SHARED_SUNSET } });
     // The strip now sits ABOVE the This week bar: crop to it (the line, its rule and a little air), 960 wide so all three
     // places fit on one line, scaled by 5/3 to the page's 1600 px figure width.
     const t = await box(page, 'your-places');
@@ -121,8 +136,13 @@ export const SHOTS = {
   },
 
   async 'this-week-phone'(ctx) {
-    const page = await std(ctx, { w: 390, h: 844, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
-    await ctx.save(page, 'this-week-phone', { x: 0, y: 0, width: 390, height: 844 });
+    // No bookmarks, so today's cards are on the first screen; the Best bet sits on a Worth it sunset (the amber ring).
+    // 430 x 829 keeps the home page's map picture's shape beside it, and is wide enough for the whole week line.
+    const page = await std(ctx, {
+      w: 430, h: 829, briefing: { bestOn: '0:SUNSET' }, force: { [`${ctx.M.dayIso(0)}:SUNSET`]: COAST_SUNRISE },
+      extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) },
+    });
+    await ctx.save(page, 'this-week-phone', { x: 0, y: 0, width: 430, height: 829 });
   },
   async 'map-phone'(ctx) {
     const page = await std(ctx, { w: 390, h: 844 });
@@ -134,22 +154,20 @@ export const SHOTS = {
 
   async 'this-week-days'(ctx) {
     // The King tide lane names the best place of today's windows, which must be a coastal one.
+    // Mist and sea mist share a lane, and with snow, dust and an inversion today has one more lane than it shows.
     const page = await std(ctx, {
-      w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) },
+      w: 800, briefing: { ...topicBriefing(), hotTopics: [...hotTopics(), ...moreTopics(ctx.M.dayIso(0))], bestOn: '0:SUNRISE' },
+      favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) },
       force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE },
     });
     // From the Your places line, which now sits above the This week bar.
     const t = await box(page, 'your-places');
-    // Tall enough for the first row of cards to show its sky rows, place lines (and the friendly line, when a card has one), and no
-    // more: the bottom is the lowest of them in the row that holds the first sky row, plus a small margin.
     const top = t.y - 14;
-    const skies = await page.locator('[data-testid="wf-heat-sky"], [data-testid="wf-heat-best"], [data-testid="wf-heat-clear-line"]').evaluateAll(
-      (els) => els.map((el) => { const r = el.getBoundingClientRect(); return { y: r.top + window.scrollY, bottom: r.bottom + window.scrollY }; }),
-    );
-    if (!skies.length) throw new Error('no sky row on the page');
-    const rowTop = Math.min(...skies.map((e) => e.y));
-    const rowBottom = Math.max(...skies.filter((e) => e.y < rowTop + 150).map((e) => e.bottom));
-    await ctx.save(page, 'this-week-days', { x: 0, y: top, width: 800, height: Math.ceil(rowBottom + 5 - top) });
+    // Down to the lanes under the cards (and their "+N more"), so one picture shows a day's whole order.
+    const lanes = await page.locator('[data-testid="wf-lane-grid"]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom + window.scrollY));
+    if (!lanes.length) throw new Error('no lanes under the cards');
+    await ctx.save(page, 'this-week-days', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...lanes) + 14 - top) });
   },
   async 'map-hot-topics'(ctx) {
     const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
@@ -171,11 +189,12 @@ export const SHOTS = {
     await ctx.save(page, 'map-hot-topics', clip, { size });
   },
   async 'open-map'(ctx) {
-    const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
-    await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
+    const page = await std(ctx, { w: 1600, h: 900, force: coastTomorrowSunset(ctx.M), briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
-    // A 1600-wide window, so the header is one row; written at the original's 1600 x 376.
-    await ctx.save(page, 'open-map', { x: 0, y: 0, width: 1600, height: 376 }, { size: [1600, 376] });
+    await fillWindow(page);
+    // A 1600-wide window, so the header is one row; the whole window, written at the page's 1600 x 900.
+    await ctx.save(page, 'open-map', { x: 0, y: 0, width: 1600, height: 900 }, { size: [1600, 900] });
   },
   async 'map-window'(ctx) {
     // A 1600-wide window, where the Best bet pill shows its words and Find follows the next arrow on the same row.
@@ -191,22 +210,21 @@ export const SHOTS = {
     const pad = { top: 50, bottom: 70 };
     const total = { w: clip.width, h: clip.height + pad.top + pad.bottom };
     const pill = await bx(page.getByTestId('wf-win-pill'));
-    const pillBox = (t) => bx(page.getByTestId('wf-win-pill').getByText(t, { exact: true }).first());
     // Each pin's class name is printed (percentages of the saved image), measured from the elements, never guessed.
     const f = (v) => v.toFixed(1).replace('.', '_').replace(/_0$/, '');
     const cls = (n, x, y) => console.log(`map-window pin ${n}: xy-${f(((x - clip.x) / total.w) * 100)}-${f((y / total.h) * 100)}`);
     const top = 26;
     const below = total.h * 0.76;
     const mid = (b) => b.x + b.width / 2;
+    const modes = await bx(page.getByTestId('sun-night-switch'));
     const prev = await bx(page.getByTestId('wf-win-prev'));
     const next = await bx(page.getByTestId('wf-win-next'));
-    const kind = await pillBox('Sunset');
-    const when = await bx(page.getByTestId('wf-win-pill').getByText(/^(Tonight|Today)$/).first());
+    const when = await bx(page.getByTestId('wf-win-pill').locator('.wf-win-label'));
     const pick = await bx(page.getByTestId('wf-win-pick-words'));
     const verdict = await bx(page.getByTestId('wf-win-pill').getByText('Worth it').first());
     const region = await bx(page.getByTestId('wf-win-verdict-region'));
-    cls(1, mid(prev), top);
-    cls(2, mid(kind), top);
+    cls(1, mid(modes), top);
+    cls(2, mid(prev), top);
     cls(3, mid(when), top);
     cls(4, mid(pick), top);
     cls(5, mid(verdict), top);
@@ -215,6 +233,50 @@ export const SHOTS = {
     cls(8, mid(next), top);
     console.log(`map-window: image ${total.w} x ${total.h} css`);
     await ctx.save(page, 'map-window', clip, { pad });
+  },
+  /** The first-visit question on its own card, as a reader with a home saved and nothing answered sees it. */
+  async 'shoot-question'(ctx) {
+    const page = await std(ctx, {
+      w: 640, h: 900,
+      extra: {
+        '/user/settings': (s) => ctx.M.settingsWithHome(
+          { ...s, interestsAsked: false, nightSkyEvents: true, darkSkyNights: false }, {},
+        ),
+      },
+    });
+    const card = page.getByTestId('postcode-prompt').locator('.card');
+    await card.waitFor();
+    await ctx.save(page, 'shoot-question', await pageBox(card));
+  },
+  /** This week's night cards: an aurora, a meteor shower and a dark-sky night worth it (all made up). */
+  async 'night-cards'(ctx) {
+    const page = await std(ctx, {
+      w: 800, briefing: { hotTopics: nightTopics(ctx.M) },
+      extra: {
+        '/user/settings': (s) => ctx.M.settingsWithHome({ ...s, darkSkyNights: true, nightSkyEvents: true }, {}),
+        '/nights': ctx.M.patchNights,
+      },
+    });
+    // The lanes under the day cards only: the night cards are what this picture shows.
+    const lanes = await page.locator('[data-testid="wf-lane-grid"]')
+      .evaluateAll((els) => els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+      }));
+    if (!lanes.length) throw new Error('no lanes under the cards');
+    // The grid starts 7px under the cards, so 4px above it shows none of them.
+    const top = Math.floor(Math.min(...lanes.map((l) => l.top)) - 4);
+    await ctx.save(page, 'night-cards', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...lanes.map((l) => l.bottom)) + 14 - top) });
+  },
+  /** The Night map: a dark-sky night, an aurora night and a meteor shower night (all made up). */
+  async 'night-map'(ctx) {
+    await nightMap(ctx, 'night-map', 0, 'night');
+  },
+  async 'night-aurora'(ctx) {
+    await nightMap(ctx, 'night-aurora', 1, 'aurora');
+  },
+  async 'night-meteor'(ctx) {
+    await nightMap(ctx, 'night-meteor', 3, 'night');
   },
   async 'map-tide'(ctx) {
     const page = await std(ctx, { w: 1280, h: 720, briefing: { windows: { [`${ctx.M.dayIso(1)}:SUNSET`]: { tide: tomorrowTide() } } } });
@@ -305,35 +367,55 @@ export const SHOTS = {
   async 'this-week-warning'(ctx) {
     // Today's sunrise is forced Poor, so the Best bet moves to tomorrow's sunrise, a Worth it card.
     const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN, bestOn: '1:SUNRISE' } });
-    // Found by the warning lane itself, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so the
-    // weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
-    const t = await pageBox(page.getByText('Yellow warning of rain').first());
-    await ctx.save(page, 'this-week-warning', { x: 0, y: t.y - 80, width: 800, height: 595.5 }, { size: [1600, 1191] });
+    // Found by the warning lanes themselves, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so
+    // the weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
+    // From above the first lane (above the cards) to under the last (a Yellow one, below them): the height follows.
+    const t = await box(page, 'wf-warning-lane');
+    const ends = await page.getByTestId('wf-warning-lane-item')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom + window.scrollY));
+    // 62px above the first lane takes in the day headings and nothing of the This week bar over them.
+    const top = t.y - 62;
+    await ctx.save(page, 'this-week-warning', { x: 0, y: top, width: 800, height: Math.ceil(Math.max(...ends) + 10 - top) });
   },
   async 'warn-map-chips'(ctx) {
-    const page = await std(ctx, { w: 800, h: 571 });
+    // The window is the picture's own size, so the credit bar at its foot is in it.
+    const page = await std(ctx, { w: 800, h: 342 });
     await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
+    await page.getByTestId('map-warning-chip').first().waitFor();
+    await fillWindow(page);
     await ctx.save(page, 'warn-map-chips', { x: 0, y: 0, width: 800, height: 342 });
   },
   async 'warn-map-open'(ctx) {
-    // Tall enough that the open text ends above the Legend and the tide strip at the foot of the map.
-    const page = await std(ctx, { w: 800, h: 700 });
+    // The popover scrolls inside itself, so it ends above the credit bar at whatever height the window is.
+    const page = await std(ctx, { w: 800, h: 560 });
     await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
-    await page.getByTestId('map-warning-row').first().click();
+    await fillWindow(page);
+    await page.getByTestId('map-warning-chip').first().click();
+    await page.getByTestId('map-warning-region').waitFor();
     await page.waitForTimeout(1000);
     await ctx.save(page, 'warn-map-open', { x: 0, y: 0, width: 800, height: 560 });
   },
   async 'warn-where'(ctx) {
-    // The Amber wind warning (the backend's real T+2 sunset) open on a phone: its row, the Where row, then the full text.
-    const page = await std(ctx, { w: 375, h: 812, favDates: [], extraReplace: {} });
+    // The Amber wind warning (the backend's real T+2 sunset) open on a phone: its chip, then the popover with the Where row
+    // and the full text.
+    // The window's height keeps the whole popover, its foot included, inside the picture's shape.
+    const page = await std(ctx, { w: 375, h: 741 });
     await openCard(page, cardLabel(ctx.M, 2, 'sunset'));
     await page.waitForTimeout(3500);
-    await page.getByTestId('map-warning-row').first().click();
+    const chip = page.getByTestId('map-warning-chip').first();
+    await chip.click();
+    const popover = page.getByTestId('map-warning-region');
+    await popover.waitFor();
     await page.waitForTimeout(1000);
-    const b = await page.getByTestId('wf-map-warnings').boundingBox();
-    await ctx.save(page, 'warn-where', { x: b.x, y: b.y, width: b.width, height: 500 }, { size: [718, 957] });
+    // The whole width of the phone, from just above the chips to the foot of the map, so the credit bar is in it.
+    const c = await page.getByTestId('map-warning-chips').boundingBox();
+    const y = c.y - 8;
+    const clip = { x: 0, y, width: 375, height: Math.round(741 - y) };
+    const size = [630, Math.round((clip.height * 630) / clip.width)];
+    console.log(`warn-where: ${size[0]} x ${size[1]} px`);
+    await ctx.save(page, 'warn-where', clip, { size });
   },
   async 'warn-places'(ctx) {
     const page = await std(ctx, { w: 1600, h: 900, scale: 1 });
@@ -342,8 +424,11 @@ export const SHOTS = {
     // The guide's alt text for this shot names no weekday for that reason.
     await openCard(page, cardLabel(ctx.M, 2, 'sunset'));
     await page.waitForTimeout(3500);
-    // One press on the Where row's "Show on map" picks the places out.
-    await page.getByTestId('map-warning-where-toggle').first().click();
+    // The chip opens the popover; "Pick out these N places" in it turns the lens on and closes it, so the lens strip
+    // and the places it picks out are in clear view.
+    await fillWindow(page);
+    await page.getByTestId('map-warning-chip').first().click();
+    await page.getByRole('button', { name: /^Pick out these/ }).first().click();
     await page.waitForTimeout(2500);
     await ctx.save(page, 'warn-places', { x: 0, y: 0, width: 1600, height: 900 }, { size: [1600, 900] });
   },
@@ -354,8 +439,11 @@ export const SHOTS = {
     await page.waitForTimeout(4000);
     const label = page.getByTestId('map-label-region').filter({ hasText: 'Lake District' }).first();
     const b = await label.boundingBox();
-    const clip = { x: Math.max(0, b.x - 150), y: Math.max(0, b.y - 70), width: b.width + 300, height: b.height + 150 };
-    await ctx.save(page, 'warn-region-label', clip);
+    // Centred on the label, at the picture's 902 x 358 shape.
+    const width = Math.max(451, Math.ceil(b.width + 120));
+    const height = Math.round((width * 358) / 902);
+    const clip = { x: Math.max(0, b.x + b.width / 2 - width / 2), y: Math.max(0, b.y + b.height / 2 - height / 2), width, height };
+    await ctx.save(page, 'warn-region-label', clip, { size: [902, 358] });
   },
   async 'warn-callout'(ctx) {
     const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
@@ -363,10 +451,14 @@ export const SHOTS = {
     await page.waitForTimeout(3000);
     await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
     await page.waitForTimeout(2500);
-    await ctx.save(page, 'warn-callout', { x: 1161, y: 92, width: 384, height: 319.5 }, { size: [768, 639] });
+    // The docked panel from its own top edge, at the picture's 768 x 638 shape.
+    const p = await page.getByTestId('map-callout').boundingBox();
+    console.log(`warn-callout panel: ${p.x},${p.y} ${p.width} x ${p.height} css`);
+    await ctx.save(page, 'warn-callout', { x: p.x + (p.width - 384) / 2, y: p.y, width: 384, height: 319 }, { size: [768, 638] });
   },
   async 'quiet-days'(ctx) {
-    const page = await std(ctx, { w: 390, h: 844, hint: true, briefing: { ...topicBriefing(), quietDays: [ctx.M.dayIso(0)] },
+    // Today is quiet, so the Best bet moves to tomorrow's sunrise.
+    const page = await std(ctx, { w: 390, h: 844, hint: true, briefing: { ...topicBriefing(), quietDays: [ctx.M.dayIso(0)], bestOn: '1:SUNRISE' },
       extra: { '/almanac': addTopicEntries(ctx.M) },
       extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) } });
     // The one-time hint now sits ABOVE the This week heading, so the crop starts at the hint.
@@ -377,18 +469,23 @@ export const SHOTS = {
     // From just above the hint (which stands in Your places' place, above This week) to just below the folded quiet day's bar.
     await ctx.save(page, 'quiet-days', { x: 0, y: t.y - 14, width: 390, height: Math.ceil(f.y + f.height + 14 - (t.y - 14)) });
   },
+  async 'aurora-banner'(ctx) {
+    // The open card is 145 css px tall at any width: 1088 wide gives the picture's own 1568 x 236 shape.
+    const page = await std(ctx, { w: 1088, now: ctx.M.DAYTIME, extraReplace: auroraMocks(ctx.M) });
+    await page.getByTestId('aurora-banner-toggle').click();
+    await page.waitForTimeout(3500);
+    const b = await box(page, 'aurora-banner');
+    await ctx.save(page, 'aurora-banner', { x: b.x - 6, y: b.y - 8, width: b.width + 12, height: b.height + 16 }, { size: [1568, 236] });
+  },
   async 'aurora-strip'(ctx) {
-    const page = await std(ctx, { w: 800, extraReplace: {
-      '/aurora/status': () => ctx.M.auroraStatus(),
-      '/aurora/locations': () => ctx.M.auroraLocations(),
-    } });
+    const page = await std(ctx, { w: 800, now: ctx.M.DAYTIME, extraReplace: auroraMocks(ctx.M) });
     await page.waitForTimeout(1500);
     const b = await box(page, 'aurora-banner');
     await ctx.save(page, 'aurora-strip', { x: 0, y: b.y - 8, width: 800, height: b.height + 16 });
   },
   async 'map-sunset'(ctx) {
-    const page = await std(ctx, { w: 1000, h: 615, force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE } });
-    await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
+    const page = await std(ctx, { w: 1000, h: 615, force: coastTomorrowSunset(ctx.M) });
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
     // A desktop opens the window's best place by itself; the picture is of the whole map.
     const close = page.getByTestId('map-callout-close');
@@ -400,6 +497,7 @@ export const SHOTS = {
       await page.setViewportSize({ width: 1000, height: 615 });
       await page.waitForTimeout(2000);
     }
+    await fillWindow(page);
     await ctx.save(page, 'map-sunset', { x: 0, y: 0, width: 1000, height: 615 });
   },
   // A folding phone's open screen (foldable-layout-plan.md §7.5): sideways as a book, upright split at the fold.
@@ -407,7 +505,7 @@ export const SHOTS = {
     await openPlaceAt(ctx, 'map-book', 951, 585);
   },
   async 'map-split'(ctx) {
-    await openPlaceAt(ctx, 'map-split', 669, 867);
+    await openPlaceAt(ctx, 'map-split', 669, 867, { day: 1, kind: 'sunset' });
   },
   async 'ask-on-map'(ctx) {
     const page = await std(ctx, { w: 1280, h: 786, force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: COAST_SUNRISE } });
@@ -429,13 +527,51 @@ export const SHOTS = {
     await ctx.save(page, 'ask-on-map', { x: 0, y: 0, width: 1280, height: 786 }, { size: [1600, 982] });
   },
   async 'map-place-panel'(ctx) {
-    const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
-    await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
-    await page.waitForTimeout(3000);
-    await page.getByTestId('map-label-chip').filter({ hasText: 'Craster Rocks' }).first().click({ force: true });
-    await page.waitForTimeout(2500);
-    // Cropped at the map view's own bottom edge (845 css px at this viewport), so the page behind it does not show below it.
-    await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1564, height: 845 });
+    const page = await tomorrowSunrise(ctx, { w: 1365, h: 784 });
+    await fillWindow(page);
+    await openPlace(page, 'Craster Rocks');
+    await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1365, height: 784 }, { size: [1365, 784] });
+  },
+  async 'bookmark-undo'(ctx) {
+    // No bookmarks to begin with, so the press adds one and the Undo message shows.
+    const page = await tomorrowSunrise(ctx, {
+      // Wide enough that the crop's left edge clears the legend and the centred Undo message sits inside it.
+      w: 1500, h: 717, extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) },
+    });
+    await fillWindow(page);
+    await openPlace(page, 'Druridge Bay');
+    await page.getByRole('button', { name: /^Bookmark( Druridge Bay)?$/ }).first().click();
+    await page.waitForTimeout(1200);
+    // The right-hand part of the window, from under the header: the panel and the message.
+    const header = await page.locator('.wf-map-screen-head').boundingBox();
+    const y = Math.ceil(header.y + header.height);
+    await ctx.save(page, 'bookmark-undo', { x: 1500 - 946, y, width: 946, height: 664 }, { size: [1316, 923] });
+  },
+  async 'find-open'(ctx) {
+    // Tomorrow's sunrise is Worth it and tomorrow's sunset Maybe, so the results show more than one word.
+    const spots = Object.keys(COAST_SUNRISE);
+    const capped = (most) => Object.fromEntries(spots.map((spot) => [spot, Math.min(COAST_SUNRISE[spot], most)]));
+    const force = { [`${ctx.M.dayIso(1)}:SUNRISE`]: capped(4), [`${ctx.M.dayIso(1)}:SUNSET`]: capped(3) };
+    // The panel's height does not depend on its width, so this width gives it the picture's 1153 x 1036 shape.
+    // Wider than tall, so the page keeps its desktop layout.
+    const page = await std(ctx, { w: FIND_WIDTH, h: 680, force });
+    await page.keyboard.press('Control+k');
+    const input = page.getByRole('combobox').first();
+    await input.waitFor();
+    // "or" matches something in every group: Tomorrow, two regions, a sub-region and two places.
+    await input.fill('or');
+    await page.addStyleTag({ content: '.wf-search-panel{border-radius:0!important}' });
+    await page.waitForTimeout(1500);
+    const d = await pageBox(page.locator('.wf-search-panel'));
+    console.log(`find-open panel: ${d.width} x ${d.height} css`);
+    await ctx.save(page, 'find-open', { x: d.x, y: d.y, width: d.width, height: d.height }, { size: [1153, 1036] });
+  },
+  async 'map-phone-home'(ctx) {
+    // The home page's phone picture (landing/map-phone.webp): 426 x 822 css px at 1.5x is its 639 x 1233.
+    // Tomorrow's sunset, the seeded Yellow rain warning's window.
+    const page = await tomorrowSunset(ctx, { w: 426, h: 822, scale: 1.5 });
+    await page.waitForTimeout(6000);
+    await ctx.save(page, 'map-phone-home', { x: 0, y: 0, width: 426, height: 822 }, { file: 'map-phone.webp' });
   },
 };
 
@@ -453,14 +589,108 @@ const COAST_SUNRISE = {
   Ingleborough: 3, 'Malham Cove': 2, 'Hardraw Force': 2, 'Buckden Pike': 1, 'Simons Seat': 2, 'Cautley Spout': 2,
 };
 
+/** A Moderate aurora night: the alert, the live places, the stored nights and the small map's line. */
+/** Opens the Night map of day `day` by its address and saves it whole. */
+async function nightMap(ctx, name, day, view) {
+  const page = await std(ctx, {
+    w: 1280, h: 720, noHome: true, briefing: { hotTopics: nightTopics(ctx.M) },
+    extra: {
+      '/user/settings': (s) => ({ ...s, darkSkyNights: true, nightSkyEvents: true, interestsAsked: true, postcodePromptDue: false }),
+      '/nights': ctx.M.patchNights,
+      '/locations': ctx.M.darkSkyRoster,
+    },
+    extraReplace: {
+      ...auroraMocks(ctx.M),
+      '/aurora/forecast/results': () => ctx.M.auroraResults(day),
+      '/astro/conditions': () => ctx.M.darkSkyRows(day),
+      '/astro/conditions/available-dates': () => [0, 1, 2, 3].map((n) => ctx.M.dayIso(n)),
+    },
+  });
+  await page.evaluate((hash) => { window.location.hash = hash; }, `#map/${ctx.M.dayIso(day)}/${view}`);
+  await page.reload();
+  await page.getByTestId('map-screen').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(6000);
+  await ctx.save(page, name, { x: 0, y: 0, width: 1280, height: 720 }, { size: [1600, 900] });
+}
+
+function auroraMocks(M) {
+  return {
+    '/aurora/status': () => M.auroraStatus(),
+    '/aurora/locations': () => M.auroraLocations(),
+    '/aurora/forecast/results': () => M.auroraResults(),
+    '/aurora/forecast/results/available-dates': () => [M.dayIso(0), M.dayIso(1)],
+    '/aurora/viewline': () => M.auroraViewline(),
+    '/aurora/viewline/forecast': () => M.auroraViewline(),
+  };
+}
+
+/** Tomorrow's sunrise with the coast best. */
+function coastTomorrow(M) {
+  return { [`${M.dayIso(1)}:SUNRISE`]: COAST_SUNRISE };
+}
+
+/** Tomorrow's sunset with the coast best. */
+function coastTomorrowSunset(M) {
+  return { [`${M.dayIso(1)}:SUNSET`]: COAST_SUNRISE };
+}
+
 /**
- * Today's sunrise from its card (the window `map-sunset` shows: no weather warning), with the 5★ place open, at a folding
- * phone's size. The write-up and the two earlier forecasts are made up to agree with that rating.
+ * The map on day `day`'s `kind` window, with no home saved, mist and snow on that window, an aurora night in the list and
+ * a written summary and history for its places.
  */
-async function openPlaceAt(ctx, name, width, height) {
+async function mapOn(ctx, { day, kind, force, now = null, w, h, scale = 2, extraReplace = {} }) {
   const summaries = {
-    'Coniston Old Man': 'Clear horizon at first light with thin high cloud over the fells, so the colour should build. '
-      + 'The sky looks likely to warm well before the sun is up and to hold its colour for a while afterwards.',
+    'Craster Rocks': 'Thin high cloud over a clear eastern horizon should catch warm colour just before the sun is up.',
+    'Druridge Bay': 'A clear eastern horizon with some high cloud, so colour looks likely as the sun comes up.',
+  };
+  const rated = (daysAgo, stars) => ({
+    at: new Date(Date.parse(ctx.M.NOW) - daysAgo * 86400000).toISOString(), state: 'RATED', stars, tooChangeable: false,
+  });
+  const history = () => ({
+    points: [rated(2, 3), rated(1, 4), rated(0.02, 5)],
+    move: { from: 4, to: 5, at: rated(0.02, 5).at, acrossGap: false },
+    reason: null,
+  });
+  const hotTopics = mapTopics(ctx.M.dayIso(day), kind.toUpperCase());
+  const page = await std(ctx, {
+    w, h, scale, now, noHome: true, briefing: { summaries, hotTopics }, force,
+    extraReplace: { ...auroraMocks(ctx.M), '/forecast/history': history, ...extraReplace },
+  });
+  await openCard(page, cardLabel(ctx.M, day, kind));
+  await page.waitForTimeout(4000);
+  return page;
+}
+
+const tomorrowSunrise = (ctx, opts) => mapOn(ctx, { day: 1, kind: 'sunrise', force: coastTomorrow(ctx.M), ...opts });
+
+const tomorrowSunset = (ctx, opts) => mapOn(ctx, { day: 1, kind: 'sunset', force: coastTomorrowSunset(ctx.M), ...opts });
+
+/** Takes away the map view's margin and rounded corners, so none of the page behind it is in the picture. */
+async function fillWindow(page) {
+  await page.addStyleTag({ content: '.wf-map-screen-box{margin:0!important;border:0!important;border-radius:0!important}' });
+  await page.waitForTimeout(2000);
+}
+
+/** Selects a place by its label on the map. */
+async function openPlace(page, name) {
+  await page.getByTestId('map-label-chip').filter({ hasText: name }).first().click({ force: true });
+  await page.waitForTimeout(3000);
+}
+
+/** Today's sunset for the Your places line: the two places after Craster Rocks read the same word. */
+const SHARED_SUNSET = { 'Craster Rocks': 5, 'Druridge Bay': 4, 'Bamburgh Beach': 4 };
+
+/**
+ * A window from its card, with the 5★ place open, at a folding phone's size: today's sunrise (no weather warning) unless
+ * another is named. The write-up and the two earlier forecasts are made up to agree with that rating.
+ */
+async function openPlaceAt(ctx, name, width, height, { day = 0, kind = 'sunrise' } = {}) {
+  const summaries = {
+    'Coniston Old Man': kind === 'sunrise'
+      ? 'Clear horizon at first light with thin high cloud over the fells, so the colour should build. '
+        + 'The sky looks likely to warm well before the sun is up and to hold its colour for a while afterwards.'
+      : 'Clear western horizon with thin high cloud over the fells, so the colour should build. '
+        + 'The sky looks likely to warm well before the sun goes down and to hold its colour for a while afterwards.',
   };
   const rated = (daysAgo, stars) => ({
     at: new Date(Date.parse(ctx.M.NOW) - daysAgo * 86400000).toISOString(), state: 'RATED', stars, tooChangeable: false,
@@ -472,9 +702,9 @@ async function openPlaceAt(ctx, name, width, height) {
   });
   const page = await std(ctx, {
     w: width, h: height, briefing: { summaries }, extraReplace: { '/forecast/history': history },
-    force: { [`${ctx.M.dayIso(0)}:SUNRISE`]: LAKES_SUNRISE },
+    force: { [`${ctx.M.dayIso(day)}:${kind.toUpperCase()}`]: LAKES_SUNRISE },
   });
-  await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
+  await openCard(page, cardLabel(ctx.M, day, kind));
   await page.waitForTimeout(6000);
   await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
   await page.waitForTimeout(3000);

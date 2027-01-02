@@ -16,8 +16,6 @@ import java.util.List;
  * @param auroraTomorrow     tomorrow night's Kp forecast summary, or {@code null} if unavailable
  * @param stale              true when this is the last-known-good briefing, not freshly generated
  * @param hotTopics          seasonal and special-interest hot topics for the forecast window
- * @param seasonalFeatures   active seasonal feature keys (e.g. "BLUEBELL") — used by frontend
- *                           to conditionally render seasonal filter chips
  * @param renderedEvents     the solar events the Plan tab draws, ordered and bounded to the whole days
  *                           today..T+3 ({@code PlanRenderLimits.withinHorizon}), with elapsed events
  *                           already dropped against a UTC instant. Serve-path only, published by
@@ -77,7 +75,6 @@ public record DailyBriefingResponse(
         AuroraTomorrowSummary auroraTomorrow,
         boolean stale,
         List<HotTopic> hotTopics,
-        List<String> seasonalFeatures,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<PlanRenderedEvent> renderedEvents,
         @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime previousGeneratedAt,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<BigSeasDay> bigSeas,
@@ -96,21 +93,18 @@ public record DailyBriefingResponse(
     public DailyBriefingResponse {
         days = List.copyOf(days);
         hotTopics = hotTopics == null ? List.of() : List.copyOf(hotTopics);
-        seasonalFeatures = seasonalFeatures == null ? List.of() : List.copyOf(seasonalFeatures);
         renderedEvents = renderedEvents == null ? null : List.copyOf(renderedEvents);
         bigSeas = bigSeas == null ? null : List.copyOf(bigSeas);
         allowedLocationIds = allowedLocationIds == null ? null : List.copyOf(allowedLocationIds);
     }
 
     /**
-     * Nine-component form: no producer of a response knows the serve-path-only fields, so they default to null
+     * Eight-component form: no producer of a response knows the serve-path-only fields, so they default to null
      * ({@code previousGeneratedAt}, {@code bigSeas}, {@code allowedLocationIds}, {@code briefingVersion}). The
      * serve steps publish them through {@link #withMovement}, {@link #withBigSeas}, {@link #withPickScope} and
      * {@link #withBriefingVersion}.
      *
-     * <p>Deliberately no overload has an arity of 10, 11 or 12, so a caller still passing one of the retired
-     * best-bet forms of those lengths fails to compile rather than silently re-binding. The canonical
-     * constructor (13 components) is the only one that can share an arity with an old form.
+     * <p>The canonical constructor has 12 components.
      *
      * @param generatedAt      UTC generation timestamp
      * @param headline         one-line summary
@@ -119,7 +113,6 @@ public record DailyBriefingResponse(
      * @param auroraTomorrow   tomorrow's aurora summary or null
      * @param stale            last-known-good flag
      * @param hotTopics        hot topics
-     * @param seasonalFeatures active seasonal feature keys
      * @param renderedEvents   the events the Plan tab draws, or null
      */
     public DailyBriefingResponse(
@@ -130,14 +123,13 @@ public record DailyBriefingResponse(
             AuroraTomorrowSummary auroraTomorrow,
             boolean stale,
             List<HotTopic> hotTopics,
-            List<String> seasonalFeatures,
             List<PlanRenderedEvent> renderedEvents) {
-        this(generatedAt, headline, days, auroraTonight, auroraTomorrow, stale, hotTopics, seasonalFeatures,
+        this(generatedAt, headline, days, auroraTonight, auroraTomorrow, stale, hotTopics,
                 renderedEvents, null, null, null, null);
     }
 
     /**
-     * Eight-component form, defaulting {@code renderedEvents} (and everything after it) to null. Used by call
+     * Seven-component form, defaulting {@code renderedEvents} (and everything after it) to null. Used by call
      * sites that build a response from scratch; anything copying or overlaying an existing response must use a
      * wither so no component is silently dropped.
      *
@@ -148,7 +140,6 @@ public record DailyBriefingResponse(
      * @param auroraTomorrow   tomorrow's aurora summary or null
      * @param stale            last-known-good flag
      * @param hotTopics        hot topics
-     * @param seasonalFeatures active seasonal feature keys
      */
     public DailyBriefingResponse(
             LocalDateTime generatedAt,
@@ -157,9 +148,8 @@ public record DailyBriefingResponse(
             AuroraTonightSummary auroraTonight,
             AuroraTomorrowSummary auroraTomorrow,
             boolean stale,
-            List<HotTopic> hotTopics,
-            List<String> seasonalFeatures) {
-        this(generatedAt, headline, days, auroraTonight, auroraTomorrow, stale, hotTopics, seasonalFeatures, null);
+            List<HotTopic> hotTopics) {
+        this(generatedAt, headline, days, auroraTonight, auroraTomorrow, stale, hotTopics, null);
     }
 
     /**
@@ -176,7 +166,7 @@ public record DailyBriefingResponse(
     public DailyBriefingResponse withDays(List<BriefingDay> newDays) {
         return new DailyBriefingResponse(generatedAt, headline, newDays,
                 auroraTonight, auroraTomorrow, stale,
-                hotTopics, seasonalFeatures,
+                hotTopics,
                 renderedEvents, previousGeneratedAt, bigSeas, allowedLocationIds, briefingVersion);
     }
 
@@ -198,7 +188,7 @@ public record DailyBriefingResponse(
             LocalDateTime newPreviousGeneratedAt) {
         return new DailyBriefingResponse(generatedAt, headline, newDays,
                 auroraTonight, auroraTomorrow, stale,
-                hotTopics, seasonalFeatures,
+                hotTopics,
                 renderedEvents, newPreviousGeneratedAt, bigSeas, allowedLocationIds, briefingVersion);
     }
 
@@ -218,7 +208,7 @@ public record DailyBriefingResponse(
             List<PlanRenderedEvent> newRenderedEvents) {
         return new DailyBriefingResponse(generatedAt, headline, newDays,
                 auroraTonight, auroraTomorrow, stale,
-                hotTopics, seasonalFeatures,
+                hotTopics,
                 newRenderedEvents, previousGeneratedAt, bigSeas, allowedLocationIds, briefingVersion);
     }
 
@@ -238,7 +228,7 @@ public record DailyBriefingResponse(
             AuroraTomorrowSummary newAuroraTomorrow, List<HotTopic> newHotTopics) {
         return new DailyBriefingResponse(generatedAt, headline, days,
                 newAuroraTonight, newAuroraTomorrow, stale,
-                newHotTopics, seasonalFeatures,
+                newHotTopics,
                 renderedEvents, previousGeneratedAt, bigSeas, allowedLocationIds, briefingVersion);
     }
 
@@ -251,7 +241,7 @@ public record DailyBriefingResponse(
     public DailyBriefingResponse withBigSeas(List<BigSeasDay> newBigSeas) {
         return new DailyBriefingResponse(generatedAt, headline, days,
                 auroraTonight, auroraTomorrow, stale,
-                hotTopics, seasonalFeatures,
+                hotTopics,
                 renderedEvents, previousGeneratedAt, newBigSeas, allowedLocationIds, briefingVersion);
     }
 
@@ -265,7 +255,7 @@ public record DailyBriefingResponse(
     public DailyBriefingResponse withPickScope(List<HotTopic> newHotTopics, List<Long> newAllowedLocationIds) {
         return new DailyBriefingResponse(generatedAt, headline, days,
                 auroraTonight, auroraTomorrow, stale,
-                newHotTopics, seasonalFeatures,
+                newHotTopics,
                 renderedEvents, previousGeneratedAt, bigSeas, newAllowedLocationIds, briefingVersion);
     }
 
@@ -279,7 +269,7 @@ public record DailyBriefingResponse(
     public DailyBriefingResponse withBriefingVersion(String newBriefingVersion) {
         return new DailyBriefingResponse(generatedAt, headline, days,
                 auroraTonight, auroraTomorrow, stale,
-                hotTopics, seasonalFeatures,
+                hotTopics,
                 renderedEvents, previousGeneratedAt, bigSeas, allowedLocationIds, newBriefingVersion);
     }
 }

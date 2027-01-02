@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
+import lombok.Builder;
 
 /**
  * Region-level rollup in the daily briefing.
@@ -287,6 +288,7 @@ import java.util.List;
  *                                     ({@link BriefingSlot#votingSlots}); a Lite reader's allowed ones when shaped
  */
 @JsonIgnoreProperties(value = "earlyPromise", allowGetters = true, ignoreUnknown = true)
+@Builder(toBuilder = true)
 public record BriefingRegion(
         String regionName,
         Verdict verdict,
@@ -682,12 +684,7 @@ public record BriefingRegion(
      * @return a copy carrying the mean
      */
     public BriefingRegion withMeanRating(Double newMeanRating) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, newMeanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().meanRating(newMeanRating).build();
     }
 
     /**
@@ -701,12 +698,7 @@ public record BriefingRegion(
      * @return a copy carrying the best rating
      */
     public BriefingRegion withBestRating(Integer newBestRating) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                newBestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().bestRating(newBestRating).build();
     }
 
     /**
@@ -720,12 +712,7 @@ public record BriefingRegion(
      * @return a copy carrying the delta
      */
     public BriefingRegion withMeanRatingDelta(Double newMeanRatingDelta) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, newMeanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().meanRatingDelta(newMeanRatingDelta).build();
     }
 
     /**
@@ -741,12 +728,7 @@ public record BriefingRegion(
      * @return a copy carrying the flag
      */
     public BriefingRegion withSampleSufficient(Boolean newSampleSufficient) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, newSampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().sampleSufficient(newSampleSufficient).build();
     }
 
     /**
@@ -760,12 +742,7 @@ public record BriefingRegion(
      * @return a copy carrying the flag
      */
     public BriefingRegion withForcedSample(Boolean newForcedSample) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, newForcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().forcedSample(newForcedSample).build();
     }
 
     /**
@@ -776,12 +753,7 @@ public record BriefingRegion(
      * @return a copy carrying it
      */
     public BriefingRegion withPicksBestRating(Integer newPicksBestRating) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                newPicksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().picksBestRating(newPicksBestRating).build();
     }
 
     /**
@@ -792,12 +764,7 @@ public record BriefingRegion(
      * @return a new region, every other field unchanged
      */
     public BriefingRegion withPlaceCounts(Integer newWorthItCount, Integer newPlaceCount) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, newWorthItCount, newPlaceCount);
+        return toBuilder().worthItCount(newWorthItCount).placeCount(newPlaceCount).build();
     }
 
     /**
@@ -921,12 +888,7 @@ public record BriefingRegion(
      * @return a copy with {@code confidence == newConfidence}
      */
     public BriefingRegion withConfidence(Confidence newConfidence) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, newConfidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().confidence(newConfidence).build();
     }
 
     /**
@@ -940,12 +902,7 @@ public record BriefingRegion(
      * @return a copy carrying the new gloss, all other fields unchanged
      */
     public BriefingRegion withGloss(String newGlossHeadline, String newGlossDetail) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, slots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, newGlossHeadline, newGlossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().glossHeadline(newGlossHeadline).glossDetail(newGlossDetail).build();
     }
 
     /**
@@ -961,12 +918,7 @@ public record BriefingRegion(
      * @return a copy carrying them
      */
     public BriefingRegion withSlots(List<BriefingSlot> newSlots) {
-        return new BriefingRegion(regionName, verdict, summary, tideHighlights, newSlots,
-                regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
-                regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
-                scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky, changeable, worthItCount, placeCount);
+        return toBuilder().slots(newSlots).build();
     }
 
     /**

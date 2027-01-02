@@ -5,14 +5,12 @@ import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.anthropic.models.messages.CacheControlEphemeral;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.config.BatchCachePrimerProperties;
-import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideStatisticalSize;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.service.WoodlandVerdictEvaluator;
-import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.StormSurgeBreakdown;
 import com.gregochr.goldenhour.model.TideRiskLevel;
 import com.gregochr.goldenhour.model.TideSnapshot;
@@ -31,7 +29,6 @@ class BatchRequestFactoryTest {
 
     private PromptBuilder inlandBuilder;
     private CoastalPromptBuilder coastalBuilder;
-    private BluebellPromptBuilder bluebellBuilder;
     private WoodlandPromptBuilder woodlandBuilder;
     private BatchRequestFactory factory;
 
@@ -39,9 +36,8 @@ class BatchRequestFactoryTest {
     void setUp() {
         inlandBuilder = new PromptBuilder();
         coastalBuilder = new CoastalPromptBuilder();
-        bluebellBuilder = new BluebellPromptBuilder();
         woodlandBuilder = new WoodlandPromptBuilder(new WoodlandVerdictEvaluator());
-        factory = new BatchRequestFactory(inlandBuilder, coastalBuilder, bluebellBuilder,
+        factory = new BatchRequestFactory(inlandBuilder, coastalBuilder,
                 woodlandBuilder);
     }
 
@@ -109,31 +105,6 @@ class BatchRequestFactoryTest {
                 .asTextBlockParams().get(0).text();
         assertThat(systemText)
                 .doesNotContain("COASTAL TIDE GUIDANCE");
-    }
-
-    @Test
-    void bluebellRequestUsesBluebellSystemPromptAndCustomId() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions())
-                .build();
-
-        BatchCreateParams.Request request = factory.buildBluebellRequest(
-                "bb-42-2026-04-16-SUNRISE", EvaluationModel.HAIKU, data, 512);
-
-        assertThat(request.customId()).isEqualTo("bb-42-2026-04-16-SUNRISE");
-        assertThat(request.params().maxTokens()).isEqualTo(512L);
-        String systemText = request.params().system().get()
-                .asTextBlockParams().get(0).text();
-        assertThat(systemText).isEqualTo(bluebellBuilder.getSystemPrompt());
-        // The bluebell system block is cached the same way the colour ones are.
-        assertThat(request.params().system().get().asTextBlockParams().get(0).cacheControl())
-                .isPresent();
-    }
-
-    private static BluebellConditionScore woodlandConditions() {
-        return new BluebellConditionScore(
-                7, true, true, true, false, false, true,
-                BluebellExposure.WOODLAND, "Bright still overcast under the canopy.");
     }
 
     @Test
@@ -326,12 +297,11 @@ class BatchRequestFactoryTest {
     }
 
     @Test
-    void woodlandBluebellAndSkySystemPromptsAreAllDistinct() {
-        // Three distinct prefixes means three buckets that must stay homogeneous. If any two were
+    void woodlandAndSkySystemPromptsAreDistinct() {
+        // Two distinct prefixes means two buckets that must stay homogeneous. If any two were
         // equal the bucketing would be pointless; if any two were ACCIDENTALLY equal the two
         // subjects would be scored by one rubric.
         assertThat(woodlandBuilder.getSystemPrompt())
-                .isNotEqualTo(bluebellBuilder.getSystemPrompt())
                 .isNotEqualTo(inlandBuilder.getSystemPrompt());
     }
 
@@ -434,15 +404,12 @@ class BatchRequestFactoryTest {
 
     @Test
     void evalHarnessAndNonSkyRequestsKeepTheDefaultLifetime() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
 
         assertThat(cacheControlOf(factory.buildForecastRequest(
                 "e_1_0_1", EvaluationModel.HAIKU, data, 1024)).ttl()).isEmpty();
         assertThat(cacheControlOf(factory.buildWoodlandRequest(
                 "wd-1-2026-11-16-SUNRISE", EvaluationModel.HAIKU, data, 1024)).ttl()).isEmpty();
-        assertThat(cacheControlOf(factory.buildBluebellRequest(
-                "bb-1-2026-04-16-SUNRISE", EvaluationModel.HAIKU, data, 1024)).ttl()).isEmpty();
     }
 
     @Test
@@ -471,7 +438,7 @@ class BatchRequestFactoryTest {
     private BatchRequestFactory diagnosticsFactory(boolean on, PrimerMessageIds ids) {
         BatchCachePrimerProperties properties = new BatchCachePrimerProperties();
         properties.setDiagnostics(on);
-        return new BatchRequestFactory(inlandBuilder, coastalBuilder, bluebellBuilder, woodlandBuilder,
+        return new BatchRequestFactory(inlandBuilder, coastalBuilder, woodlandBuilder,
                 properties, ids);
     }
 
@@ -532,8 +499,7 @@ class BatchRequestFactoryTest {
 
     @Test
     void diagnosticsOn_anUnwarmedRequestAndEveryOtherRequestCarryNone() {
-        AtmosphericData data = TestAtmosphericData.builder()
-                .bluebellConditionScore(woodlandConditions()).build();
+        AtmosphericData data = TestAtmosphericData.builder().build();
         PrimerMessageIds ids = new PrimerMessageIds();
         ids.replace(Map.of(HAIKU_INLAND, "msg_primer"));
         BatchRequestFactory on = diagnosticsFactory(true, ids);
@@ -545,8 +511,6 @@ class BatchRequestFactoryTest {
         assertThat(on.buildForecastRequest("e_1_0_1", EvaluationModel.HAIKU, data, 1024)
                 .params().diagnostics()).isEmpty();
         assertThat(on.buildWoodlandRequest("wd-1-2026-11-16-SUNRISE", EvaluationModel.HAIKU, data, 1024)
-                .params().diagnostics()).isEmpty();
-        assertThat(on.buildBluebellRequest("bb-1-2026-04-16-SUNRISE", EvaluationModel.HAIKU, data, 1024)
                 .params().diagnostics()).isEmpty();
     }
 

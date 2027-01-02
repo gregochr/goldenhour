@@ -6,7 +6,7 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { buildPaneItems } from '../utils/windowFirstAway.js';
 import { pressMenuRow } from './shellMapDoor.js';
 import {
-  BAMBURGH_HEAT_SPOT, duskCard, ratingLensFixture, reachLensFixture, stripDescriptor,
+  BAMBURGH_HEAT_SPOT, duskCard, ratingLensFixture, reachLensFixture, stripDescriptor, FORTY_FIVE_TIER,
 } from './shellContextFixtures.js';
 
 describe('WindowFirstShell', () => {
@@ -144,7 +144,7 @@ function dimmedAncestorOf(el) {
 }
 
 /** The frozen lenses (the hooks' own files exercise them). */
-const LENS = reachLensFixture();
+const LENS = reachLensFixture(FORTY_FIVE_TIER);
 const RATING_LENS = ratingLensFixture();
 
 describe('WindowFirstShell — the strip it hosts', () => {
@@ -576,29 +576,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
       fireEvent.click(legend);
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-  });
-
-  it('lifts the seasonal features too, so the Map tab\'s Bluebell chip reflects the briefing', () => {
-    // The sibling lift nine lines up. Pinned here because the prop is optional and
-    // optional-called, so deleting it from App would drop the chip with the whole suite still
-    // green.
-    const onSeasonalFeaturesChange = vi.fn();
-    const briefing = briefingWith('2026-08-04T12:00:00');
-    renderWithBriefing(
-      { ...briefing, briefing: { generatedAt: '2026-08-04T12:00:00', seasonalFeatures: ['BLUEBELL'] } },
-      { onSeasonalFeaturesChange },
-    );
-
-    expect(onSeasonalFeaturesChange).toHaveBeenCalledWith(['BLUEBELL']);
-  });
-
-  it('lifts an empty list when the briefing names no season, rather than nothing at all', () => {
-    // The negative half, and it is not cosmetic: never calling would leave a stale value from an
-    // earlier briefing standing, which is the exact staleness this lift exists to remove.
-    const onSeasonalFeaturesChange = vi.fn();
-    renderWithBriefing(briefingWith('2026-08-04T12:00:00'), { onSeasonalFeaturesChange });
-
-    expect(onSeasonalFeaturesChange).toHaveBeenCalledWith([]);
   });
 
   describe('the reach lens bar', () => {

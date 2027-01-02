@@ -38,6 +38,9 @@ instead of leaving him to translate a score. The app already has the three words
   a lift, which can only turn 4★ into 5★.
 - **R7.** Where the ingredients seem to disagree with the verdict (Poor with a Strong Golden Hour, Worth it with both Weak),
   the written reason shows in the card's first view.
+  *Amended 2027-01-01 (owner):* Worth it also counts with one Weak and one Moderate (neither Strong, at least one Weak);
+  and the lifted reason is drawn **above** the Red Sky and Golden Hour line, not under it, and below any weather
+  warning: verdict, warning, reason, words.
 
 ### Changes in the forecast
 - **R8.** Only a change of word is reported. A one-star move across a line is worded gently: "Maybe, slipped slightly since
@@ -57,6 +60,9 @@ instead of leaving him to translate a score. The app already has the three words
 
 **Revisited (owner, 2026-12-28, after this round):** nights move to words too, so R12 is replaced by `night-words-plan.md`.
 R13 stands: "How was it?", past windows and the history graph keep their stars.
+
+**This week (owner, 2026-12-31):** a place is named there with no rating at all, neither stars nor a word
+(`this-week-answer-first-plan.md` §8, amended).
 
 ### Throughout
 - **R14.** Every word lives in one frontend file, with the sentences built from it beside it (`utils/verdictSentences.js`,

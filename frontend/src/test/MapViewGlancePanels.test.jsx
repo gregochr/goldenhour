@@ -122,29 +122,30 @@ describe('the Regions menu, best first', () => {
   });
 });
 
-describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
-  it('is one full-width disclosure button per warning, with the chip as text and no link inside it', async () => {
+describe('the Map warning chip and popover (weather-warnings-plan.md section 18)', () => {
+  it('is one disclosure button per warning, with the chip as text and no link inside it', async () => {
     await renderMap();
-    const row = screen.getByTestId('map-warning-row');
+    const row = screen.getByTestId('map-warning-chip');
     expect(row.tagName).toBe('BUTTON');
     expect(row).toHaveAttribute('aria-expanded', 'false');
     expect(row).not.toHaveAttribute('aria-controls');
-    expect(row).toHaveClass('w-full', 'min-h-[36px]');
     expect(within(row).getByTestId('warning-chip').tagName).toBe('SPAN');
     expect(row.querySelector('a')).toBeNull();
     expect(row).toHaveAccessibleName(/Amber warning of snow.*valid .* UK time/);
-    expect(screen.getByTestId('warning-attribution')).toBeInTheDocument();
+    // No standing panel: the licence line is the credit bar's.
+    expect(screen.queryByTestId('warning-attribution')).toBeNull();
+    expect(mapViewState.attribution.prefix).toContain('Met Office');
   });
 
-  it('opens the warning in full under its row, inside the box, with the attribution printed once', async () => {
+  it('opens the warning in full under its chip, with the attribution printed once', async () => {
     await renderMap();
-    const row = screen.getByTestId('map-warning-row');
+    const row = screen.getByTestId('map-warning-chip');
     fireEvent.click(row);
     const region = screen.getByTestId('map-warning-region');
     expect(screen.getByTestId('wf-map-chrome-tl').contains(region)).toBe(true);
     expect(region).toHaveAttribute('role', 'region');
     expect(region).toHaveTextContent('UK time');
-    expect(region).toHaveClass('max-h-[300px]', 'phone:max-h-[44vh]', 'overflow-y-auto');
+    expect(region).toHaveClass('wf-warnpop', 'overflow-y-auto');
     expect(row.parentElement).toContainElement(region);
     expect(region).toHaveAccessibleName(/Amber warning of snow/);
     expect(region).toHaveTextContent('Strong winds');
@@ -160,7 +161,7 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
 
   it('keeps Escape returning focus to the row, and closes before the callout: one press, one layer', async () => {
     await renderMap();
-    const row = screen.getByTestId('map-warning-row');
+    const row = screen.getByTestId('map-warning-chip');
     fireEvent.click(row);
     screen.getByTestId('map-warning-source-link').focus();
     fireEvent.keyDown(screen.getByTestId('wf-map-pane'), { key: 'Escape' });
@@ -184,7 +185,7 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
 
   it('does not steal focus when the row closes because the reader pressed a menu', async () => {
     await renderMap();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     const chip = screen.getByTestId('wf-jump-chip');
     chip.focus();
     fireEvent.click(chip);
@@ -194,11 +195,11 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
 
   it('is exclusive with the Regions menu, the window drilldown and the Best bet reason, in both directions', async () => {
     await renderMap({ windowCardsByKey: cardsByKey(REGION_CARD) });
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     fireEvent.click(screen.getByTestId('wf-jump-chip'));
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
     expect(screen.getByTestId('wf-jump-menu')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     expect(screen.queryByTestId('wf-jump-menu')).toBeNull();
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     // The drilldown (a value of the same menu state).
@@ -206,14 +207,14 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
     fireEvent.click(screen.getByTestId('wf-win-more'));
     expect(screen.getByTestId('wf-win-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     expect(screen.queryByTestId('wf-win-panel')).toBeNull();
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     // The Best bet reason.
     fireEvent.click(screen.getByTestId('map-best-bet-why'));
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
     expect(screen.getByTestId('map-best-bet-body')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     expect(screen.queryByTestId('map-best-bet-body')).toBeNull();
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     // A menu closes the Best bet reason too.
@@ -225,7 +226,7 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
   it('is the same in place on a phone: no sheet, no second dialog', async () => {
     mapViewState.isMobile = true;
     await renderMap();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     const region = screen.getByTestId('map-warning-region');
     expect(region).toHaveAccessibleName(/Amber warning of snow/);
     expect(region).toHaveTextContent('Strong winds');
@@ -234,23 +235,28 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
   });
 
   it('folds "+N more warnings" back when the window moves to another event', async () => {
+    // jsdom has no layout: one chip to a line, so five of them take more than two.
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function top() {
+      return [...(this.parentElement?.querySelectorAll('.wf-warnchip') ?? [])].indexOf(this) * 30;
+    });
     const many = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ ...AMBER, warningId: id }));
     const view = await renderMap({ warnings: many });
-    expect(screen.getAllByTestId('map-warning-row')).toHaveLength(3);
+    expect(screen.getAllByTestId('map-warning-chip')).toHaveLength(3);
     fireEvent.click(screen.getByTestId('map-warning-more'));
-    expect(screen.getAllByTestId('map-warning-row')).toHaveLength(5);
+    expect(screen.getAllByTestId('map-warning-chip')).toHaveLength(5);
     const sunrise = { ...CARD, key: windowKey(TODAY, 'SUNRISE'), targetType: 'SUNRISE' };
     await view.again({
       autoEventType: 'SUNRISE',
       windowCardsByKey: new Map([[CARD.key, CARD], [sunrise.key, sunrise]]),
     });
-    expect(screen.getAllByTestId('map-warning-row')).toHaveLength(3);
+    expect(screen.getAllByTestId('map-warning-chip')).toHaveLength(3);
     expect(screen.getByTestId('map-warning-more')).toHaveTextContent('+2 more warnings');
+    spy.mockRestore();
   });
 
   it('closes when the window moves to another event, even though the same warning still applies there', async () => {
     const view = await renderMap();
-    const row = screen.getByTestId('map-warning-row');
+    const row = screen.getByTestId('map-warning-chip');
     fireEvent.click(row);
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     const sunrise = { ...CARD, key: windowKey(TODAY, 'SUNRISE'), targetType: 'SUNRISE' };
@@ -259,7 +265,7 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
       windowCardsByKey: new Map([[CARD.key, CARD], [sunrise.key, sunrise]]),
     });
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
-    expect(screen.queryByTestId('map-warning-row')?.getAttribute('aria-expanded') ?? 'false').toBe('false');
+    expect(screen.queryByTestId('map-warning-chip')?.getAttribute('aria-expanded') ?? 'false').toBe('false');
   });
 });
 
@@ -270,7 +276,7 @@ describe('a Lite reader', () => {
     await renderMap();
     fireEvent.click(screen.getByTestId('map-list-button'));
     expect(door.onOpenList).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('wf-jump-chip'));
     expect(screen.getAllByTestId('wf-jump-row')[0]).toHaveTextContent('The Lakes');
@@ -287,13 +293,13 @@ describe('a panel cannot outlive the Map pane (glance-to-map review H1)', () => 
   it('on a phone, hiding the pane closes the open warning and it does not return with the pane', async () => {
     mapViewState.isMobile = true;
     const view = await renderMap();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     await view.again({ panelShown: false });
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
     await view.again({ panelShown: true });
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
-    expect(screen.getByTestId('map-warning-row')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('map-warning-chip')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('on a phone, hiding the pane closes the Best bet reason too', async () => {
@@ -320,7 +326,7 @@ describe('a panel cannot outlive the Map pane (glance-to-map review H1)', () => 
 
   it('off a phone the open warning is left exactly as it was (desktop and tablet unchanged)', async () => {
     const view = await renderMap();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     await view.again({ panelShown: false });
     await view.again({ panelShown: true });
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
@@ -333,7 +339,7 @@ describe('a warning the next poll withdraws (glance-to-map review L4)', () => {
     fireEvent.click(screen.getByTestId('map-list-button'));
     await act(async () => { door.onOpenList.mock.calls[0][0].onPick({ locationId: 3, locationName: 'Wastwater' }); });
     expect(await screen.findByTestId('probe-callout-name')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('map-warning-row'));
+    fireEvent.click(screen.getByTestId('map-warning-chip'));
     expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
     // The window moves to a day the warning is not in force: the panel goes, its id must not linger.
     await view.again({ date: TOMORROW });
@@ -344,6 +350,6 @@ describe('a warning the next poll withdraws (glance-to-map review L4)', () => {
     // The warning returning with its window stays closed until pressed.
     await view.again({ date: TODAY });
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
-    expect(screen.getByTestId('map-warning-row')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('map-warning-chip')).toHaveAttribute('aria-expanded', 'false');
   });
 });

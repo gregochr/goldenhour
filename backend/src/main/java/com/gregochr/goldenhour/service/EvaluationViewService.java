@@ -93,8 +93,8 @@ import java.util.stream.Collectors;
  * <p>⚠️ <b>A {@code forecast_score} component read as a RATING is evidence exactly like a
  * {@code cached_evaluation} rating, and reaches this class's two low-level primitives directly
  * rather than through {@link #isSlotRetracted} itself.</b> {@code forecast_score} (the normalised
- * INVERSION/BLUEBELL component rows, V108) has exactly one such reader: {@code ForecastDtoMapper}
- * (the API DTO's Claude BLUEBELL rating). It calls {@link #isRetractedByStabilitySkip} directly
+ * component rows, V108) has no such reader today (the last one
+ * was retired). A new one must call {@link #isRetractedByStabilitySkip} directly
  * against the component's own {@code evaluatedAt}, keyed by {@link #stabilitySkipKey} (public for
  * exactly this reuse) against a {@link #loadStabilitySkips} map it loads itself — never a second,
  * hand-written staleness condition. {@code forecast_score} has no sibling store the way
@@ -571,8 +571,7 @@ public class EvaluationViewService {
      * {@link #resolveForEnrichment} agree on — location name (never id: the disposition table and
      * {@code cached_evaluation} are both keyed by name), evaluation date, event type name.
      *
-     * <p>Public so a third store's reader — {@code ForecastDtoMapper} (its own {@code forecast_score}
-     * BLUEBELL lookup, the API DTO's rating) — can look a slot's skip up in a
+     * <p>Public so a third store's reader can look a slot's skip up in a
      * {@link #loadStabilitySkips} map with the exact same key shape, rather than hand-rolling the
      * format and risking it drifting from this one. {@code SlotSignalReader} (the hot-topic read
      * path) deliberately does not use this — see its own class javadoc for the owner's two-question
@@ -659,12 +658,12 @@ public class EvaluationViewService {
      * always returns {@code false} without inspecting the evidence — the "no skip, a newer empty
      * row hides an older rating" case is unrelated to this rule and unchanged by it.
      *
-     * <p>Canopy (woodland) and bluebell slots are not exempted: {@code ForecastTaskCollector} runs
+     * <p>Canopy (woodland) slots are not exempted: {@code ForecastTaskCollector} runs
      * {@code eligibilityPolicy.resolve(...)} — the call that can produce a {@code SKIPPED_STABILITY}
-     * disposition — for every candidate before it branches on {@code woodlandTask}/
-     * {@code bluebellWoodInSeason}, so a canopy or bluebell slot can carry the same disposition a
-     * sky slot can. Both mini-batches write their ratings into {@code cached_evaluation} via
-     * {@code BriefingEvaluationService.mergeWoodlandFromBatch}/{@code mergeBluebellFromBatch} — the
+     * disposition — for every candidate before it branches on {@code woodlandTask},
+     * so a canopy slot can carry the same disposition a
+     * sky slot can. The woodland mini-batch writes its ratings into {@code cached_evaluation} via
+     * {@code BriefingEvaluationService.mergeWoodlandFromBatch} — the
      * same store {@link #getScoresForEnrichment} already reads — so no rating source is invisible
      * to this rule and no location-type carve-out is needed.
      *

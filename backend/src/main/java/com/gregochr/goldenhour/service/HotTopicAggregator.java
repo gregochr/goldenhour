@@ -85,7 +85,6 @@ public class HotTopicAggregator {
                 locationRepository::findCoastalLocations,
                 locationRepository::findAllByEnabledTrueOrderByNameAsc,
                 locationRepository::findByBortleClassIsNotNullAndEnabledTrue,
-                locationRepository::findBluebellLocations,
                 travelDayService::isTravelDay,
                 () -> snowStateReader.freshRows(fromDate, toDate));
         if (simulationService.isEnabled()) {

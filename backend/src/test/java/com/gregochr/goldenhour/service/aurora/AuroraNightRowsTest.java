@@ -199,14 +199,14 @@ class AuroraNightRowsTest {
     }
 
     @Test
-    @DisplayName("the summary names the best-scored location with filled and empty stars")
+    @DisplayName("the summary names the best-scored location and says its rating in words")
     void buildNightSummary_namesBestLocation() {
         AuroraForecastScore low = new AuroraForecastScore(
                 place("Low"), 2, AlertLevel.MODERATE, 50, "s", "d");
         AuroraForecastScore high = new AuroraForecastScore(
                 place("High"), 4, AlertLevel.MODERATE, 10, "s", "d");
 
-        assertThat(AuroraNightRows.buildNightSummary(List.of(low, high), 3)).isEqualTo("High ★★★★☆");
+        assertThat(AuroraNightRows.buildNightSummary(List.of(low, high), 3)).isEqualTo("High, Worth it");
     }
 
     @Test
@@ -219,11 +219,11 @@ class AuroraNightRowsTest {
     }
 
     @Test
-    @DisplayName("a five-star best location has no empty stars")
-    void buildNightSummary_fiveStars() {
+    @DisplayName("an aurora 5 in the summary is a Standout")
+    void buildNightSummary_fiveIsStandout() {
         AuroraForecastScore top = new AuroraForecastScore(
                 place("Top"), 5, AlertLevel.STRONG, 0, "s", "d");
 
-        assertThat(AuroraNightRows.buildNightSummary(List.of(top), 0)).isEqualTo("Top ★★★★★");
+        assertThat(AuroraNightRows.buildNightSummary(List.of(top), 0)).isEqualTo("Top, Worth it (Standout)");
     }
 }

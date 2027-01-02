@@ -151,6 +151,7 @@ async function mount(props = {}, wrap = (node) => node) {
         location={LOCATION}
         event={SUNSET_EVENT}
         rating={4}
+        walkMinutes={null}
         {...props}
       />),
     );
@@ -1257,5 +1258,16 @@ describe('MapCallout — topics by place', () => {
     const topics = screen.getByTestId('map-callout-topics');
     expect(topics).toHaveTextContent('Meteor peak');
     expect(within(topics).queryByText(/Fresh snow/) != null).toBe(hasSnow);
+  });
+});
+
+describe('MapCallout and the label placer', () => {
+  let restore;
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
+  afterEach(() => restore());
+
+  it('declares nothing: the phone card follows its point, and hides no label', async () => {
+    await mount();
+    expect(screen.getByTestId('map-callout')).not.toHaveAttribute('data-map-obstacle');
   });
 });
